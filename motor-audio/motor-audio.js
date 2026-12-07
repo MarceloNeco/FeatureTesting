@@ -21,7 +21,7 @@
   // carga dupla (o arquivo incluído duas vezes na mesma página): fica o primeiro, sem erro
   if (global.MotorAudio && global.MotorAudio.versao) return;
 
-  var VERSION = '0.1.0';
+  var VERSION = '0.1.1';
   var RATE = 16000;            // o porteiro só aceita WAV 16 kHz, mono, 16 bits (F0-6)
   var FRAME = 480;             // 30 ms a 16 kHz: o tamanho da janela que mede o volume
   var FRAME_MS = 30;
@@ -76,6 +76,10 @@
       pt: ['O ditado não faz parte do seu plano ou está desligado.', 'Fale com o suporte para ligar o ditado.'],
       en: ['Dictation is not part of your plan or is turned off.', 'Contact support to turn dictation on.'],
       es: ['El dictado no forma parte de tu plan o está desactivado.', 'Habla con soporte para activar el dictado.'] },
+    'sem-plano': {
+      pt: ['Sua conta ainda não tem um plano ativo.', 'Peça a quem administra a plataforma para ativar um plano na sua conta.'],
+      en: ['Your account does not have an active plan yet.', 'Ask the platform administrator to activate a plan on your account.'],
+      es: ['Tu cuenta todavía no tiene un plan activo.', 'Pide a quien administra la plataforma que active un plan en tu cuenta.'] },
     'limite': {
       pt: ['Você usou todo o tempo de ditado deste mês.', 'O tempo volta no começo do próximo mês. Enquanto isso, digite o texto.'],
       en: ['You have used all your dictation time for this month.', 'It resets at the start of next month. Meanwhile, please type the text.'],
@@ -256,14 +260,14 @@
   function codeFromResponse(status, body) {
     var e = body && body.erro;
     if (status === 401) return 'entrar';
-    if (status === 403) return e === 'equipe' ? 'equipe' : 'plano';
+    if (status === 403) return e === 'equipe' ? 'equipe' : e === 'aguardando' ? 'sem-plano' : 'plano';
     if (status === 404) return 'plano';
     if (status === 402) return 'limite';
     if (status === 429) return 'ritmo';
     if (status === 415 || status === 413 || (status === 400 && (e === 'curto' || e === 'formato'))) return 'formato';
     return 'ocupado';
   }
-  var FATAL = { entrar: 1, equipe: 1, plano: 1, limite: 1, formato: 1 };
+  var FATAL = { entrar: 1, equipe: 1, plano: 1, 'sem-plano': 1, limite: 1, formato: 1 };
 
   // Manda um pedaço. Resolve sempre: { ok, texto, codigo, ms, bytes, silencio }.
   function sendOnce(piece, ctx, signal) {
