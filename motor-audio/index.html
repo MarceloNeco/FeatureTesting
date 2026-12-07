@@ -92,6 +92,7 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
       <div id="ditar-aviso" class="aviso erro" hidden></div>
       <label for="texto" data-t="textoLabel"></label>
       <textarea id="texto"></textarea>
+      <p class="muted" id="escrevendo" hidden data-t="escrevendo"></p>
       <p class="linha">
         <button class="b sec" id="ouvir" disabled data-t="ouvir"></button>
         <audio id="player" controls hidden></audio>
@@ -146,6 +147,7 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     abaDitar: ['Ditar', 'Dictate', 'Dictar'], abaJuiz: ['Juiz', 'Judge', 'Juez'], abaAparelho: ['Aparelho', 'Device', 'Dispositivo'],
     tentar: ['Tentar de novo', 'Try again', 'Reintentar'],
     textoLabel: ['Texto (o ditado acrescenta, nunca apaga)', 'Text (dictation adds, never deletes)', 'Texto (el dictado añade, nunca borra)'],
+    escrevendo: ['✍️ escrevendo…', '✍️ writing…', '✍️ escribiendo…'],
     ouvir: ['Ouvir o que foi gravado', 'Play back the recording', 'Escuchar lo grabado'],
     inicio: ['Toque no 🎤 e fale. Toque em ✓ OK quando terminar.', 'Tap 🎤 and speak. Tap ✓ OK when you finish.', 'Toca 🎤 y habla. Toca ✓ OK al terminar.'],
     'preparando': ['Abrindo o microfone…', 'Opening the microphone…', 'Abriendo el micrófono…'],
@@ -242,10 +244,11 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     if (!err) { box.hidden = true; return; }
     box.textContent = err.motivo + ' ' + err.oQueFazer; box.hidden = false;
   }
-  function acrescentar(txt) {
-    if (!txt) return;
-    var el = $('#texto'), antes = el.value.replace(/\s+$/, '');
-    el.value = antes ? antes + ' ' + txt : txt;
+  // o texto deste ditado entra depois do que já estava na caixa; ele só cresce, frase a frase (F2-3)
+  function mostrarTexto(txt) {
+    var el = $('#texto'), antes = textoAntes.replace(/\s+$/, '');
+    el.value = !txt ? textoAntes : antes ? antes + ' ' + txt : txt;
+    el.scrollTop = el.scrollHeight;
   }
   $('#mic').onclick = function () {
     if (atual && ['preparando', 'ouvindo'].indexOf(atual.estado) >= 0) return;
@@ -253,18 +256,22 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     atual = MotorAudio.ditar({
       idioma: idioma(),
       aoVolume: function (v) { $('#volume').style.width = Math.round(v * 100) + '%'; },
+      aoTrecho: function (texto, info) { mostrarTexto(texto); $('#escrevendo').hidden = !info.pendentes; },
       aoEstado: function (s, info) {
         if (s === 'confirmar-cancelar') { mostrarErro(info); return; }
         $('#estado').textContent = s === 'erro' && info ? info.motivo : t(s);
         var gravando = s === 'preparando' || s === 'ouvindo';
         $('#mic').disabled = gravando || s === 'transcrevendo';
         $('#ok').disabled = s !== 'ouvindo'; $('#cancelar').disabled = !gravando;
+        $('#texto').readOnly = gravando || s === 'transcrevendo';   // o texto chegando não apaga o que fosse digitado
+        if (s !== 'ouvindo' && s !== 'transcrevendo') $('#escrevendo').hidden = true;
         if (!gravando) $('#volume').style.width = '0';
+        if (s === 'cancelado') mostrarTexto('');   // descartou: as frases deste ditado saem da caixa
         if (s === 'erro') mostrarErro(info);
         if (s === 'pronto' && info) mostrarErro(info);   // muito-longo
       },
       aoFinal: function (texto, r) {
-        acrescentar(texto);
+        mostrarTexto(texto); $('#escrevendo').hidden = true;
         $('#tentar').hidden = !(r.falhas && r.falhas.length);
         ultimaGravacao = atual.gravacao(); $('#ouvir').disabled = !ultimaGravacao;
         $('#tempos').textContent = t('temposUltimo', { g: r.segundosGravados, p: r.pedacos.length, ms: tParar ? Date.now() - tParar : '—' });

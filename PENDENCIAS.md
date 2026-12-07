@@ -81,3 +81,4 @@ reaproveitados). Criada em 31/Out/2026, com autorização do dono.
 - **02/Nov/2026:** 1.4.1 — ArchONE (`arch-one/`) ganha ícone próprio na aba (mini diagrama, igual ao do portal), no lugar do globo genérico.
 - **02/Nov/2026:** `telacheia.js` (módulo comum novo, na raiz): botão de tela inteira e volta automática à tela inteira depois de travar o tablet, nos 6 jogos (Purpurina 0.17.0, Vruuum! 1.7.1, Peluqueria 0.6.7, Bagunçolândia 0.8.17, Rabiscolândia 0.1.10, Dança na Sala 1.3.5). Pedido do dono pelo tablet Fire da filha.
 - **07/Dez/2026:** card novo 🎤 "Motor de áudio: teste do ditado" (`motor-audio/`, cópia do repositório `motor-audio`, motor 0.1.0), só para a equipe.
+- **07/Dez/2026:** motor de áudio 0.2.0 (F2): o texto aparece frase a frase enquanto se fala (cópias atualizadas do `motor-audio`).

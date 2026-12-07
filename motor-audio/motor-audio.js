@@ -1,19 +1,22 @@
 /* motor-audio.js — motor de áudio da plataforma SolverONE (fala → texto).
  *
  * ARQUIVO MASTER: mora no repositório motor-audio; não editar a cópia. Cada app recebe este arquivo idêntico.
- * Ficha: motor-audio/docs/specs/f1-gravar-e-juiz.md (fatia F1). JavaScript puro, sem build e sem dependência.
+ * Fichas: motor-audio/docs/specs/f1-gravar-e-juiz.md (F1) e f2-frase-a-frase.md (F2). JavaScript puro, sem build e sem
+ * dependência.
  *
- * Como funciona, em uma frase: o motor grava o microfone, corta o áudio nas pausas em pedaços de até 30 s, manda um
- * pedaço de cada vez ao porteiro da plataforma (solverone-ia, ação "transcrever") e devolve o texto na ordem certa.
+ * Como funciona, em uma frase: o motor grava o microfone, corta o áudio nas pausas curtas (frase a frase, no máximo 8 s),
+ * manda um pedaço de cada vez ao porteiro da plataforma (solverone-ia, ação "transcrever") e entrega cada frase assim
+ * que ela volta, na ordem certa.
  *
  * API (nomes da PROPOSTA 4.2):
  *   MotorAudio.configurar({ app, porteiro: { url, apikey, token }, idioma, vocabulario })
  *   MotorAudio.pode()                      → o que este aparelho consegue, sem pedir permissão
- *   MotorAudio.ditar({ idioma, aoEstado, aoVolume, aoFinal, maxSegundos }) → { parar(), cancelar(), tentarDeNovo(), gravacao(), estado }
+ *   MotorAudio.ditar({ idioma, aoEstado, aoVolume, aoTrecho, aoFinal, maxSegundos, frases }) → { parar(), cancelar(), tentarDeNovo(), gravacao(), estado }
  *   MotorAudio.transcrever(blob, opcoes)   → Promise com o texto de uma gravação pronta (usado pelo juiz)
+ *   aoTrecho(textoAteAgora, { pendentes }) → a cada frase que fecha ou volta; o texto só cresce, nunca muda (F2-3)
  *   MotorAudio.diagnostico()               → versão, modo de captura e eventos (nunca texto nem áudio)
  *   MotorAudio.texto(codigo, idioma)       → { motivo, oQueFazer } de um código de erro
- * aoParcial existe na assinatura e não é chamado nesta fatia (o texto aparecendo enquanto fala é da F2).
+ * aoParcial (prévia do navegador) não existe: o dono não quer o reconhecimento do navegador (07/Dez/2026).
  */
 (function (global) {
   'use strict';
@@ -21,7 +24,7 @@
   // carga dupla (o arquivo incluído duas vezes na mesma página): fica o primeiro, sem erro
   if (global.MotorAudio && global.MotorAudio.versao) return;
 
-  var VERSION = '0.1.1';
+  var VERSION = '0.2.0';
   var RATE = 16000;            // o porteiro só aceita WAV 16 kHz, mono, 16 bits (F0-6)
   var FRAME = 480;             // 30 ms a 16 kHz: o tamanho da janela que mede o volume
   var FRAME_MS = 30;
@@ -30,8 +33,11 @@
   // esperar minutos); os apps não precisam mexer.
   var DEFAULT_TIMINGS = {
     speechLevel: 0.01,         // volume (RMS) a partir do qual a janela conta como fala (≈ -40 dBFS)
-    pauseMs: 700,              // pausa que permite cortar o pedaço
-    softMaxMs: 20000,          // a partir daqui, corta na primeira pausa
+    pauseMs: 700,              // pausa que permite cortar o pedaço (corte longo, frases: false)
+    softMaxMs: 20000,          // a partir daqui, corta na primeira pausa (corte longo)
+    phrasePauseMs: 450,        // frase a frase (F2-1): pausa curta, de respiração ou vírgula
+    phraseMinMs: 3500,         // frase a frase: pedaço com pelo menos isso já pode fechar (≤ 17 pedaços por minuto)
+    phraseMaxMs: 8000,         // frase a frase (F2-2): sem pausa, corta aqui no ponto mais silencioso
     hardMaxMs: 30000,          // teto do porteiro: corta na marra
     minPieceMs: 4000,          // pedaço menor que isso se junta ao seguinte (menos o último)
     minSpeechMs: 160,          // menos fala que isso: o pedaço nem vai ao porteiro
@@ -41,7 +47,7 @@
     maxRetryWaitMs: 10000,     // espera máxima antes de tentar de novo um pedaço
     cancelConfirmMs: 10000,    // ditado mais longo que isso pede o segundo toque no ✕
     cancelArmMs: 4000,         // quanto tempo o segundo toque fica valendo
-    maxSeconds: 120,           // teto por toque nesta fatia (2 min; sobe para 5 na F2)
+    maxSeconds: 300,           // teto por toque: 5 min (F2-6)
     contextChars: 200          // fim do texto pronto que vai como contexto do próximo pedaço
   };
 
@@ -203,12 +209,13 @@
     return new Float32Array(out);
   };
 
-  // ---------- o cortador: pedaços nas pausas (F1-7, F1-8) ----------
+  // ---------- o cortador: pedaços nas pausas (F1-7, F1-8; frase a frase F2-1, F2-2) ----------
   // Recebe áudio 16 kHz, mede cada janela de 30 ms e entrega pedaços fechados em onPiece({ samples, speechMs, durMs }).
-  function Cutter(t, onPiece, onFrame) {
-    this.t = t; this.onPiece = onPiece; this.onFrame = onFrame;
+  // phrases = true: pedaços curtos, uma frase de cada vez; false: o corte longo da F1 (20 a 30 s).
+  function Cutter(t, onPiece, onFrame, phrases) {
+    this.t = t; this.onPiece = onPiece; this.onFrame = onFrame; this.phrases = !!phrases;
     this.partial = new Float32Array(FRAME); this.partialLen = 0;
-    this.frames = []; this.speechMs = 0; this.silenceMs = 0;
+    this.frames = []; this.levels = []; this.speechMs = 0; this.silenceMs = 0;
   }
   Cutter.prototype.push = function (samples) {
     var i = 0;
@@ -225,24 +232,41 @@
   };
   Cutter.prototype.frame = function (f) {
     var t = this.t, r = rms(f, 0, f.length), speech = r >= t.speechLevel;
-    this.frames.push(f);
+    this.frames.push(f); this.levels.push(r);
     if (speech) { this.speechMs += FRAME_MS; this.silenceMs = 0; } else this.silenceMs += FRAME_MS;
     if (this.onFrame) this.onFrame(r);
     var dur = this.frames.length * FRAME_MS;
     if (dur >= t.hardMaxMs) this.close('teto');
+    else if (this.phrases) {
+      if (dur >= t.phraseMinMs && this.silenceMs >= t.phrasePauseMs) this.close('pausa');
+      else if (dur >= t.phraseMaxMs) this.cutQuietest();
+    }
     else if (dur >= t.softMaxMs && dur >= t.minPieceMs && this.silenceMs >= t.pauseMs) this.close('pausa');
+  };
+  // Sem pausa até o máximo: corta depois da janela mais silenciosa entre o mínimo e agora (no empate, a mais tarde, para
+  // pedaços maiores) e começa o pedaço seguinte com o que sobrou, sem perder nada.
+  Cutter.prototype.cutQuietest = function () {
+    var t = this.t, n = this.frames.length, k = Math.max(0, Math.round(t.phraseMinMs / FRAME_MS) - 1), i;
+    for (i = k + 1; i < n; i++) if (this.levels[i] <= this.levels[k]) k = i;
+    var restFrames = this.frames.splice(k + 1), restLevels = this.levels.splice(k + 1), restSpeech = 0, restSilence = 0;
+    for (i = 0; i < restLevels.length; i++) {
+      if (restLevels[i] >= t.speechLevel) { restSpeech += FRAME_MS; restSilence = 0; } else restSilence += FRAME_MS;
+    }
+    this.speechMs -= restSpeech;
+    this.close('quieto');
+    this.frames = restFrames; this.levels = restLevels; this.speechMs = restSpeech; this.silenceMs = restSilence;
   };
   Cutter.prototype.close = function (why) {
     if (this.partialLen) {   // o fim que não completou uma janela também vai
       var rest = this.partial.subarray(0, this.partialLen);
       if (rms(rest, 0, rest.length) >= this.t.speechLevel) this.speechMs += this.partialLen / 16;
-      this.frames.push(new Float32Array(rest)); this.partial = new Float32Array(FRAME); this.partialLen = 0;
+      this.frames.push(new Float32Array(rest)); this.levels.push(0); this.partial = new Float32Array(FRAME); this.partialLen = 0;
     }
     if (!this.frames.length) return;
     var total = 0;
     for (var i = 0; i < this.frames.length; i++) total += this.frames[i].length;
     var piece = { samples: concat(this.frames, total), speechMs: this.speechMs, durMs: Math.round(total / 16), motivo: why };
-    this.frames = []; this.speechMs = 0; this.silenceMs = 0;
+    this.frames = []; this.levels = []; this.speechMs = 0; this.silenceMs = 0;
     this.onPiece(piece);
   };
 
@@ -332,7 +356,13 @@
     this.fatal = null;
     this.ctrl = new AbortController();
     this.lastMs = 0;
+    this.onChange = null;      // aoTrecho do app (F2-4)
   }
+  // Avisa o app: o texto pronto até agora (só cresce) e quantos pedaços ainda estão a caminho
+  Queue.prototype.notify = function () {
+    if (!this.onChange) return;
+    try { this.onChange(this.textSoFar(), { pendentes: this.pending.length + (this.running ? 1 : 0) }); } catch (e) { /* erro do app não derruba o motor */ }
+  };
   Queue.prototype.add = function (piece) {
     var t = config.tempos;
     if (piece.speechMs < t.minSpeechMs) { log('pedaco-mudo', { segundos: +(piece.durMs / 1000).toFixed(2) }); return; }
@@ -346,6 +376,7 @@
     log('pedaco', { trecho: piece.trecho, segundos: +(piece.samples.length / RATE).toFixed(2), fala_ms: piece.speechMs, motivo: piece.motivo });
     this.pending.push(piece);
     this.pump();
+    this.notify();
   };
   Queue.prototype.textSoFar = function () {
     var parts = [];
@@ -363,7 +394,9 @@
       if (r.ok) { piece.texto = r.texto; piece.codigo = null; piece.silencio = r.silencio; }
       else { piece.codigo = r.codigo; if (FATAL[r.codigo]) self.fatal = makeError(r.codigo, self.idioma); }
       self.running = null;
-      return self.pump();
+      var next = self.pump();
+      self.notify();
+      return next;
     });
     return this.running;
   };
@@ -462,6 +495,8 @@
     var onState = opts.aoEstado || function () {};
     var onVolume = opts.aoVolume || function () {};
     var onFinal = opts.aoFinal || function () {};
+    var onPiece = opts.aoTrecho || null;
+    var phrases = opts.frases !== false;
     var queue = new Queue(idioma);
     var capture = null, resampler = null, cutter = null;
     var recorded = [], recordedLen = 0;
@@ -501,7 +536,8 @@
       resampler = new Resampler(c.rate);
       cutter = new Cutter(t, function (p) { queue.add(p); }, function (r) {
         if (++frameCount % 2 === 0) { try { onVolume(levelOf(r)); } catch (e) { /* idem */ } }
-      });
+      }, phrases);
+      if (onPiece) queue.onChange = function (txt, info) { if (!cancelled) onPiece(txt, info); };
       noSignalTimer = setTimeout(function () {
         if (!gotSignal && !finished) {
           finished = true; stopCapture();
@@ -630,7 +666,8 @@
     if (!gatewayReady()) return Promise.resolve({ texto: '', falhas: [], erro: makeError('configurar', idioma), pedacos: [] });
     return decode(blob).then(function (samples) {
       var queue = new Queue(idioma), t0;
-      var cutter = new Cutter(config.tempos, function (p) { queue.add(p); });
+      var cutter = new Cutter(config.tempos, function (p) { queue.add(p); }, null, opts.frases !== false);
+      if (opts.aoTrecho) queue.onChange = opts.aoTrecho;
       // a fila começa a mandar enquanto o resto ainda é cortado, como no ditado
       t0 = now();
       cutter.push(samples);
