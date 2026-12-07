@@ -62,6 +62,7 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
       <p><button class="b" type="submit" data-t="entrar"></button></p>
       <p id="entrar-erro" class="aviso erro" hidden></p>
     </form>
+    <p><button class="b sec" id="google" type="button" data-t="google"></button></p>
     <p class="muted" data-t="sessaoMemoria"></p>
   </section>
 
@@ -135,7 +136,9 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     titulo: ['Motor de áudio · teste do ditado', 'Audio engine · dictation test', 'Motor de audio · prueba de dictado'],
     entrarExplica: ['Entre com a conta da equipe da plataforma (a mesma do RootifyONE).', 'Sign in with the platform team account (the same as RootifyONE).', 'Inicia sesión con la cuenta del equipo de la plataforma (la misma de RootifyONE).'],
     email: ['E-mail', 'E-mail', 'Correo'], senha: ['Senha', 'Password', 'Contraseña'],
-    entrar: ['Entrar', 'Sign in', 'Entrar'], sair: ['Sair', 'Sign out', 'Salir'],
+    entrar: ['Entrar', 'Sign in', 'Entrar'],
+    google: ['Entrar com Google', 'Sign in with Google', 'Entrar con Google'],
+    googleFalhou: ['O Google não deixou entrar: {m}', 'Google sign-in failed: {m}', 'Google no permitió entrar: {m}'], sair: ['Sair', 'Sign out', 'Salir'],
     sessaoMemoria: ['A sessão fica só nesta aba: ao fechar ou recarregar, é preciso entrar de novo.', 'The session lives only in this tab: closing or reloading signs you out.', 'La sesión vive solo en esta pestaña: al cerrar o recargar, hay que entrar de nuevo.'],
     entrarFalhou: ['Não consegui entrar. Confira o e-mail e a senha.', 'Could not sign in. Check the e-mail and password.', 'No pude entrar. Revisa el correo y la contraseña.'],
     avisoUso: ['O áudio pode ser processado fora do Brasil e não fica guardado.', 'Audio may be processed outside Brazil and is not stored.', 'El audio puede procesarse fuera de Brasil y no se guarda.'],
@@ -204,6 +207,23 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
       $('#tela-entrar').hidden = true; $('#tela-app').hidden = false;
     }, function () { $('#entrar-erro').textContent = t('entrarFalhou'); $('#entrar-erro').hidden = false; });
   };
+  // Entrar com Google (conta da equipe que não tem senha): o Supabase devolve a sessão no fim do endereço (#...);
+  // a página lê, guarda só na memória e apaga do endereço na hora.
+  $('#google').onclick = function () {
+    var volta = location.origin + location.pathname + location.search;
+    location.href = SUPABASE.url + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(volta);
+  };
+  (function voltaDoGoogle() {
+    if (!location.hash || location.hash.length < 2) return;
+    var h = new URLSearchParams(location.hash.slice(1));
+    history.replaceState(null, '', location.pathname + location.search);
+    if (h.get('access_token')) {
+      guardarSessao({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token'), expires_in: Number(h.get('expires_in')) || 3600 });
+      $('#tela-entrar').hidden = true; $('#tela-app').hidden = false;
+    } else if (h.get('error_description') || h.get('error')) {
+      $('#entrar-erro').textContent = t('googleFalhou', { m: h.get('error_description') || h.get('error') }); $('#entrar-erro').hidden = false;
+    }
+  })();
   $('#sair').onclick = function () { sessao = null; clearTimeout(renovar); location.reload(); };
   $('#aviso-ok').onclick = function () { $('#aviso-uso').hidden = true; };
 
