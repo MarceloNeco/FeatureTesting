@@ -1,0 +1,713 @@
+/* motor-audio.js — motor de áudio da plataforma SolverONE (fala → texto).
+ *
+ * ARQUIVO MASTER: mora no repositório motor-audio; não editar a cópia. Cada app recebe este arquivo idêntico.
+ * Ficha: motor-audio/docs/specs/f1-gravar-e-juiz.md (fatia F1). JavaScript puro, sem build e sem dependência.
+ *
+ * Como funciona, em uma frase: o motor grava o microfone, corta o áudio nas pausas em pedaços de até 30 s, manda um
+ * pedaço de cada vez ao porteiro da plataforma (solverone-ia, ação "transcrever") e devolve o texto na ordem certa.
+ *
+ * API (nomes da PROPOSTA 4.2):
+ *   MotorAudio.configurar({ app, porteiro: { url, apikey, token }, idioma, vocabulario })
+ *   MotorAudio.pode()                      → o que este aparelho consegue, sem pedir permissão
+ *   MotorAudio.ditar({ idioma, aoEstado, aoVolume, aoFinal, maxSegundos }) → { parar(), cancelar(), tentarDeNovo(), gravacao(), estado }
+ *   MotorAudio.transcrever(blob, opcoes)   → Promise com o texto de uma gravação pronta (usado pelo juiz)
+ *   MotorAudio.diagnostico()               → versão, modo de captura e eventos (nunca texto nem áudio)
+ *   MotorAudio.texto(codigo, idioma)       → { motivo, oQueFazer } de um código de erro
+ * aoParcial existe na assinatura e não é chamado nesta fatia (o texto aparecendo enquanto fala é da F2).
+ */
+(function (global) {
+  'use strict';
+
+  // carga dupla (o arquivo incluído duas vezes na mesma página): fica o primeiro, sem erro
+  if (global.MotorAudio && global.MotorAudio.versao) return;
+
+  var VERSION = '0.1.0';
+  var RATE = 16000;            // o porteiro só aceita WAV 16 kHz, mono, 16 bits (F0-6)
+  var FRAME = 480;             // 30 ms a 16 kHz: o tamanho da janela que mede o volume
+  var FRAME_MS = 30;
+
+  // Tempos e níveis da ficha (F1-5 a F1-12). "tempos" no configurar troca qualquer um (os testes usam isso para não
+  // esperar minutos); os apps não precisam mexer.
+  var DEFAULT_TIMINGS = {
+    speechLevel: 0.01,         // volume (RMS) a partir do qual a janela conta como fala (≈ -40 dBFS)
+    pauseMs: 700,              // pausa que permite cortar o pedaço
+    softMaxMs: 20000,          // a partir daqui, corta na primeira pausa
+    hardMaxMs: 30000,          // teto do porteiro: corta na marra
+    minPieceMs: 4000,          // pedaço menor que isso se junta ao seguinte (menos o último)
+    minSpeechMs: 160,          // menos fala que isso: o pedaço nem vai ao porteiro
+    tailMs: 400,               // depois do ✓ OK, grava mais um pouco para não cortar a última palavra
+    noSignalMs: 2000,          // sem nenhum som do microfone nesse tempo: "sem-som"
+    pieceTimeoutMs: 20000,     // espera máxima por pedaço no porteiro
+    maxRetryWaitMs: 10000,     // espera máxima antes de tentar de novo um pedaço
+    cancelConfirmMs: 10000,    // ditado mais longo que isso pede o segundo toque no ✕
+    cancelArmMs: 4000,         // quanto tempo o segundo toque fica valendo
+    maxSeconds: 120,           // teto por toque nesta fatia (2 min; sobe para 5 na F2)
+    contextChars: 200          // fim do texto pronto que vai como contexto do próximo pedaço
+  };
+
+  var config = { app: null, servico: 'ditado', porteiro: null, idioma: null, vocabulario: '', tempos: copy(DEFAULT_TIMINGS) };
+  var captureMode = null;      // 'worklet' ou 'script' (o modo antigo), dito no diagnostico()
+  var deviceRate = null;
+  var events = [];             // registro sem conteúdo: só estados, números e códigos (F1-17)
+
+  // ---------- textos (PT, EN, ES): motivo e o que fazer (F1-14) ----------
+  var MESSAGES = {
+    'microfone-bloqueado': {
+      pt: ['O microfone está bloqueado para este site.', 'Toque no cadeado ao lado do endereço, permita o microfone e tente de novo.'],
+      en: ['The microphone is blocked for this site.', 'Tap the padlock next to the address, allow the microphone and try again.'],
+      es: ['El micrófono está bloqueado para este sitio.', 'Toca el candado junto a la dirección, permite el micrófono y vuelve a intentarlo.'] },
+    'sem-microfone': {
+      pt: ['Não encontrei um microfone neste aparelho.', 'Ligue ou conecte um microfone e tente de novo.'],
+      en: ['No microphone was found on this device.', 'Turn on or plug in a microphone and try again.'],
+      es: ['No encontré un micrófono en este dispositivo.', 'Enciende o conecta un micrófono y vuelve a intentarlo.'] },
+    'sem-som': {
+      pt: ['O microfone está ligado, mas não chega nenhum som.', 'Confira se ele não está mudo ou sendo usado por outro app, e tente de novo.'],
+      en: ['The microphone is on, but no sound is coming in.', 'Check that it is not muted or in use by another app, and try again.'],
+      es: ['El micrófono está encendido, pero no llega ningún sonido.', 'Comprueba que no esté silenciado ni en uso por otra app, y vuelve a intentarlo.'] },
+    'entrar': {
+      pt: ['Sua sessão expirou.', 'Entre de novo com a sua conta e tente outra vez.'],
+      en: ['Your session has expired.', 'Sign in again and try once more.'],
+      es: ['Tu sesión ha caducado.', 'Vuelve a iniciar sesión e inténtalo otra vez.'] },
+    'equipe': {
+      pt: ['Por enquanto o ditado é só para a equipe.', 'Entre com uma conta da equipe da plataforma.'],
+      en: ['For now, dictation is for the team only.', 'Sign in with a platform team account.'],
+      es: ['Por ahora el dictado es solo para el equipo.', 'Inicia sesión con una cuenta del equipo de la plataforma.'] },
+    'plano': {
+      pt: ['O ditado não faz parte do seu plano ou está desligado.', 'Fale com o suporte para ligar o ditado.'],
+      en: ['Dictation is not part of your plan or is turned off.', 'Contact support to turn dictation on.'],
+      es: ['El dictado no forma parte de tu plan o está desactivado.', 'Habla con soporte para activar el dictado.'] },
+    'limite': {
+      pt: ['Você usou todo o tempo de ditado deste mês.', 'O tempo volta no começo do próximo mês. Enquanto isso, digite o texto.'],
+      en: ['You have used all your dictation time for this month.', 'It resets at the start of next month. Meanwhile, please type the text.'],
+      es: ['Has usado todo el tiempo de dictado de este mes.', 'Se renueva a principios del próximo mes. Mientras tanto, escribe el texto.'] },
+    'ritmo': {
+      pt: ['Muito áudio em pouco tempo.', 'Espere alguns segundos e tente de novo.'],
+      en: ['Too much audio in a short time.', 'Wait a few seconds and try again.'],
+      es: ['Demasiado audio en poco tiempo.', 'Espera unos segundos y vuelve a intentarlo.'] },
+    'ocupado': {
+      pt: ['O serviço de transcrição está ocupado agora.', 'Tente de novo em instantes.'],
+      en: ['The transcription service is busy right now.', 'Try again in a moment.'],
+      es: ['El servicio de transcripción está ocupado ahora.', 'Vuelve a intentarlo en un momento.'] },
+    'sem-internet': {
+      pt: ['Sem internet agora.', 'Confira a conexão e toque em Tentar de novo.'],
+      en: ['No internet connection right now.', 'Check your connection and tap Try again.'],
+      es: ['Sin conexión a internet ahora.', 'Revisa la conexión y toca Reintentar.'] },
+    'tempo-esgotado': {
+      pt: ['A transcrição demorou demais para responder.', 'Toque em Tentar de novo. Se continuar, a rede pode estar lenta.'],
+      en: ['The transcription took too long to answer.', 'Tap Try again. If it keeps happening, the network may be slow.'],
+      es: ['La transcripción tardó demasiado en responder.', 'Toca Reintentar. Si sigue pasando, la red puede estar lenta.'] },
+    'muito-longo': {
+      pt: ['O ditado chegou ao tempo máximo de um toque.', 'O que você falou foi escrito. Toque no 🎤 de novo para continuar.'],
+      en: ['The dictation reached the maximum time for one tap.', 'What you said was written. Tap 🎤 again to continue.'],
+      es: ['El dictado llegó al tiempo máximo de un toque.', 'Lo que dijiste se escribió. Toca 🎤 otra vez para seguir.'] },
+    'formato': {
+      pt: ['O áudio saiu num formato que o serviço não aceitou.', 'Tente de novo. Se continuar, copie o registro em "Aparelho" e mande ao suporte.'],
+      en: ['The audio came out in a format the service did not accept.', 'Try again. If it keeps happening, copy the log under "Device" and send it to support.'],
+      es: ['El audio salió en un formato que el servicio no aceptó.', 'Vuelve a intentarlo. Si sigue pasando, copia el registro en "Dispositivo" y envíalo a soporte.'] },
+    'navegador': {
+      pt: ['Este navegador não consegue gravar áudio aqui.', 'Use o Chrome, o Edge ou o Safari atualizados.'],
+      en: ['This browser cannot record audio here.', 'Use an up-to-date Chrome, Edge or Safari.'],
+      es: ['Este navegador no puede grabar audio aquí.', 'Usa Chrome, Edge o Safari actualizados.'] },
+    'trecho-falhou': {
+      pt: ['Um trecho não foi transcrito.', 'Toque em Tentar de novo para mandar só esse trecho.'],
+      en: ['One part was not transcribed.', 'Tap Try again to send just that part.'],
+      es: ['Un fragmento no se transcribió.', 'Toca Reintentar para enviar solo ese fragmento.'] },
+    'configurar': {
+      pt: ['O motor de áudio não foi configurado nesta página.', 'Avise o suporte: falta o endereço do serviço ou a sessão.'],
+      en: ['The audio engine was not set up on this page.', 'Tell support: the service address or the session is missing.'],
+      es: ['El motor de audio no se configuró en esta página.', 'Avisa a soporte: falta la dirección del servicio o la sesión.'] },
+    'confirmar-cancelar': {
+      pt: ['Toque de novo para descartar.', 'O que você falou será apagado.'],
+      en: ['Tap again to discard.', 'What you said will be deleted.'],
+      es: ['Toca otra vez para descartar.', 'Lo que dijiste se borrará.'] }
+  };
+
+  function lang(l) {
+    l = String(l || config.idioma || (global.document && document.documentElement.lang) || (global.navigator && navigator.language) || 'pt').slice(0, 2).toLowerCase();
+    return l === 'en' || l === 'es' ? l : 'pt';
+  }
+  function text(code, l) {
+    var m = MESSAGES[code] || MESSAGES.ocupado;
+    var t = m[lang(l)];
+    return { motivo: t[0], oQueFazer: t[1] };
+  }
+  function makeError(code, l) {
+    var t = text(code, l);
+    return { codigo: code, motivo: t.motivo, oQueFazer: t.oQueFazer };
+  }
+
+  // ---------- utilidades ----------
+  function copy(o) { var r = {}; for (var k in o) r[k] = o[k]; return r; }
+  function now() { return Date.now(); }
+  function log(ev, data) {
+    var e = { t: new Date().toISOString(), ev: ev };
+    if (data) for (var k in data) e[k] = data[k];
+    events.push(e);
+    if (events.length > 300) events.shift();
+  }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function newId() { return 'd' + now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function rms(a, from, to) {
+    var s = 0;
+    for (var i = from; i < to; i++) s += a[i] * a[i];
+    return Math.sqrt(s / Math.max(1, to - from));
+  }
+  function levelOf(r) {
+    // volume 0..1 para o medidor: -60 dBFS = 0, 0 dBFS = 1
+    if (r <= 0) return 0;
+    var db = 20 * Math.log(r) / Math.LN10;
+    return Math.max(0, Math.min(1, (db + 60) / 60));
+  }
+
+  // WAV PCM 16 bits mono 16 kHz: o formato que o porteiro confere pelo cabeçalho
+  function encodeWav(samples) {
+    var n = samples.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    function str(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
+    str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE');
+    str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, RATE, true); v.setUint32(28, RATE * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    str(36, 'data'); v.setUint32(40, n * 2, true);
+    for (var i = 0, o = 44; i < n; i++, o += 2) {
+      var x = Math.max(-1, Math.min(1, samples[i]));
+      v.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true);
+    }
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+
+  function concat(chunks, total) {
+    var out = new Float32Array(total), o = 0;
+    for (var i = 0; i < chunks.length; i++) { out.set(chunks[i], o); o += chunks[i].length; }
+    return out;
+  }
+
+  // Converte a taxa do aparelho (quase sempre 48 kHz) para 16 kHz pela média de cada janela: simples e sem chiado
+  // audível na fala. Funciona em fluxo (pedaços chegando aos poucos).
+  function Resampler(inRate) {
+    this.r = inRate / RATE; this.acc = 0; this.n = 0; this.pos = 0;
+  }
+  Resampler.prototype.push = function (input) {
+    if (this.r === 1) return new Float32Array(input);
+    var out = [], r = this.r;
+    for (var i = 0; i < input.length; i++) {
+      this.acc += input[i]; this.n++; this.pos += 1;
+      if (this.pos >= r) {
+        var v = this.acc / this.n;
+        while (this.pos >= r) { out.push(v); this.pos -= r; }   // taxa de entrada menor que 16 kHz: repete
+        this.acc = 0; this.n = 0;
+      }
+    }
+    return new Float32Array(out);
+  };
+
+  // ---------- o cortador: pedaços nas pausas (F1-7, F1-8) ----------
+  // Recebe áudio 16 kHz, mede cada janela de 30 ms e entrega pedaços fechados em onPiece({ samples, speechMs, durMs }).
+  function Cutter(t, onPiece, onFrame) {
+    this.t = t; this.onPiece = onPiece; this.onFrame = onFrame;
+    this.partial = new Float32Array(FRAME); this.partialLen = 0;
+    this.frames = []; this.speechMs = 0; this.silenceMs = 0;
+  }
+  Cutter.prototype.push = function (samples) {
+    var i = 0;
+    while (i < samples.length) {
+      var take = Math.min(FRAME - this.partialLen, samples.length - i);
+      this.partial.set(samples.subarray(i, i + take), this.partialLen);
+      this.partialLen += take; i += take;
+      if (this.partialLen === FRAME) {
+        var full = this.partial;
+        this.partial = new Float32Array(FRAME); this.partialLen = 0;   // antes de medir: um corte aqui não repete a janela
+        this.frame(full);
+      }
+    }
+  };
+  Cutter.prototype.frame = function (f) {
+    var t = this.t, r = rms(f, 0, f.length), speech = r >= t.speechLevel;
+    this.frames.push(f);
+    if (speech) { this.speechMs += FRAME_MS; this.silenceMs = 0; } else this.silenceMs += FRAME_MS;
+    if (this.onFrame) this.onFrame(r);
+    var dur = this.frames.length * FRAME_MS;
+    if (dur >= t.hardMaxMs) this.close('teto');
+    else if (dur >= t.softMaxMs && dur >= t.minPieceMs && this.silenceMs >= t.pauseMs) this.close('pausa');
+  };
+  Cutter.prototype.close = function (why) {
+    if (this.partialLen) {   // o fim que não completou uma janela também vai
+      var rest = this.partial.subarray(0, this.partialLen);
+      if (rms(rest, 0, rest.length) >= this.t.speechLevel) this.speechMs += this.partialLen / 16;
+      this.frames.push(new Float32Array(rest)); this.partial = new Float32Array(FRAME); this.partialLen = 0;
+    }
+    if (!this.frames.length) return;
+    var total = 0;
+    for (var i = 0; i < this.frames.length; i++) total += this.frames[i].length;
+    var piece = { samples: concat(this.frames, total), speechMs: this.speechMs, durMs: Math.round(total / 16), motivo: why };
+    this.frames = []; this.speechMs = 0; this.silenceMs = 0;
+    this.onPiece(piece);
+  };
+
+  // ---------- o porteiro ----------
+  function gatewayReady() {
+    var p = config.porteiro;
+    return !!(config.app && p && p.url && p.apikey && token());
+  }
+  function token() {
+    var p = config.porteiro, t = p && p.token;
+    try { return typeof t === 'function' ? t() : t; } catch (e) { return null; }
+  }
+
+  // Resposta do porteiro → código do motor (F0-14, STATUS_MOTIVO do porteiro)
+  function codeFromResponse(status, body) {
+    var e = body && body.erro;
+    if (status === 401) return 'entrar';
+    if (status === 403) return e === 'equipe' ? 'equipe' : 'plano';
+    if (status === 404) return 'plano';
+    if (status === 402) return 'limite';
+    if (status === 429) return 'ritmo';
+    if (status === 415 || status === 413 || (status === 400 && (e === 'curto' || e === 'formato'))) return 'formato';
+    return 'ocupado';
+  }
+  var FATAL = { entrar: 1, equipe: 1, plano: 1, limite: 1, formato: 1 };
+
+  // Manda um pedaço. Resolve sempre: { ok, texto, codigo, ms, bytes, silencio }.
+  function sendOnce(piece, ctx, signal) {
+    var t = config.tempos, wav = encodeWav(piece.samples);
+    var fd = new FormData();
+    fd.append('acao', 'transcrever');
+    fd.append('servico', config.servico);
+    fd.append('app', config.app);
+    fd.append('idioma', ctx.idioma);
+    if (config.vocabulario) fd.append('vocabulario', String(config.vocabulario).slice(0, 300));
+    if (ctx.contexto) fd.append('contexto', ctx.contexto);
+    fd.append('ditado', ctx.ditado);
+    fd.append('trecho', String(piece.trecho));
+    fd.append('audio', wav, 'trecho-' + piece.trecho + '.wav');
+    var ctrl = new AbortController(), timedOut = false;
+    var timer = setTimeout(function () { timedOut = true; ctrl.abort(); }, t.pieceTimeoutMs);
+    if (signal) signal.addEventListener('abort', function () { ctrl.abort(); });
+    var t0 = now();
+    log('envio', { trecho: piece.trecho, segundos: +(piece.samples.length / RATE).toFixed(2), bytes: wav.size });
+    return fetch(config.porteiro.url, {
+      method: 'POST', body: fd, signal: ctrl.signal,
+      headers: { apikey: config.porteiro.apikey, Authorization: 'Bearer ' + token() }
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (body) {
+        clearTimeout(timer);
+        var ms = now() - t0;
+        if (res.ok) {
+          log('resposta', { trecho: piece.trecho, status: res.status, ms: ms, silencio: !!body.silencio });
+          return { ok: true, texto: String(body.texto || '').trim(), ms: ms, bytes: wav.size, silencio: !!body.silencio };
+        }
+        var code = codeFromResponse(res.status, body), wait = Number(res.headers.get('Retry-After'));
+        log('resposta', { trecho: piece.trecho, status: res.status, ms: ms, codigo: code });
+        return { ok: false, codigo: code, ms: ms, bytes: wav.size, esperar: isFinite(wait) && wait > 0 ? wait * 1000 : 2000 };
+      });
+    }, function () {
+      clearTimeout(timer);
+      var ms = now() - t0;
+      var code = timedOut ? 'tempo-esgotado' : (signal && signal.aborted ? 'cancelado' : 'sem-internet');
+      log('resposta', { trecho: piece.trecho, ms: ms, codigo: code });
+      return { ok: false, codigo: code, ms: ms, bytes: wav.size, esperar: 2000 };
+    });
+  }
+
+  // Envio com uma nova tentativa para "ocupado" e "sem internet" (F1-14)
+  function send(piece, ctx, signal) {
+    return sendOnce(piece, ctx, signal).then(function (r) {
+      if (r.ok || (r.codigo !== 'ocupado' && r.codigo !== 'sem-internet') || (signal && signal.aborted)) return r;
+      return sleep(Math.min(r.esperar, config.tempos.maxRetryWaitMs)).then(function () {
+        if (signal && signal.aborted) return r;
+        return sendOnce(piece, ctx, signal);
+      });
+    });
+  }
+
+  // A fila de um ditado ou de uma gravação: um pedaço de cada vez, na ordem, com o fim do texto pronto como contexto
+  // (F1-9). O texto final é a junção na ordem do número do trecho, mesmo quando um trecho volta depois (nova tentativa).
+  function Queue(idioma) {
+    this.idioma = idioma; this.ditado = newId();
+    this.pieces = [];          // todos os pedaços enviados, pelo número do trecho
+    this.pending = [];
+    this.running = null;
+    this.fatal = null;
+    this.ctrl = new AbortController();
+    this.lastMs = 0;
+  }
+  Queue.prototype.add = function (piece) {
+    var t = config.tempos;
+    if (piece.speechMs < t.minSpeechMs) { log('pedaco-mudo', { segundos: +(piece.durMs / 1000).toFixed(2) }); return; }
+    // o porteiro pede no mínimo 1 s: o último pedaço curto ganha silêncio no fim
+    if (piece.samples.length < RATE * 1.05) {
+      var padded = new Float32Array(Math.ceil(RATE * 1.05)); padded.set(piece.samples); piece.samples = padded;
+    }
+    piece.trecho = this.pieces.length;
+    piece.texto = null; piece.codigo = null;
+    this.pieces.push(piece);
+    log('pedaco', { trecho: piece.trecho, segundos: +(piece.samples.length / RATE).toFixed(2), fala_ms: piece.speechMs, motivo: piece.motivo });
+    this.pending.push(piece);
+    this.pump();
+  };
+  Queue.prototype.textSoFar = function () {
+    var parts = [];
+    for (var i = 0; i < this.pieces.length; i++) if (this.pieces[i].texto) parts.push(this.pieces[i].texto);
+    return parts.join(' ').replace(/\s+/g, ' ').trim();
+  };
+  Queue.prototype.pump = function () {
+    var self = this;
+    if (this.running || !this.pending.length) return this.running || Promise.resolve();
+    var piece = this.pending.shift();
+    if (this.fatal) { piece.codigo = this.fatal.codigo; return this.pump(); }
+    var ctx = { idioma: this.idioma, ditado: this.ditado, contexto: this.textSoFar().slice(-config.tempos.contextChars) };
+    this.running = send(piece, ctx, this.ctrl.signal).then(function (r) {
+      piece.ms = r.ms; piece.bytes = r.bytes; self.lastMs = r.ms;
+      if (r.ok) { piece.texto = r.texto; piece.codigo = null; piece.silencio = r.silencio; }
+      else { piece.codigo = r.codigo; if (FATAL[r.codigo]) self.fatal = makeError(r.codigo, self.idioma); }
+      self.running = null;
+      return self.pump();
+    });
+    return this.running;
+  };
+  Queue.prototype.done = function () {
+    var self = this;
+    return (this.running || Promise.resolve()).then(function () {
+      return self.running || self.pending.length ? self.done() : null;
+    });
+  };
+  Queue.prototype.retryFailed = function () {
+    var self = this;
+    this.fatal = null;
+    this.pieces.forEach(function (p) { if (p.codigo && p.codigo !== 'cancelado') { p.codigo = null; self.pending.push(p); } });
+    this.pump();
+    return this.done();
+  };
+  // O resultado entregue ao app: texto, trechos que falharam e o erro a mostrar (nunca o áudio)
+  Queue.prototype.result = function () {
+    var failed = [], err = null;
+    for (var i = 0; i < this.pieces.length; i++) if (this.pieces[i].codigo) failed.push(this.pieces[i].trecho);
+    var texto = this.textSoFar();
+    if (this.fatal) err = this.fatal;
+    else if (failed.length) {
+      var first = this.pieces[failed[0]].codigo;
+      err = makeError(texto ? 'trecho-falhou' : first, this.idioma);
+    }
+    return {
+      texto: texto, falhas: failed, erro: err,
+      pedacos: this.pieces.map(function (p) {
+        return { trecho: p.trecho, segundos: +(p.samples.length / RATE).toFixed(2), bytes: p.bytes || 0, ms: p.ms || 0,
+                 texto: p.texto, codigo: p.codigo, silencio: !!p.silencio };
+      })
+    };
+  };
+
+  // ---------- captura do microfone (F1-3, F1-4) ----------
+  // O processamento roda num AudioWorklet criado a partir deste mesmo arquivo (sem segundo arquivo). Se a política de
+  // segurança da página barrar, cai para o ScriptProcessor, que funciona em todo navegador.
+  var WORKLET_SOURCE =
+    'class P extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0;}' +
+    'process(i){var c=i[0]&&i[0][0];if(c){for(var k=0;k<c.length;k++){this.b[this.n++]=c[k];' +
+    'if(this.n===this.b.length){this.port.postMessage(this.b);this.b=new Float32Array(2048);this.n=0;}}}return true;}}' +
+    'registerProcessor("motor-audio-captura",P);';
+
+  function AudioCtx() { return global.AudioContext || global.webkitAudioContext; }
+
+  function openCapture(onChunk) {
+    var md = global.navigator && navigator.mediaDevices;
+    if (!md || !md.getUserMedia || !AudioCtx()) return Promise.reject(makeError('navegador'));
+    return md.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+      .catch(function (e) {
+        var n = e && e.name;
+        if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') throw makeError('microfone-bloqueado');
+        if (n === 'NotFoundError' || n === 'OverconstrainedError' || n === 'DevicesNotFoundError') throw makeError('sem-microfone');
+        throw makeError('navegador');
+      })
+      .then(function (stream) {
+        var C = AudioCtx(), ctx = new C(), src = ctx.createMediaStreamSource(stream), mute = ctx.createGain();
+        mute.gain.value = 0; mute.connect(ctx.destination);
+        deviceRate = ctx.sampleRate;
+        var node = null;
+        function close() {
+          try { stream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) { /* já parado */ }
+          try { if (node) node.disconnect(); src.disconnect(); } catch (e) { /* já desligado */ }
+          try { ctx.close(); } catch (e) { /* já fechado */ }
+        }
+        function viaScript() {
+          node = ctx.createScriptProcessor(2048, 1, 1);
+          node.onaudioprocess = function (ev) { onChunk(new Float32Array(ev.inputBuffer.getChannelData(0))); };
+          src.connect(node); node.connect(mute);
+          captureMode = 'script';
+        }
+        var ready = (ctx.resume ? ctx.resume() : Promise.resolve()).catch(function () {});
+        return ready.then(function () {
+          if (!ctx.audioWorklet || typeof global.AudioWorkletNode !== 'function') { viaScript(); return; }
+          var url = URL.createObjectURL(new Blob([WORKLET_SOURCE], { type: 'application/javascript' }));
+          return ctx.audioWorklet.addModule(url).then(function () {
+            node = new global.AudioWorkletNode(ctx, 'motor-audio-captura');
+            node.port.onmessage = function (ev) { onChunk(ev.data); };
+            src.connect(node); node.connect(mute);
+            captureMode = 'worklet';
+          }, function () { viaScript(); }).then(function () { URL.revokeObjectURL(url); });
+        }).then(function () {
+          log('captura', { modo: captureMode, taxa: ctx.sampleRate });
+          return { rate: ctx.sampleRate, close: close };
+        });
+      });
+  }
+
+  // ---------- ditar ----------
+  function ditar(opts) {
+    opts = opts || {};
+    var t = config.tempos;
+    var idioma = lang(opts.idioma);
+    var maxMs = (opts.maxSegundos || t.maxSeconds) * 1000;
+    var onState = opts.aoEstado || function () {};
+    var onVolume = opts.aoVolume || function () {};
+    var onFinal = opts.aoFinal || function () {};
+    var queue = new Queue(idioma);
+    var capture = null, resampler = null, cutter = null;
+    var recorded = [], recordedLen = 0;
+    var gotSignal = false, startedAt = 0, stopping = false, finished = false, cancelled = false;
+    var noSignalTimer = null, maxTimer = null, cancelArmed = false, cancelTimer = null, wakeLock = null;
+    var flags = { pausado: false, muitoLongo: false };
+    var stopAt = 0, frameCount = 0;
+
+    var handle = {
+      estado: 'preparando',
+      parar: function () { return finish('ok'); },
+      cancelar: cancel,
+      tentarDeNovo: function () {
+        if (!finished || cancelled) return Promise.resolve(null);
+        setState('transcrevendo');
+        return queue.retryFailed().then(deliver);
+      },
+      // o último ditado, para ouvir de volta (F1-16): só na memória, enquanto a página está aberta
+      gravacao: function () { return recordedLen ? encodeWav(concat(recorded, recordedLen)) : null; }
+    };
+
+    function setState(s, extra) {
+      handle.estado = s;
+      log('estado', { estado: s });
+      try { onState(s, extra || null); } catch (e) { /* erro do app não derruba o motor */ }
+    }
+
+    if (!gatewayReady()) {
+      setTimeout(function () { finished = true; setState('erro', makeError('configurar', idioma)); }, 0);
+      return handle;
+    }
+
+    setState('preparando');
+    openCapture(onChunk).then(function (c) {
+      if (cancelled || finished) { c.close(); return; }
+      capture = c;
+      resampler = new Resampler(c.rate);
+      cutter = new Cutter(t, function (p) { queue.add(p); }, function (r) {
+        if (++frameCount % 2 === 0) { try { onVolume(levelOf(r)); } catch (e) { /* idem */ } }
+      });
+      noSignalTimer = setTimeout(function () {
+        if (!gotSignal && !finished) {
+          finished = true; stopCapture();
+          setState('erro', makeError('sem-som', idioma));
+        }
+      }, t.noSignalMs);
+      requestWakeLock();
+      document.addEventListener('visibilitychange', onVisibility);
+    }, function (err) {
+      finished = true;
+      setState('erro', makeError(err && err.codigo || 'navegador', idioma));
+    });
+
+    function onChunk(chunk) {
+      if (finished) return;
+      if (!gotSignal) {
+        for (var i = 0; i < chunk.length; i++) if (Math.abs(chunk[i]) > 1e-4) { gotSignal = true; break; }
+        if (gotSignal) {
+          // "ouvindo" só agora: o som chegou de verdade (P1); o relógio do teto começa aqui
+          startedAt = now(); clearTimeout(noSignalTimer);
+          maxTimer = setTimeout(function () { flags.muitoLongo = true; finish('teto'); }, maxMs);
+          setState('ouvindo');
+        }
+      }
+      var s = resampler.push(chunk);
+      recorded.push(s); recordedLen += s.length;   // nada que já chegou é descartado (P2)
+      cutter.push(s);
+      if (stopping && stopAt && now() >= stopAt) endCapture();
+    }
+
+    function finish(why) {
+      if (finished || stopping) return Promise.resolve(null);
+      clearTimeout(maxTimer); clearTimeout(noSignalTimer);
+      if (!capture || !gotSignal) {
+        // tocou em OK antes de o som chegar: não há o que transcrever
+        finished = true; stopCapture(); setState('pronto');
+        return Promise.resolve(deliverEmpty());
+      }
+      stopping = true;
+      // grava mais um pouco (P2) e fecha no máximo em tailMs + 300 ms, mesmo se o áudio parar de chegar
+      stopAt = now() + (why === 'pausa' ? 0 : t.tailMs);
+      return new Promise(function (resolve) {
+        handle._resolve = resolve;
+        setTimeout(endCapture, (why === 'pausa' ? 0 : t.tailMs) + 300);
+      });
+    }
+
+    function endCapture() {
+      if (finished) return;
+      finished = true;
+      stopCapture();
+      cutter.close('fim');
+      setState('transcrevendo');
+      queue.done().then(deliver).then(function (r) { if (handle._resolve) handle._resolve(r); });
+    }
+
+    function deliver() {
+      if (cancelled) return null;
+      var r = queue.result();
+      r.pausado = flags.pausado; r.muitoLongo = flags.muitoLongo;
+      r.segundosGravados = +(recordedLen / RATE).toFixed(2);
+      if (r.erro) setState('erro', r.erro);
+      else if (flags.muitoLongo) setState('pronto', makeError('muito-longo', idioma));
+      else setState(flags.pausado ? 'pausado' : 'pronto');
+      log('final', { pedacos: r.pedacos.length, falhas: r.falhas.length, codigo: r.erro ? r.erro.codigo : null });
+      try { onFinal(r.texto, r); } catch (e) { /* idem */ }
+      return r;
+    }
+    function deliverEmpty() {
+      var r = { texto: '', falhas: [], erro: null, pedacos: [], pausado: false, muitoLongo: false, segundosGravados: 0 };
+      try { onFinal('', r); } catch (e) { /* idem */ }
+      return r;
+    }
+
+    function stopCapture() {
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (capture) { capture.close(); capture = null; }
+      if (wakeLock) { try { wakeLock.release(); } catch (e) { /* já solto */ } wakeLock = null; }
+    }
+
+    // Interrupção no celular (ligação, troca de app, tela apagando): fecha o pedaço, manda o que tem e não perde nada
+    // que já voltou (F1-13). A gravação não continua em segundo plano.
+    function onVisibility() {
+      if (document.visibilityState === 'hidden' && !finished && !stopping) {
+        flags.pausado = true; finish('pausa');
+      }
+    }
+
+    function requestWakeLock() {
+      try {
+        if (navigator.wakeLock && navigator.wakeLock.request) {
+          navigator.wakeLock.request('screen').then(function (w) { if (finished) w.release(); else wakeLock = w; }, function () {});
+        }
+      } catch (e) { /* sem Wake Lock neste navegador */ }
+    }
+
+    // ✕: descarta tudo; ditado com mais de 10 s pede o segundo toque (P4)
+    function cancel() {
+      if (cancelled) return true;
+      var elapsed = startedAt ? now() - startedAt : 0;
+      if (!finished && elapsed > t.cancelConfirmMs && !cancelArmed) {
+        cancelArmed = true;
+        cancelTimer = setTimeout(function () { cancelArmed = false; }, t.cancelArmMs);
+        try { onState('confirmar-cancelar', makeError('confirmar-cancelar', idioma)); } catch (e) { /* idem */ }
+        return false;
+      }
+      clearTimeout(cancelTimer); clearTimeout(maxTimer); clearTimeout(noSignalTimer);
+      cancelled = true; finished = true;
+      queue.ctrl.abort();
+      stopCapture();
+      recorded = []; recordedLen = 0;
+      setState('cancelado');
+      if (handle._resolve) handle._resolve(null);
+      return true;
+    }
+
+    return handle;
+  }
+
+  // ---------- transcrever uma gravação pronta (o juiz usa) ----------
+  // Abre qualquer formato que o navegador entenda, converte para 16 kHz mono, corta pelas mesmas regras do ditado e
+  // manda pelo mesmo caminho.
+  function transcrever(blob, opts) {
+    opts = opts || {};
+    var idioma = lang(opts.idioma);
+    if (!gatewayReady()) return Promise.resolve({ texto: '', falhas: [], erro: makeError('configurar', idioma), pedacos: [] });
+    return decode(blob).then(function (samples) {
+      var queue = new Queue(idioma), t0;
+      var cutter = new Cutter(config.tempos, function (p) { queue.add(p); });
+      // a fila começa a mandar enquanto o resto ainda é cortado, como no ditado
+      t0 = now();
+      cutter.push(samples);
+      cutter.close('fim');
+      function wrap() {
+        var r = queue.result();
+        r.segundosAudio = +(samples.length / RATE).toFixed(2);
+        r.msTotal = now() - t0;
+        r.msUltimo = queue.lastMs;
+        r.tentarDeNovo = function () { t0 = now(); return queue.retryFailed().then(wrap); };
+        return r;
+      }
+      return queue.done().then(wrap);
+    }, function () {
+      return { texto: '', falhas: [], erro: makeError('formato', idioma), pedacos: [] };
+    });
+  }
+
+  function decode(blob) {
+    var Off = global.OfflineAudioContext || global.webkitOfflineAudioContext;
+    return blob.arrayBuffer().then(function (buf) {
+      var ctx = new Off(1, 1, RATE);   // o próprio navegador já entrega em 16 kHz
+      return new Promise(function (ok, fail) {
+        var p = ctx.decodeAudioData(buf, ok, fail);
+        if (p && p.then) p.then(ok, fail);
+      });
+    }).then(function (ab) {
+      var n = ab.length, out = new Float32Array(n), ch = ab.numberOfChannels;
+      for (var c = 0; c < ch; c++) { var d = ab.getChannelData(c); for (var i = 0; i < n; i++) out[i] += d[i] / ch; }
+      if (ab.sampleRate === RATE) return out;
+      return new Resampler(ab.sampleRate).push(out);
+    });
+  }
+
+  // ---------- pode() e diagnostico() ----------
+  function environment() {
+    var ua = (global.navigator && navigator.userAgent) || '';
+    var sys = /iPhone|iPad|iPod/.test(ua) ? 'ios' : /Android/.test(ua) ? 'android' : /Windows/.test(ua) ? 'windows'
+      : /Mac OS X/.test(ua) ? 'mac' : /Linux/.test(ua) ? 'linux' : 'outro';
+    var br = /Edg\//.test(ua) ? 'edge' : /SamsungBrowser/.test(ua) ? 'samsung' : /Firefox\//.test(ua) ? 'firefox'
+      : /Chrome\/|CriOS/.test(ua) ? 'chrome' : /Safari\//.test(ua) ? 'safari' : 'outro';
+    var installed = !!((global.matchMedia && matchMedia('(display-mode: standalone)').matches) || (global.navigator && navigator.standalone));
+    var conn = global.navigator && navigator.connection;
+    return { sistema: sys, navegador: br, instalado: installed, rede: (conn && conn.type) || null };   // wifi ou cellular, quando o navegador informa
+  }
+
+  function pode() {
+    var md = global.navigator && navigator.mediaDevices;
+    var gravar = !!(md && md.getUserMedia && AudioCtx() && global.isSecureContext !== false);
+    var ia = gatewayReady();
+    var motivo = !gravar ? 'navegador' : !ia ? 'configurar' : null;
+    return { ditado: gravar && ia, transcricaoIA: ia, gravar: gravar, ambiente: environment(), motivo: motivo };
+  }
+
+  function diagnostico() {
+    return {
+      versao: VERSION, modoCaptura: captureMode, taxaAparelho: deviceRate, app: config.app,
+      porteiro: config.porteiro && config.porteiro.url ? String(config.porteiro.url).replace(/^(https?:\/\/[^/]+).*/, '$1') : null,
+      ambiente: environment(), eventos: events.slice()
+    };
+  }
+
+  function configurar(o) {
+    o = o || {};
+    if (o.app) config.app = String(o.app);
+    if (o.servico) config.servico = String(o.servico);
+    if (o.porteiro) config.porteiro = { url: o.porteiro.url, apikey: o.porteiro.apikey, token: o.porteiro.token };
+    if (o.idioma) config.idioma = lang(o.idioma);
+    if (o.vocabulario != null) config.vocabulario = String(o.vocabulario).slice(0, 300);
+    if (o.tempos) for (var k in o.tempos) if (k in DEFAULT_TIMINGS) config.tempos[k] = o.tempos[k];
+    return MotorAudio;
+  }
+
+  var MotorAudio = {
+    versao: VERSION,
+    configurar: configurar,
+    pode: pode,
+    ditar: ditar,
+    transcrever: transcrever,
+    diagnostico: diagnostico,
+    texto: text
+  };
+  global.MotorAudio = MotorAudio;
+})(typeof window !== 'undefined' ? window : this);
