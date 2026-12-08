@@ -45,9 +45,12 @@
   }
 
   function Progress(cb) {
-    var files = {};
+    var files = {}, stage = null;
     return function (file, loaded, total) {
       if (!cb || !file || !total) return;
+      var st = String(file).split(':')[0];   // tentativa nova (F2d-12): a barra recomeça
+      if (stage !== null && st !== stage && file.indexOf(':') > 0) files = {};
+      stage = st;
       files[file] = { l: loaded, t: total };
       var l = 0, t = 0;
       for (var k in files) { l += files[k].l; t += files[k].t; }
@@ -55,20 +58,32 @@
     };
   }
 
+  // F2d-12: tenta do jeito mais rápido para o mais leve. Na placa de vídeo o modelo F precisa de muita memória de uma vez
+  // e alguns computadores recusam ("bad_alloc", 1º teste do dono, 08/Dez/2026); aí vai pelo processador, com o arquivo
+  // menor (int8). Quem já baixou o arquivo grande baixa o menor uma vez só.
   function loadTdt(m, gpu, progress) {
-    var useGpu = gpu.placa && gpu.meiaPrecisao;   // sem meia precisão, o modelo na placa teria 2,3 GB: vai pelo processador
+    var tries = [];
+    if (gpu.placa && gpu.meiaPrecisao) tries.push({ backend: 'webgpu', encoderQuant: 'fp16', decoderQuant: 'int8', via: 'placa' });
+    tries.push({ backend: 'wasm', encoderQuant: 'int8', decoderQuant: 'int8', via: 'processador' });
     return importFirst(m.bibliotecas).then(function (lib) {
-      return lib.fromHub(m.modelo, {
-        backend: useGpu ? 'webgpu' : 'wasm',
-        encoderQuant: useGpu ? 'fp16' : 'int8',
-        decoderQuant: 'int8',
-        progress: function (p) { progress(p.file, p.loaded, p.total); }
-      });
-    }).then(function (model) {
+      var errors = [];
+      function attempt(i) {
+        var o = tries[i];
+        return lib.fromHub(m.modelo, {
+          backend: o.backend, encoderQuant: o.encoderQuant, decoderQuant: o.decoderQuant,
+          progress: function (p) { progress(o.via + ':' + p.file, p.loaded, p.total); }
+        }).then(function (model) { return { model: model, via: o.via, tentativas: errors }; }, function (e) {
+          errors.push(o.via + ': ' + String(e && e.message || e).slice(0, 160));
+          if (i + 1 < tries.length) return attempt(i + 1);
+          throw new Error(errors.join(' | '));
+        });
+      }
+      return attempt(0);
+    }).then(function (r) {
       return {
-        via: useGpu ? 'placa' : 'processador',
+        via: r.via, tentativas: r.tentativas,
         transcrever: function (audio) {
-          return model.transcribe(audio, 16000, { enableProfiling: false }).then(function (r) { return String(r.utterance_text || '').trim(); });
+          return r.model.transcribe(audio, 16000, { enableProfiling: false }).then(function (x) { return String(x.utterance_text || '').trim(); });
         }
       };
     });
@@ -115,5 +130,5 @@
     return p;
   }
 
-  global.MotorAudioLocal = { versao: '0.1.0', modelos: modelos, aparelho: aparelho, carregar: carregar };
+  global.MotorAudioLocal = { versao: '0.1.1', modelos: modelos, aparelho: aparelho, carregar: carregar };
 })(typeof window !== 'undefined' ? window : this);
