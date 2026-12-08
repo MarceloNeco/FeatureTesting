@@ -26,7 +26,7 @@
   // carga dupla (o arquivo incluído duas vezes na mesma página): fica o primeiro, sem erro
   if (global.MotorAudio && global.MotorAudio.versao) return;
 
-  var VERSION = '0.3.0';
+  var VERSION = '0.3.1';
   var RATE = 16000;            // o porteiro só aceita WAV 16 kHz, mono, 16 bits (F0-6)
   var FRAME = 480;             // 30 ms a 16 kHz: o tamanho da janela que mede o volume
   var FRAME_MS = 30;
@@ -53,7 +53,9 @@
     liveMaxSeconds: 120,       // ao vivo (F2b-5): a conexão do porteiro vive no máximo 150 s; o toque para em 2 min
     liveEndMs: 7000,           // ao vivo: espera máxima pelas últimas palavras depois do OK
     liveBufferMs: 30000,       // ao vivo: áudio guardado na memória enquanto a conexão abre (nada se perde)
-    contextChars: 200          // fim do texto pronto que vai como contexto do próximo pedaço
+    contextChars: 200,         // fim do texto pronto que vai como contexto do próximo pedaço
+    maxInFlight: 3,            // F2-10: até 3 pedaços a caminho ao mesmo tempo (um lento não segura os outros)
+    hedgeMs: 5000              // F2-10: pedaço sem resposta em 5 s vai de novo; vale a cópia que voltar primeiro
   };
 
   var config = { app: null, servico: 'ditado', porteiro: null, idioma: null, vocabulario: '', tempos: copy(DEFAULT_TIMINGS) };
@@ -363,13 +365,50 @@
     });
   }
 
-  // A fila de um ditado ou de uma gravação: um pedaço de cada vez, na ordem, com o fim do texto pronto como contexto
-  // (F1-9). O texto final é a junção na ordem do número do trecho, mesmo quando um trecho volta depois (nova tentativa).
-  function Queue(idioma) {
-    this.idioma = idioma; this.ditado = newId();
+  // F2-10: o serviço às vezes demora 10 a 15 s num pedaço que costuma levar 3 s. Se o pedaço não volta em hedgeMs,
+  // uma segunda cópia sai; vale a que responder primeiro e a outra é abandonada. Custa segundos da cota só quando atrasa.
+  function sendHedged(piece, ctx, signal) {
+    var t = config.tempos, t0 = now();
+    if (!t.hedgeMs) return send(piece, ctx, signal);
+    return new Promise(function (resolve) {
+      var done = false, running = 0, ctrls = [], timer = null;
+      function finish(r) {
+        if (done) return;
+        done = true; clearTimeout(timer);
+        ctrls.forEach(function (c) { try { c.abort(); } catch (e) { /* já terminou */ } });
+        r.ms = now() - t0;
+        resolve(r);
+      }
+      function start() {
+        var c = new AbortController(); ctrls.push(c); running++;
+        if (signal) { if (signal.aborted) c.abort(); else signal.addEventListener('abort', function () { c.abort(); }); }
+        send(piece, ctx, c.signal).then(function (r) {
+          running--;
+          if (done) return;
+          if (r.ok || FATAL[r.codigo] || (signal && signal.aborted)) return finish(r);
+          if (running === 0) return finish(r);   // falhou e não há outra cópia a caminho: segue a regra de erro de sempre (F1-14)
+        });
+      }
+      start();
+      timer = setTimeout(function () {
+        timer = null;
+        if (done) return;
+        log('pedaco-lento', { trecho: piece.trecho, ms: now() - t0 });
+        start();
+      }, t.hedgeMs);
+    });
+  }
+
+  // A fila de um ditado ou de uma gravação: no frase a frase, até maxInFlight pedaços a caminho ao mesmo tempo (F2-10); com o fim do texto
+  // pronto como contexto (F1-9). O texto final é a junção na ordem do número do trecho, mesmo quando um trecho volta depois.
+  // fast = frase a frase (a pessoa está olhando a tela): paralelo e reenvio do lento. Pedaços longos e arquivos seguem
+  // um de cada vez, porque ali o contexto do pedaço anterior vale mais que a pressa.
+  function Queue(idioma, fast) {
+    this.idioma = idioma; this.ditado = newId(); this.fast = !!fast;
     this.pieces = [];          // todos os pedaços enviados, pelo número do trecho
     this.pending = [];
-    this.running = null;
+    this.inFlight = 0;
+    this.waiters = [];
     this.fatal = null;
     this.ctrl = new AbortController();
     this.lastMs = 0;
@@ -378,7 +417,7 @@
   // Avisa o app: o texto pronto até agora (só cresce) e quantos pedaços ainda estão a caminho
   Queue.prototype.notify = function () {
     if (!this.onChange) return;
-    try { this.onChange(this.textSoFar(), { pendentes: this.pending.length + (this.running ? 1 : 0) }); } catch (e) { /* erro do app não derruba o motor */ }
+    try { this.onChange(this.textSoFar(), { pendentes: this.pending.length + this.inFlight }); } catch (e) { /* erro do app não derruba o motor */ }
   };
   Queue.prototype.add = function (piece) {
     var t = config.tempos;
@@ -402,33 +441,41 @@
   };
   Queue.prototype.pump = function () {
     var self = this;
-    if (this.running || !this.pending.length) return this.running || Promise.resolve();
-    var piece = this.pending.shift();
-    if (this.fatal) { piece.codigo = this.fatal.codigo; return this.pump(); }
+    while (this.inFlight < (this.fast ? Math.max(1, config.tempos.maxInFlight || 1) : 1) && this.pending.length) {
+      var piece = this.pending.shift();
+      if (this.fatal) { piece.codigo = this.fatal.codigo; continue; }
+      this.launch(piece);
+    }
+    if (!this.inFlight && !this.pending.length) {
+      var w = this.waiters; this.waiters = [];
+      w.forEach(function (f) { f(); });
+    }
+  };
+  Queue.prototype.launch = function (piece) {
+    var self = this;
     var ctx = { idioma: this.idioma, ditado: this.ditado, contexto: this.textSoFar().slice(-config.tempos.contextChars) };
-    this.running = send(piece, ctx, this.ctrl.signal).then(function (r) {
+    this.inFlight++;
+    (this.fast ? sendHedged : send)(piece, ctx, this.ctrl.signal).then(function (r) {
       piece.ms = r.ms; piece.bytes = r.bytes; self.lastMs = r.ms;
       if (r.ok) { piece.texto = r.texto; piece.codigo = null; piece.silencio = r.silencio; }
       else { piece.codigo = r.codigo; if (FATAL[r.codigo]) self.fatal = makeError(r.codigo, self.idioma); }
-      self.running = null;
-      var next = self.pump();
+      self.inFlight--;
+      self.pump();
       self.notify();
-      return next;
     });
-    return this.running;
   };
   Queue.prototype.done = function () {
     var self = this;
-    return (this.running || Promise.resolve()).then(function () {
-      return self.running || self.pending.length ? self.done() : null;
-    });
+    if (!this.inFlight && !this.pending.length) return Promise.resolve();
+    return new Promise(function (f) { self.waiters.push(f); });
   };
   Queue.prototype.retryFailed = function () {
     var self = this;
     this.fatal = null;
     this.pieces.forEach(function (p) { if (p.codigo && p.codigo !== 'cancelado') { p.codigo = null; self.pending.push(p); } });
+    var d = this.done();
     this.pump();
-    return this.done();
+    return d;
   };
   // O resultado entregue ao app: texto, trechos que falharam e o erro a mostrar (nunca o áudio)
   Queue.prototype.result = function () {
@@ -515,7 +562,7 @@
     var onFinal = opts.aoFinal || function () {};
     var onPiece = opts.aoTrecho || null;
     var phrases = opts.frases !== false;
-    var queue = new Queue(idioma);
+    var queue = new Queue(idioma, phrases);
     var capture = null, resampler = null, cutter = null;
     var recorded = [], recordedLen = 0;
     var gotSignal = false, startedAt = 0, stopping = false, finished = false, cancelled = false;
@@ -839,7 +886,7 @@
     function fallBack() {
       log('ao-vivo-reserva', {});
       fatal = null;
-      var queue = new Queue(idioma), cutter = new Cutter(t, function (p) { queue.add(p); }, function (r) {
+      var queue = new Queue(idioma, true), cutter = new Cutter(t, function (p) { queue.add(p); }, function (r) {
         if (++frameCount % 2 === 0) { try { onVolume(levelOf(r)); } catch (e) { /* idem */ } }
       }, true);
       if (onPiece) queue.onChange = function (txt, info) { if (!cancelled) onPiece(txt, { pendentes: info.pendentes, provisorio: '' }); };
@@ -939,7 +986,7 @@
     var idioma = lang(opts.idioma);
     if (!gatewayReady()) return Promise.resolve({ texto: '', falhas: [], erro: makeError('configurar', idioma), pedacos: [] });
     return decode(blob).then(function (samples) {
-      var queue = new Queue(idioma), t0;
+      var queue = new Queue(idioma, opts.frases !== false), t0;
       var cutter = new Cutter(config.tempos, function (p) { queue.add(p); }, null, opts.frases !== false);
       if (opts.aoTrecho) queue.onChange = opts.aoTrecho;
       // a fila começa a mandar enquanto o resto ainda é cortado, como no ditado
