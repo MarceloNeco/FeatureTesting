@@ -22,6 +22,9 @@
  *   ditar({ local: transcritor }) → no próprio aparelho (F2d): sem porteiro, sem conta, sem cota; o transcritor vem do
  *   motor-audio-local.js (ou de qualquer objeto com transcrever(áudio16kHz, { idioma }) → Promise<texto>). Palavra por
  *   palavra: a frase aberta é relida a cada pouco ("provisorio") e o texto firme só cresce.
+ *   ditar({ automatico: true, reservaLocal: transcritor }) → o caminho padrão (F2e): ao vivo; se a cota acabar ou o
+ *   serviço cair (antes ou no meio), segue pelo modelo do aparelho, se houver, senão frase a frase pelo porteiro.
+ *   O resultado diz o caminho: caminho 'ao-vivo' | 'aparelho' | 'frases'.
  *   MotorAudio.diagnostico()               → versão, modo de captura e eventos (nunca texto nem áudio)
  *   MotorAudio.texto(codigo, idioma)       → { motivo, oQueFazer } de um código de erro
  * aoParcial (prévia do navegador) não existe: o dono não quer o reconhecimento do navegador (07/Dez/2026).
@@ -32,7 +35,7 @@
   // carga dupla (o arquivo incluído duas vezes na mesma página): fica o primeiro, sem erro
   if (global.MotorAudio && global.MotorAudio.versao) return;
 
-  var VERSION = '0.5.4';
+  var VERSION = '0.6.0';
   var RATE = 16000;            // o porteiro só aceita WAV 16 kHz, mono, 16 bits (F0-6)
   var FRAME = 480;             // 30 ms a 16 kHz: o tamanho da janela que mede o volume
   var FRAME_MS = 30;
@@ -155,6 +158,10 @@
       pt: ['O palavra por palavra não está disponível agora.', 'Segui no frase a frase: o texto aparece a cada frase.'],
       en: ['Word by word is not available right now.', 'Switched to sentence by sentence: text appears after each sentence.'],
       es: ['Palabra por palabra no está disponible ahora.', 'Seguí en frase a frase: el texto aparece tras cada frase.'] },
+    'reserva-aparelho': {
+      pt: ['A cota de hoje do ao vivo acabou ou ele caiu.', 'Seguindo pelo seu computador: o texto aparece a cada frase.'],
+      en: ['Today\'s live quota ran out or it dropped.', 'Continuing on your computer: text appears after each sentence.'],
+      es: ['La cuota de hoy del en vivo se acabó o se cayó.', 'Sigo en tu ordenador: el texto aparece tras cada frase.'] },
     'ao-vivo-caiu': {
       pt: ['A conexão do ditado ao vivo caiu.', 'O que já apareceu ficou. Toque no 🎤 para continuar.'],
       en: ['The live dictation connection dropped.', 'What already appeared was kept. Tap 🎤 to continue.'],
@@ -532,6 +539,48 @@
     };
   };
 
+  // ---------- reserva no aparelho (F2e-2): a mesma fila de frases, mas quem escreve é o modelo do aparelho ----------
+  // Uma frase por vez, na ordem; o texto só cresce. Usada quando o ao vivo não está disponível ou cai no meio.
+  function LocalQueue(idioma, model, prefix) {
+    this.idioma = idioma; this.model = model; this.prefix = prefix || '';
+    this.texts = []; this.pending = []; this.busy = false; this.waiters = []; this.fatal = null; this.onChange = null; this.n = 0;
+  }
+  LocalQueue.prototype.textSoFar = function () {
+    var out = this.prefix;
+    for (var i = 0; i < this.texts.length; i++) out = joinText(out, this.texts[i]);
+    return out;
+  };
+  LocalQueue.prototype.notify = function () {
+    if (!this.onChange) return;
+    try { this.onChange(this.textSoFar(), { pendentes: this.pending.length + (this.busy ? 1 : 0) }); } catch (e) { /* idem */ }
+  };
+  LocalQueue.prototype.add = function (piece) {
+    if (piece.speechMs < config.tempos.minSpeechMs || this.fatal) return;   // só silêncio: o modelo inventaria texto
+    this.pending.push(piece); this.notify(); this.pump();
+  };
+  LocalQueue.prototype.pump = function () {
+    var self = this;
+    if (this.busy || this.fatal) return;
+    if (!this.pending.length) { var w = this.waiters; this.waiters = []; w.forEach(function (f) { f(); }); return; }
+    var p = this.pending.shift(), i = this.n++;
+    this.busy = true;
+    Promise.resolve().then(function () { return self.model.transcrever(p.samples, { idioma: self.idioma }); }).then(function (txt) {
+      self.busy = false; self.texts[i] = String(txt || '').trim(); self.notify(); self.pump();
+    }, function (e) {
+      self.busy = false; self.pending = [];
+      log('aparelho-falhou', { erro: String(e && e.message || e).slice(0, 120) });
+      self.fatal = makeError('aparelho-falhou', self.idioma); self.notify(); self.pump();
+    });
+  };
+  LocalQueue.prototype.done = function () {
+    var self = this;
+    if (!this.busy && !this.pending.length) return Promise.resolve();
+    return new Promise(function (f) { self.waiters.push(f); });
+  };
+  LocalQueue.prototype.result = function () {
+    return { texto: this.textSoFar(), falhas: [], erro: this.fatal, pedacos: [] };
+  };
+
   // ---------- captura do microfone (F1-3, F1-4) ----------
   // O processamento roda num AudioWorklet criado a partir deste mesmo arquivo (sem segundo arquivo). Se a política de
   // segurança da página barrar, cai para o ScriptProcessor, que funciona em todo navegador.
@@ -617,6 +666,9 @@
   function ditar(opts) {
     opts = opts || {};
     if (opts.local) return dictateLocal(opts);
+    // F2e-1: automático = ao vivo (palavra por palavra); se ele não puder, o modelo do aparelho (reservaLocal), se
+    // houver, senão o frase a frase do porteiro. A pessoa não escolhe serviço.
+    if (opts.automatico) opts = Object.assign({}, opts, { aoVivo: true, provedor: undefined });
     if (opts.aoVivo) return dictateLive(opts);
     var t = config.tempos;
     var idioma = lang(opts.idioma);
@@ -816,6 +868,9 @@
     var noSignalTimer = null, maxTimer = null, endTimer = null, cancelArmed = false, cancelTimer = null, wakeLock = null;
     var flags = { pausado: false, muitoLongo: false }, stopAt = 0, frameCount = 0, resolveStop = null;
     var phrases = null;   // reserva (95-custo-e-dependencia, item 4): sem ao vivo, segue frase a frase com o mesmo áudio
+    // F2e-2: com um modelo do aparelho pronto (reservaLocal), a reserva é ele, e vale também se o ao vivo cair no meio
+    var reserve = opts.reservaLocal && typeof opts.reservaLocal.transcrever === 'function' ? opts.reservaLocal : null;
+    var heardUpTo = 0;    // quanto áudio (em amostras) o serviço já tinha devolvido como texto na última mensagem
 
     var handle = {
       estado: 'preparando', aoVivo: true,
@@ -854,6 +909,7 @@
     ws.onmessage = function (ev) {
       if (phrases) return;
       var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.tipo === 'parcial' || m.tipo === 'final') heardUpTo = recordedLen;
       if (m.tipo === 'pronto') {
         ready = true; log('ao-vivo-pronto', { ms: now() - t0 });
         for (var i = 0; i < queued.length; i++) sendAudio(queued[i]);
@@ -875,7 +931,9 @@
       if (phrases || cancelled) return;
       // ao vivo indisponível antes de começar (cota grátis do dia, fora do ar): segue frase a frase, sem perder o começo
       // comparando serviços (semReserva), não troca de modo: o resultado tem de ser do serviço pedido (F2c-4)
-      if (!ready && !finished && !opts.semReserva && (!fatal || fatal.codigo === 'ao-vivo-indisponivel')) { fallBack(); return; }
+      // F2e-2: com modelo no aparelho, qualquer falha do serviço (cota, login, queda) segue por ele, sem perder nada
+      if (!ready && !finished && !opts.semReserva && (reserve || !fatal || fatal.codigo === 'ao-vivo-indisponivel')) { fallBack(); return; }
+      if (ready && reserveMidway()) { fallBack(true); return; }
       if (!endReason && !fatal && !cancelled) fatal = makeError(ready ? 'ao-vivo-caiu' : 'ao-vivo-indisponivel', idioma);
       if (!finished) { finished = true; stopCapture(); }
       deliver();
@@ -932,7 +990,7 @@
       if (++frameCount % 2 === 0) { try { onVolume(levelOf(rms(s, 0, s.length))); } catch (e) { /* idem */ } }
       if (gotSignal) pushPcm(s, false);
       // erro de verdade (login, plano…) para a gravação; "indisponível" antes de começar vira frase a frase (fallBack)
-      if (fatal && !stopping && (ready || opts.semReserva || fatal.codigo !== 'ao-vivo-indisponivel')) { finished = true; stopCapture(); closeSocket(); }
+      if (fatal && !stopping && !reserve && (ready || opts.semReserva || fatal.codigo !== 'ao-vivo-indisponivel')) { finished = true; stopCapture(); closeSocket(); }
       if (stopping && stopAt && now() >= stopAt) endCapture();
     }
 
@@ -952,18 +1010,32 @@
         setTimeout(endCapture, (why === 'pausa' ? 0 : t.tailMs) + 300);
       });
     }
-    function fallBack() {
-      log('ao-vivo-reserva', {});
+    function fallBack(midway) {
+      log('ao-vivo-reserva', { aparelho: !!reserve, meio: !!midway });
       fatal = null;
-      var queue = new Queue(idioma, true), cutter = new Cutter(t, function (p) { queue.add(p); }, function (r) {
+      var prefix = midway ? joinText(confirmed, provisional) : '';
+      var queue = reserve ? new LocalQueue(idioma, reserve, prefix) : new Queue(idioma, true), cutter = new Cutter(t, function (p) { queue.add(p); }, function (r) {
         if (++frameCount % 2 === 0) { try { onVolume(levelOf(r)); } catch (e) { /* idem */ } }
       }, true);
       if (onPiece) queue.onChange = function (txt, info) { if (!cancelled) onPiece(txt, { pendentes: info.pendentes, provisorio: '' }); };
       phrases = { queue: queue, cutter: cutter };
       handle.aoVivo = false;
-      if (recordedLen) cutter.push(concat(recorded, recordedLen));   // o que já foi gravado não se perde
-      try { onState(handle.estado, makeError('ao-vivo-reserva', idioma)); } catch (e) { /* idem */ }
+      // o que já foi gravado não se perde; se caiu no meio, só o trecho que o serviço ainda não tinha devolvido
+      var all = recordedLen ? concat(recorded, recordedLen) : null;
+      if (all) cutter.push(midway ? all.subarray(Math.max(0, heardUpTo - RATE / 2)) : all);
+      if (prefix) notifyPrefix(queue);
+      try { onState(handle.estado, makeError(reserve ? 'reserva-aparelho' : 'ao-vivo-reserva', idioma)); } catch (e) { /* idem */ }
       if (finished) endCapture(true);
+    }
+    // caiu no meio (cota acabou durante a fala, serviço caiu): o que já veio fica, o resto vai pelo aparelho.
+    // Fim normal (pedimos para fechar, ou o teto de tempo) não conta.
+    function reserveMidway() {
+      if (!reserve || opts.semReserva || cancelled || phrases) return false;
+      if (endReason === 'ok' || endReason === 'tempo') return false;
+      return !finished || stopping;
+    }
+    function notifyPrefix(queue) {
+      if (onPiece && !cancelled) { try { onPiece(queue.textSoFar(), { pendentes: 0, provisorio: '' }); } catch (e) { /* idem */ } }
     }
     function endCapture(force) {
       if (finished && !force) return;
@@ -977,9 +1049,9 @@
           delivered = true;
           var r = phrases.queue.result();
           r.pausado = flags.pausado; r.muitoLongo = flags.muitoLongo; r.segundosGravados = +(recordedLen / RATE).toFixed(2);
-          r.aoVivo = false; r.reserva = true;
+          r.aoVivo = false; r.reserva = true; r.caminho = reserve ? 'aparelho' : 'frases';
           if (r.erro) setState('erro', r.erro);
-          else setState(flags.pausado ? 'pausado' : 'pronto', makeError('ao-vivo-reserva', idioma));
+          else setState(flags.pausado ? 'pausado' : 'pronto', makeError(reserve ? 'reserva-aparelho' : 'ao-vivo-reserva', idioma));
           log('final', { modo: 'reserva', pedacos: r.pedacos.length, codigo: r.erro ? r.erro.codigo : null });
           try { onFinal(r.texto, r); } catch (e) { /* idem */ }
           if (resolveStop) resolveStop(r);
@@ -1003,7 +1075,7 @@
       clearTimeout(endTimer); clearTimeout(maxTimer);
       var texto = joinText(confirmed, provisional);   // palavra que não chegou a ser confirmada também fica
       var r = { texto: texto, falhas: [], erro: fatal, pedacos: [], pausado: flags.pausado, muitoLongo: flags.muitoLongo,
-        segundosGravados: +(recordedLen / RATE).toFixed(2), segundosEnviados: +(sentBytes / 32000).toFixed(2), aoVivo: true };
+        segundosGravados: +(recordedLen / RATE).toFixed(2), segundosEnviados: +(sentBytes / 32000).toFixed(2), aoVivo: true, caminho: 'ao-vivo' };
       if (fatal) setState('erro', fatal);
       else if (flags.muitoLongo) setState('pronto', makeError('muito-longo', idioma));
       else setState(flags.pausado ? 'pausado' : 'pronto');

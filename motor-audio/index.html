@@ -184,7 +184,7 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     entendi: ['Entendi', 'Got it', 'Entendido'],
     abaComparar: ['Comparar serviços', 'Compare services', 'Comparar servicios'],
     servicoLabel: ['Serviço: ', 'Service: ', 'Servicio: '],
-    servicoAtual: ['O atual (A ao vivo, E frase a frase)', 'Current (A live, E sentence)', 'El actual (A en vivo, E frase)'],
+    servicoAtual: ['Automático (ao vivo; G de reserva no computador)', 'Automatic (live; G as the backup on the computer)', 'Automático (en vivo; G de reserva en el ordenador)'],
     servA: ['A · ao vivo (atual)', 'A · live (current)', 'A · en vivo (actual)'],
     servB: ['B · ao vivo', 'B · live', 'B · en vivo'],
     servC: ['C · ao vivo', 'C · live', 'C · en vivo'],
@@ -280,7 +280,7 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     $('#entrar-erro').hidden = true;
     authPost('password', { email: $('#email').value.trim(), password: $('#senha').value }).then(function (s) {
       guardarSessao(s); $('#senha').value = '';
-      $('#tela-entrar').hidden = true; $('#tela-app').hidden = false;
+      $('#tela-entrar').hidden = true; $('#tela-app').hidden = false; abrirReserva();
     }, function () { $('#entrar-erro').textContent = t('entrarFalhou'); $('#entrar-erro').hidden = false; });
   };
   // Entrar com Google (conta da equipe que não tem senha): o Supabase devolve a sessão no fim do endereço (#...);
@@ -295,7 +295,7 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     history.replaceState(null, '', location.pathname + location.search);
     if (h.get('access_token')) {
       guardarSessao({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token'), expires_in: Number(h.get('expires_in')) || 3600 });
-      $('#tela-entrar').hidden = true; $('#tela-app').hidden = false;
+      $('#tela-entrar').hidden = true; $('#tela-app').hidden = false; setTimeout(abrirReserva, 0);
     } else if (h.get('error_description') || h.get('error')) {
       $('#entrar-erro').textContent = t('googleFalhou', { m: h.get('error_description') || h.get('error') }); $('#entrar-erro').hidden = false;
     }
@@ -357,8 +357,11 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     var local = LOCAIS[servico] ? modelosProntos[servico] : null;
     if (LOCAIS[servico] && !local) { carregarModelo(servico); return; }
     if (local) aoVivo = true;
+    // F2e: o padrão é o automático (ao vivo; se ele não puder, o G deste computador, se já estiver pronto)
+    var automatico = !servico && aoVivo;
     atual = MotorAudio.ditar({
       idioma: idioma(), provedor: local ? undefined : servico || undefined, local: local || undefined,
+      automatico: automatico, reservaLocal: automatico ? modelosProntos.g || undefined : undefined,
       aoVolume: function (v) { $('#volume').style.width = Math.round(v * 100) + '%'; if (v > 0.12) ultimaVoz = Date.now(); },
       aoVivo: aoVivo,
       // palavra por palavra: o confirmado e, depois, o provisório (que ainda pode mudar); frase a frase: "escrevendo…"
@@ -380,7 +383,7 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
         if (!gravando) $('#volume').style.width = '0';
         if (s === 'cancelado') { pararRevelar(); mostrarTexto(''); }   // descartou: as frases deste ditado saem da caixa
         if (s === 'erro') mostrarErro(info);
-        if ((s === 'pronto' || s === 'ouvindo' || s === 'pausado') && info) mostrarErro(info);   // muito-longo, ao vivo indisponível (seguiu frase a frase)
+        if ((s === 'pronto' || s === 'ouvindo' || s === 'pausado' || s === 'preparando') && info) mostrarErro(info);   // muito-longo, ao vivo indisponível (seguiu frase a frase)
       },
       aoFinal: function (texto, r) {
         pararRevelar(); mostrarTexto(texto); pendentes = 0; estadoAtual = 'pronto'; mostrarPontos();
@@ -408,6 +411,7 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
       }
     }).then(function (tr) {
       modelosProntos[letra] = tr;
+      if (letra === 'g') { try { localStorage.setItem(RESERVA_G, '1'); } catch (e) { /* sem armazenamento */ } }
       st.textContent = t('modeloPronto', { m: letra.toUpperCase(), via: t(tr.via === 'placa' ? 'viaPlaca' : 'viaProcessador'), s: ((Date.now() - t0) / 1000).toFixed(0) })
         + (tr.download && tr.download.indexOf('inteiro') === 0 ? ' (' + tr.download + ')' : '');
       return tr;
@@ -418,6 +422,16 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     return carregando;
   }
   window.carregarModeloLocal = carregarModelo;
+  // F2e-4: quem já baixou o G neste computador (escolheu o G uma vez) tem a reserva aberta sozinha, em segundo plano,
+  // do que o navegador guardou. Nunca baixa nada que a pessoa não pediu; celular nunca (F2d-13).
+  var RESERVA_G = 'motor-audio:reserva-g';
+  function abrirReserva() {
+    var celular = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+    var quer = false; try { quer = localStorage.getItem(RESERVA_G) === '1'; } catch (e) { /* sem armazenamento */ }
+    if (celular || !quer || modelosProntos.g || !window.MotorAudioLocal) return;
+    window.MotorAudioLocal.carregar('g', {}).then(function (tr) { modelosProntos.g = tr; }, function () { /* fica sem reserva */ });
+  }
+  window.abrirReserva = abrirReserva;
   $('#servico').onchange = function () {
     var v = this.value, l = !!LOCAIS[v];
     $('#local-explica').hidden = !l;
