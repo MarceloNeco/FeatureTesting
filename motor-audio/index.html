@@ -256,8 +256,22 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     el.value = !txt ? textoAntes : antes ? antes + ' ' + txt : txt;
     el.scrollTop = el.scrollHeight;
   }
+  // palavra por palavra: o serviço manda as palavras em grupinhos; aqui elas entram uma a uma, como quem digita.
+  // O que já está na tela e continua igual fica; uma palavra que o serviço corrigiu é trocada na hora.
+  var alvo = '', mostrado = '', tRevelar = null;
+  function revelar(txt) { alvo = txt; if (!tRevelar) passo(); }
+  function passo() {
+    var a = alvo.split(/\s+/).filter(Boolean), m = mostrado.split(/\s+/).filter(Boolean), i = 0;
+    while (i < m.length && i < a.length && m[i] === a[i]) i++;
+    mostrado = a.slice(0, Math.min(a.length, i + 1)).join(' ');
+    mostrarTexto(mostrado);
+    var faltam = a.length - Math.min(a.length, i + 1);
+    tRevelar = faltam > 0 ? setTimeout(passo, faltam > 6 ? 30 : 80) : null;   // atrasou? acelera
+  }
+  function pararRevelar() { clearTimeout(tRevelar); tRevelar = null; alvo = mostrado = ''; }
   $('#mic').onclick = function () {
     if (atual && ['preparando', 'ouvindo'].indexOf(atual.estado) >= 0) return;
+    pararRevelar();
     mostrarErro(null); $('#tentar').hidden = true; textoAntes = $('#texto').value;
     var aoVivo = document.querySelector('[name=modo]:checked').value === 'ao-vivo';
     atual = MotorAudio.ditar({
@@ -266,7 +280,7 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
       aoVivo: aoVivo,
       // palavra por palavra: o confirmado e, depois, o provisório (que ainda pode mudar); frase a frase: "escrevendo…"
       aoTrecho: function (texto, info) {
-        mostrarTexto(aoVivo ? [texto, info.provisorio].filter(Boolean).join(' ') : texto);
+        if (aoVivo) revelar([texto, info.provisorio].filter(Boolean).join(' ')); else mostrarTexto(texto);
         $('#escrevendo').hidden = aoVivo || !info.pendentes;
       },
       aoEstado: function (s, info) {
@@ -279,12 +293,12 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
         document.querySelectorAll('[name=modo]').forEach(function (r) { r.disabled = gravando || s === 'transcrevendo'; });
         if (s !== 'ouvindo' && s !== 'transcrevendo') $('#escrevendo').hidden = true;
         if (!gravando) $('#volume').style.width = '0';
-        if (s === 'cancelado') mostrarTexto('');   // descartou: as frases deste ditado saem da caixa
+        if (s === 'cancelado') { pararRevelar(); mostrarTexto(''); }   // descartou: as frases deste ditado saem da caixa
         if (s === 'erro') mostrarErro(info);
         if ((s === 'pronto' || s === 'ouvindo' || s === 'pausado') && info) mostrarErro(info);   // muito-longo, ao vivo indisponível (seguiu frase a frase)
       },
       aoFinal: function (texto, r) {
-        mostrarTexto(texto); $('#escrevendo').hidden = true;
+        pararRevelar(); mostrarTexto(texto); $('#escrevendo').hidden = true;
         $('#tentar').hidden = !(r.falhas && r.falhas.length);
         ultimaGravacao = atual.gravacao(); $('#ouvir').disabled = !ultimaGravacao;
         $('#tempos').textContent = (r.aoVivo ? t('modoAoVivo') : t('modoFrases')) + ' · ' + t('temposUltimo', { g: r.segundosGravados, p: r.pedacos.length, ms: tParar ? Date.now() - tParar : '—' });
@@ -297,7 +311,7 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     if (!atual) return;
     $('#tentar').hidden = true; mostrarErro(null);
     // o resultado novo traz o texto inteiro deste ditado, na ordem: ele entra no lugar do resultado parcial
-    $('#texto').value = textoAntes;
+    pararRevelar(); $('#texto').value = textoAntes;
     atual.tentarDeNovo();
   };
   $('#ouvir').onclick = function () {

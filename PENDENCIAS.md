@@ -83,3 +83,4 @@ reaproveitados). Criada em 31/Out/2026, com autorização do dono.
 - **07/Dez/2026:** card novo 🎤 "Motor de áudio: teste do ditado" (`motor-audio/`, cópia do repositório `motor-audio`, motor 0.1.0), só para a equipe.
 - **07/Dez/2026:** motor de áudio 0.2.0 (F2): o texto aparece frase a frase enquanto se fala (cópias atualizadas do `motor-audio`).
 - **07/Dez/2026:** motor de áudio 0.3.0 (F2b): escolha "Palavra por palavra (teste)" ou "Frase a frase" na página de teste (cópias atualizadas do `motor-audio`).
+- **08/Dez/2026:** página do motor de áudio: no palavra por palavra, as palavras entram uma a uma na caixa (cópia atualizada do `motor-audio`).
