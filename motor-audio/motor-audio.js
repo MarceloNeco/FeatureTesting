@@ -1,7 +1,7 @@
 /* motor-audio.js — motor de áudio da plataforma SolverONE (fala → texto).
  *
  * ARQUIVO MASTER: mora no repositório motor-audio; não editar a cópia. Cada app recebe este arquivo idêntico.
- * Fichas: motor-audio/docs/specs/f1-gravar-e-juiz.md (F1) e f2-frase-a-frase.md (F2). JavaScript puro, sem build e sem
+ * Fichas: motor-audio/docs/specs/f1-gravar-e-juiz.md (F1), f2-frase-a-frase.md (F2) e f2d-no-aparelho.md (F2d). JavaScript puro, sem build e sem
  * dependência.
  *
  * Como funciona, em uma frase: o motor grava o microfone, corta o áudio nas pausas curtas (frase a frase, no máximo 8 s),
@@ -19,6 +19,9 @@
  *   aoTrecho(textoAteAgora, { pendentes, provisorio }) → a cada frase que fecha ou volta; o texto só cresce (F2-3)
  *   ditar({ aoVivo: true }) → palavra por palavra (F2b): o áudio vai em fluxo contínuo pelo porteiro; "provisorio" são as
  *   palavras que ainda podem mudar (mostrar mais claras), o texto confirmado só cresce.
+ *   ditar({ local: transcritor }) → no próprio aparelho (F2d): sem porteiro, sem conta, sem cota; o transcritor vem do
+ *   motor-audio-local.js (ou de qualquer objeto com transcrever(áudio16kHz, { idioma }) → Promise<texto>). Palavra por
+ *   palavra: a frase aberta é relida a cada pouco ("provisorio") e o texto firme só cresce.
  *   MotorAudio.diagnostico()               → versão, modo de captura e eventos (nunca texto nem áudio)
  *   MotorAudio.texto(codigo, idioma)       → { motivo, oQueFazer } de um código de erro
  * aoParcial (prévia do navegador) não existe: o dono não quer o reconhecimento do navegador (07/Dez/2026).
@@ -29,7 +32,7 @@
   // carga dupla (o arquivo incluído duas vezes na mesma página): fica o primeiro, sem erro
   if (global.MotorAudio && global.MotorAudio.versao) return;
 
-  var VERSION = '0.4.0';
+  var VERSION = '0.5.0';
   var RATE = 16000;            // o porteiro só aceita WAV 16 kHz, mono, 16 bits (F0-6)
   var FRAME = 480;             // 30 ms a 16 kHz: o tamanho da janela que mede o volume
   var FRAME_MS = 30;
@@ -59,6 +62,8 @@
     liveBufferMs: 30000,       // ao vivo: áudio guardado na memória enquanto a conexão abre (nada se perde)
     contextChars: 200,         // fim do texto pronto que vai como contexto do próximo pedaço
     maxInFlight: 3,            // F2-10: até 3 pedaços a caminho ao mesmo tempo (um lento não segura os outros)
+    localMinSamples: 8000,     // F2d-3: no aparelho, só relê a frase aberta com pelo menos 0,5 s de áudio
+    localEverySamples: 6400,   // F2d-3: e só depois de 0,4 s de áudio novo
     hedgeMs: 5000              // F2-10: pedaço sem resposta em 5 s vai de novo; vale a cópia que voltar primeiro
   };
 
@@ -141,6 +146,10 @@
       pt: ['O ditado palavra por palavra não está disponível agora.', 'Use o modo frase a frase, ou tente mais tarde (o ao vivo grátis tem um limite por dia).'],
       en: ['Word-by-word dictation is not available right now.', 'Use the sentence-by-sentence mode, or try later (free live dictation has a daily limit).'],
       es: ['El dictado palabra por palabra no está disponible ahora.', 'Usa el modo frase a frase, o inténtalo más tarde (el dictado en vivo gratis tiene un límite diario).'] },
+    'aparelho-falhou': {
+      pt: ['O modelo que roda no aparelho parou de responder.', 'O que já apareceu ficou. Tente o modelo mais leve ou o serviço normal.'],
+      en: ['The on-device model stopped responding.', 'What already appeared was kept. Try the lighter model or the normal service.'],
+      es: ['El modelo que funciona en el dispositivo dejó de responder.', 'Lo que ya apareció se quedó. Prueba el modelo más ligero o el servicio normal.'] },
     'ao-vivo-reserva': {
       pt: ['O palavra por palavra não está disponível agora.', 'Segui no frase a frase: o texto aparece a cada frase.'],
       en: ['Word by word is not available right now.', 'Switched to sentence by sentence: text appears after each sentence.'],
@@ -287,6 +296,15 @@
     this.speechMs -= restSpeech;
     this.close('quieto');
     this.frames = restFrames; this.levels = restLevels; this.speechMs = restSpeech; this.silenceMs = restSilence;
+  };
+  // F2d-3: o áudio ainda aberto (sem cortar), para o modelo no aparelho reler e mostrar o texto provisório
+  Cutter.prototype.peek = function () {
+    var total = this.partialLen, i;
+    for (i = 0; i < this.frames.length; i++) total += this.frames[i].length;
+    var out = new Float32Array(total), o = 0;
+    for (i = 0; i < this.frames.length; i++) { out.set(this.frames[i], o); o += this.frames[i].length; }
+    out.set(this.partial.subarray(0, this.partialLen), o);
+    return { samples: out, speechMs: this.speechMs };
   };
   Cutter.prototype.close = function (why) {
     if (this.partialLen) {   // o fim que não completou uma janela também vai
@@ -597,6 +615,7 @@
   // ---------- ditar ----------
   function ditar(opts) {
     opts = opts || {};
+    if (opts.local) return dictateLocal(opts);
     if (opts.aoVivo) return dictateLive(opts);
     var t = config.tempos;
     var idioma = lang(opts.idioma);
@@ -1020,6 +1039,211 @@
       cancelled = true; finished = true;
       stopCapture(); closeSocket();
       recorded = []; recordedLen = 0; confirmed = ''; provisional = '';
+      setState('cancelado');
+      if (resolveStop) resolveStop(null);
+      return true;
+    }
+    return handle;
+  }
+
+  // ---------- no aparelho (F2d): o modelo roda no próprio navegador, sem porteiro, sem conta, sem cota ----------
+  // O app entrega o "transcritor" já carregado (motor-audio-local.js carrega o modelo). O motor continua sem dependência:
+  // só pede transcritor.transcrever(áudio 16 kHz Float32Array, { idioma }) → Promise<texto>.
+  // Como fica palavra por palavra (F2d-3): o mesmo corte do frase a frase fecha as frases (texto firme); enquanto a frase
+  // está aberta, o modelo relê o áudio dela a cada pouco e o texto provisório vai crescendo. Um cálculo por vez: aparelho
+  // lento só relê menos vezes, nunca acumula fila.
+  function dictateLocal(opts) {
+    var t = config.tempos;
+    var idioma = lang(opts.idioma);
+    var maxMs = (opts.maxSegundos || t.maxSeconds) * 1000;
+    var model = opts.local;
+    var onState = opts.aoEstado || function () {};
+    var onVolume = opts.aoVolume || function () {};
+    var onFinal = opts.aoFinal || function () {};
+    var onPiece = opts.aoTrecho || null;
+    var capture = null, resampler = null, cutter = null;
+    var confirmed = '', provisional = '', fatal = null, finals = [], busy = false, seen = 0, generation = 0;
+    var recorded = [], recordedLen = 0, gotSignal = false, startedAt = 0, firstWordMs = null;
+    var stopping = false, finished = false, cancelled = false, delivered = false, resolveStop = null;
+    var noSignalTimer = null, maxTimer = null, cancelArmed = false, cancelTimer = null, wakeLock = null, frameCount = 0;
+    var flags = { pausado: false, muitoLongo: false }, stats = { n: 0, ms: 0, audioMs: 0 };
+
+    var handle = {
+      estado: 'preparando', local: true,
+      parar: function () { return finish('ok'); },
+      cancelar: cancel,
+      tentarDeNovo: function () { return Promise.resolve(null); },
+      gravacao: function () { return recordedLen ? encodeWav(concat(recorded, recordedLen)) : null; }
+    };
+    function setState(s, extra) {
+      handle.estado = s;
+      log('estado', { estado: s, modo: 'aparelho' });
+      try { onState(s, extra || null); } catch (e) { /* erro do app não derruba o motor */ }
+    }
+    function notify() {
+      if (!onPiece || cancelled || delivered) return;
+      if (firstWordMs === null && (confirmed || provisional)) firstWordMs = now() - startedAt;
+      try { onPiece(confirmed, { pendentes: finals.length + (provisional ? 1 : 0), provisorio: provisional }); } catch (e) { /* idem */ }
+    }
+    if (!model || typeof model.transcrever !== 'function') {
+      setTimeout(function () { finished = true; setState('erro', makeError('configurar', idioma)); }, 0);
+      return handle;
+    }
+
+    setState('preparando');
+    openInput(opts, onChunk, function () { finish('pausa'); }).then(function (c) {
+      if (cancelled || finished) { c.close(); return; }
+      capture = c;
+      resampler = new Resampler(c.rate);
+      cutter = new Cutter(t, function (p) {
+        if (p.speechMs < t.minSpeechMs) return;   // só silêncio: o modelo inventaria texto
+        finals.push(p); generation++; pump();
+      }, function (r) {
+        if (++frameCount % 2 === 0) { try { onVolume(levelOf(r)); } catch (e) { /* idem */ } }
+      }, true);
+      noSignalTimer = setTimeout(function () {
+        if (!gotSignal && !finished) {
+          finished = true; delivered = true; stopCapture();
+          setState('erro', makeError('sem-som', idioma));
+        }
+      }, t.noSignalMs);
+      requestWakeLock();
+      document.addEventListener('visibilitychange', onVisibility);
+    }, function (err) {
+      finished = true; delivered = true;
+      setState('erro', makeError(err && err.codigo || 'navegador', idioma));
+    });
+
+    function onChunk(chunk) {
+      if (finished) return;
+      if (!gotSignal) {
+        for (var i = 0; i < chunk.length; i++) if (Math.abs(chunk[i]) > 1e-4) { gotSignal = true; break; }
+        if (gotSignal) {
+          startedAt = now(); clearTimeout(noSignalTimer);
+          maxTimer = setTimeout(function () { flags.muitoLongo = true; finish('teto'); }, maxMs);
+          setState('ouvindo');
+        }
+      }
+      var s = resampler.push(chunk);
+      recorded.push(s); recordedLen += s.length; seen += s.length;
+      cutter.push(s);
+      pump();
+    }
+
+    // um cálculo por vez: primeiro as frases fechadas (texto firme), depois a releitura da frase aberta
+    function pump() {
+      if (busy || cancelled || fatal) return;
+      if (finals.length) {
+        var p = finals[0];
+        run(p.samples, function (txt) {
+          finals.shift();
+          confirmed = joinText(confirmed, txt.trim());
+          if (!finals.length) provisional = '';
+          notify();
+        });
+        return;
+      }
+      if (stopping || !cutter) return;
+      var open = cutter.peek();
+      if (open.samples.length < t.localMinSamples || open.speechMs < t.minSpeechMs || seen < t.localEverySamples) return;
+      seen = 0;
+      var gen = generation;
+      run(open.samples, function (txt) {
+        if (gen !== generation && !finals.length) return;   // a frase já fechou e o texto firme chegou: este ficou velho
+        provisional = txt.trim(); notify();
+      });
+    }
+    function run(samples, done) {
+      busy = true;
+      var t0 = now();
+      Promise.resolve().then(function () { return model.transcrever(samples, { idioma: idioma }); }).then(function (txt) {
+        busy = false;
+        stats.n++; stats.ms += now() - t0; stats.audioMs += samples.length / 16;
+        log('aparelho-calculo', { ms: now() - t0, audioMs: Math.round(samples.length / 16) });
+        if (!cancelled) done(String(txt || ''));
+        after();
+      }, function (e) {
+        busy = false;
+        log('aparelho-falhou', { erro: String(e && e.message || e).slice(0, 120) });
+        fatal = makeError('aparelho-falhou', idioma);
+        finals = [];
+        if (!finished) { finished = true; stopCapture(); }
+        after();
+      });
+    }
+    function after() {
+      if (cancelled) return;
+      if (!fatal) pump();
+      if (finished && !busy && (fatal || !finals.length)) deliver();
+    }
+
+    function finish(why) {
+      if (finished || stopping) return Promise.resolve(null);
+      clearTimeout(maxTimer); clearTimeout(noSignalTimer);
+      if (!capture || !gotSignal) {
+        finished = true; delivered = true; stopCapture(); setState('pronto');
+        var r0 = { texto: '', falhas: [], erro: null, pedacos: [], pausado: false, muitoLongo: false, segundosGravados: 0, local: true };
+        try { onFinal('', r0); } catch (e) { /* idem */ }
+        return Promise.resolve(r0);
+      }
+      stopping = true;
+      return new Promise(function (resolve) {
+        resolveStop = resolve;
+        setTimeout(endCapture, why === 'pausa' ? 0 : t.tailMs);
+      });
+    }
+    function endCapture() {
+      if (finished) return;
+      finished = true;
+      stopCapture();
+      cutter.close('fim');
+      setState('transcrevendo');
+      after();
+    }
+    function deliver() {
+      if (delivered || cancelled) return;
+      delivered = true;
+      clearTimeout(maxTimer);
+      var texto = fatal ? joinText(confirmed, provisional) : confirmed;
+      var r = { texto: texto, falhas: [], erro: fatal, pedacos: [], pausado: flags.pausado, muitoLongo: flags.muitoLongo,
+        segundosGravados: +(recordedLen / RATE).toFixed(2), local: true, primeiraPalavraMs: firstWordMs,
+        calculos: stats.n, msPorCalculo: stats.n ? Math.round(stats.ms / stats.n) : null,
+        rapidez: stats.ms ? +(stats.audioMs / stats.ms).toFixed(2) : null };   // segundos de fala lidos por segundo de cálculo
+      if (fatal) setState('erro', fatal);
+      else if (flags.muitoLongo) setState('pronto', makeError('muito-longo', idioma));
+      else setState(flags.pausado ? 'pausado' : 'pronto');
+      log('final', { modo: 'aparelho', calculos: r.calculos, codigo: fatal ? fatal.codigo : null });
+      try { onFinal(texto, r); } catch (e) { /* idem */ }
+      if (resolveStop) resolveStop(r);
+    }
+    function stopCapture() {
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (capture) { capture.close(); capture = null; }
+      if (wakeLock) { try { wakeLock.release(); } catch (e) { /* já solto */ } wakeLock = null; }
+    }
+    function onVisibility() {
+      if (document.visibilityState === 'hidden' && !finished && !stopping) { flags.pausado = true; finish('pausa'); }
+    }
+    function requestWakeLock() {
+      try {
+        if (navigator.wakeLock && navigator.wakeLock.request) {
+          navigator.wakeLock.request('screen').then(function (w) { if (finished) w.release(); else wakeLock = w; }, function () {});
+        }
+      } catch (e) { /* sem Wake Lock neste navegador */ }
+    }
+    function cancel() {
+      if (cancelled) return true;
+      var elapsed = startedAt ? now() - startedAt : 0;
+      if (!finished && elapsed > t.cancelConfirmMs && !cancelArmed) {
+        cancelArmed = true;
+        cancelTimer = setTimeout(function () { cancelArmed = false; }, t.cancelArmMs);
+        try { onState('confirmar-cancelar', makeError('confirmar-cancelar', idioma)); } catch (e) { /* idem */ }
+        return false;
+      }
+      clearTimeout(cancelTimer); clearTimeout(maxTimer); clearTimeout(noSignalTimer);
+      cancelled = true; finished = true;
+      stopCapture();
+      recorded = []; recordedLen = 0; confirmed = ''; provisional = ''; finals = [];
       setState('cancelado');
       if (resolveStop) resolveStop(null);
       return true;

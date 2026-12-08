@@ -92,10 +92,13 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
       <p class="linha"><label><span data-t="servicoLabel"></span>
         <select id="servico">
           <option value="" data-t="servicoAtual"></option>
-          <option value="b" data-t="servB"></option>
-          <option value="c" data-t="servC"></option>
-          <option value="d" data-t="servD"></option>
+          <option value="f" data-t="servF"></option>
+          <option value="g" data-t="servG"></option>
+          <option value="h" data-t="servH"></option>
         </select></label></p>
+      <p class="muted" id="local-explica" hidden data-t="localExplica"></p>
+      <div class="medidor" id="baixando-barra" hidden><i id="baixando"></i></div>
+      <p class="muted" id="modelo-status" hidden></p>
       <p class="linha">
         <button class="b" id="ok" disabled>✓ OK</button>
         <button class="b sec" id="cancelar" disabled>✕</button>
@@ -152,6 +155,7 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
 </main>
 
 <script src="motor-audio.js"></script>
+<script src="motor-audio-local.js"></script>
 <script>
 (function () {
   'use strict';
@@ -181,6 +185,17 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     servB: ['B · ao vivo', 'B · live', 'B · en vivo'],
     servC: ['C · ao vivo', 'C · live', 'C · en vivo'],
     servD: ['D · frase a frase rápido', 'D · fast sentence by sentence', 'D · frase a frase rápido'],
+    servF: ['F · no aparelho, computador (o melhor, ~1,3 GB)', 'F · on device, computer (best, ~1.3 GB)', 'F · en el dispositivo, ordenador (el mejor, ~1,3 GB)'],
+    servG: ['G · no aparelho, celular (~300 MB)', 'G · on device, phone (~300 MB)', 'G · en el dispositivo, móvil (~300 MB)'],
+    servH: ['H · no aparelho, leve (~100 MB, erra mais)', 'H · on device, light (~100 MB, more errors)', 'H · en el dispositivo, ligero (~100 MB, falla más)'],
+    localExplica: ['No aparelho: o modelo roda no seu navegador, sem conta, sem cota e sem crédito, e a voz não sai do aparelho. Na 1ª vez ele é baixado (uma vez só); depois abre em segundos.', 'On device: the model runs in your browser, with no account, quota or credit, and your voice never leaves the device. It downloads the first time only; after that it opens in seconds.', 'En el dispositivo: el modelo funciona en tu navegador, sin cuenta, cuota ni crédito, y la voz no sale del dispositivo. La 1.ª vez se descarga (una sola vez); después abre en segundos.'],
+    baixando: ['Baixando o modelo: {b} de {t} MB (só na 1ª vez)…', 'Downloading the model: {b} of {t} MB (first time only)…', 'Descargando el modelo: {b} de {t} MB (solo la 1.ª vez)…'],
+    preparandoModelo: ['Preparando o modelo no aparelho…', 'Getting the model ready on the device…', 'Preparando el modelo en el dispositivo…'],
+    modeloPronto: ['Modelo {m} pronto ({via}), em {s} s. Toque no 🎤.', 'Model {m} ready ({via}), in {s} s. Tap 🎤.', 'Modelo {m} listo ({via}), en {s} s. Toca 🎤.'],
+    viaPlaca: ['roda na placa de vídeo', 'runs on the graphics card', 'funciona en la tarjeta gráfica'],
+    viaProcessador: ['roda no processador, mais lento', 'runs on the processor, slower', 'funciona en el procesador, más lento'],
+    modeloFalhou: ['Este aparelho não conseguiu abrir o modelo {m}. Tente o G ou o H, ou o serviço normal.', 'This device could not open model {m}. Try G or H, or the normal service.', 'Este dispositivo no pudo abrir el modelo {m}. Prueba el G o el H, o el servicio normal.'],
+    temposLocal: ['No aparelho ({m}) · 1ª palavra em {p} s · cada releitura leva {c} ms · fim da fala → texto: {f} ms · {g} s gravados', 'On device ({m}) · first word in {p} s · each re-read takes {c} ms · end of speech → text: {f} ms · {g} s recorded', 'En el dispositivo ({m}) · 1.ª palabra en {p} s · cada relectura tarda {c} ms · fin del habla → texto: {f} ms · {g} s grabados'],
     servE: ['E · frase a frase (atual)', 'E · sentence by sentence (current)', 'E · frase a frase (actual)'],
     compExplica: ['Grave uma fala na aba Ditar (ou escolha um arquivo) e escreva abaixo o que você falou. A mesma gravação passa por cada serviço, no ritmo da fala, e a tabela mostra quanto cada um demora e quanto erra. O áudio não fica guardado.', 'Record speech in the Dictate tab (or pick a file) and type below what you said. The same recording goes through each service at speaking pace, and the table shows how long each takes and how much it gets wrong. Audio is not stored.', 'Graba en la pestaña Dictar (o elige un archivo) y escribe abajo lo que dijiste. La misma grabación pasa por cada servicio, al ritmo del habla, y la tabla muestra cuánto tarda y cuánto se equivoca cada uno. El audio no se guarda.'],
     compUltima: ['Usar a última gravação da aba Ditar', 'Use the last Dictate recording', 'Usar la última grabación de Dictar'],
@@ -324,8 +339,12 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     // F2c: B e C só existem ao vivo; D só frase a frase
     var servico = $('#servico').value;
     if (servico === 'b' || servico === 'c') aoVivo = true; else if (servico === 'd') aoVivo = false;
+    // F2d: F, G e H rodam no aparelho; na 1ª vez o modelo é baixado, e o 🎤 vale depois que ele fica pronto
+    var local = LOCAIS[servico] ? modelosProntos[servico] : null;
+    if (LOCAIS[servico] && !local) { carregarModelo(servico); return; }
+    if (local) aoVivo = true;
     atual = MotorAudio.ditar({
-      idioma: idioma(), provedor: servico || undefined,
+      idioma: idioma(), provedor: local ? undefined : servico || undefined, local: local || undefined,
       aoVolume: function (v) { $('#volume').style.width = Math.round(v * 100) + '%'; },
       aoVivo: aoVivo,
       // palavra por palavra: o confirmado e, depois, o provisório (que ainda pode mudar); frase a frase: "escrevendo…"
@@ -352,9 +371,36 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
         pararRevelar(); mostrarTexto(texto); $('#escrevendo').hidden = true;
         $('#tentar').hidden = !(r.falhas && r.falhas.length);
         ultimaGravacao = atual.gravacao(); $('#ouvir').disabled = !ultimaGravacao; $('#comp-ultima').disabled = !ultimaGravacao;
+        if (r.local) { $('#tempos').textContent = t('temposLocal', { m: servico.toUpperCase(), p: r.primeiraPalavraMs == null ? '—' : (r.primeiraPalavraMs / 1000).toFixed(1), c: r.msPorCalculo == null ? '—' : r.msPorCalculo, f: tParar ? Date.now() - tParar : '—', g: r.segundosGravados }); return; }
         $('#tempos').textContent = (r.aoVivo ? t('modoAoVivo') : t('modoFrases')) + ' · ' + t('temposUltimo', { g: r.segundosGravados, p: r.pedacos.length, ms: tParar ? Date.now() - tParar : '—' });
       }
     });
+  };
+  // ---------- no aparelho (F2d) ----------
+  var LOCAIS = { f: 1, g: 1, h: 1 }, modelosProntos = {}, carregando = null;
+  function carregarModelo(letra) {
+    if (carregando) return carregando;
+    var st = $('#modelo-status'), barra = $('#baixando-barra'), t0 = Date.now();
+    st.hidden = false; st.textContent = t('preparandoModelo'); barra.hidden = false; $('#baixando').style.width = '0';
+    $('#mic').disabled = true;
+    carregando = window.MotorAudioLocal.carregar(letra, {
+      aoProgresso: function (p) { $('#baixando').style.width = Math.round(p.fracao * 100) + '%'; st.textContent = t('baixando', { b: p.baixadoMb, t: p.totalMb }); }
+    }).then(function (tr) {
+      modelosProntos[letra] = tr;
+      st.textContent = t('modeloPronto', { m: letra.toUpperCase(), via: t(tr.via === 'placa' ? 'viaPlaca' : 'viaProcessador'), s: ((Date.now() - t0) / 1000).toFixed(0) });
+      return tr;
+    }, function (e) {
+      st.textContent = t('modeloFalhou', { m: letra.toUpperCase() }) + (e && e.detalhe ? ' (' + e.detalhe + ')' : '');
+      return null;
+    }).then(function (tr) { barra.hidden = true; $('#mic').disabled = false; carregando = null; return tr; });
+    return carregando;
+  }
+  window.carregarModeloLocal = carregarModelo;
+  $('#servico').onchange = function () {
+    var v = this.value, l = !!LOCAIS[v];
+    $('#local-explica').hidden = !l;
+    $('#modelo-status').hidden = !l || !modelosProntos[v];
+    document.querySelectorAll('[name=modo]').forEach(function (r) { r.disabled = l; });
   };
   $('#ok').onclick = function () { if (atual) { tParar = Date.now(); atual.parar(); } };
   $('#cancelar').onclick = function () { if (atual) atual.cancelar(); };
@@ -487,10 +533,12 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
   // da gravação, e do fim da gravação até o texto final. O custo é a referência da análise 94 (dólar por hora de fala).
   var CANDIDATOS = [
     { id: 'a', t: 'servA', aoVivo: true, provedor: '', custo: 0.55 },
-    { id: 'b', t: 'servB', aoVivo: true, provedor: 'b', custo: 0.12 },
-    { id: 'c', t: 'servC', aoVivo: true, provedor: 'c', custo: 0.22 },
-    { id: 'd', t: 'servD', aoVivo: false, provedor: 'd', custo: 0.04 },
-    { id: 'e', t: 'servE', aoVivo: false, provedor: '', custo: 0.03 }
+    { id: 'e', t: 'servE', aoVivo: false, provedor: '', custo: 0.03 },
+    // F2d: no próprio aparelho, custo zero. B, C e D (contas pagas ou de terceiros) ficam parados: o dono não quer
+    // depender de crédito (08/Dez/2026); o porteiro ainda os aceita, mas a página não os oferece.
+    { id: 'f', t: 'servF', aoVivo: true, local: 'f', custo: 0 },
+    { id: 'g', t: 'servG', aoVivo: true, local: 'g', custo: 0 },
+    { id: 'h', t: 'servH', aoVivo: true, local: 'h', custo: 0 }
   ];
   var compFonte = null, compResultados = [];
   $('#comp-ultima').disabled = true;
@@ -509,10 +557,16 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
   }
   // um candidato: resolve { primeira, fim, texto, codigo }
   function rodarCandidato(c) {
+    if (c.local && !modelosProntos[c.local]) {
+      return carregarModelo(c.local).then(function (tr) {
+        return tr ? rodarCandidato(c) : { primeira: null, fim: null, texto: '', codigo: 'modelo-nao-carregou', pedacos: 0, motivo: t('modeloFalhou', { m: c.id.toUpperCase() }) };
+      });
+    }
     return new Promise(function (ok) {
       var t0 = 0, primeira = null;
       MotorAudio.ditar({
         idioma: idioma(), aoVivo: c.aoVivo, provedor: c.provedor || undefined, fonte: compFonte, semReserva: true,
+        local: c.local ? modelosProntos[c.local] : undefined,
         aoEstado: function (s) { if (s === 'ouvindo' && !t0) t0 = Date.now(); },
         aoTrecho: function (texto, info) {
           if (primeira === null && t0 && (texto + ' ' + (info.provisorio || '')).trim()) primeira = Date.now() - t0;
