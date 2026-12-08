@@ -10,6 +10,10 @@
      a cópia publicada mora em FeatureTesting/motor-audio/index.html. Só para a equipe: sem a conta da equipe, o
      porteiro recusa. Nenhuma chave secreta aqui: só o endereço do Supabase e a chave pública. -->
 <style>
+/* três pontinhos que piscam um depois do outro: "ainda está escrevendo" (dono, 08/Dez/2026) */
+.pontos i{font-style:normal;font-weight:700;animation:ponto 1.2s infinite;opacity:.15}
+.pontos i:nth-child(2){animation-delay:.2s}.pontos i:nth-child(3){animation-delay:.4s}
+@keyframes ponto{0%,20%{opacity:.15}40%,70%{opacity:1}100%{opacity:.15}}
 :root{--bg:#f6f7f9;--card:#fff;--txt:#1b1d22;--muted:#5d6470;--border:#d9dde3;--accent:#2f6fde;--ok:#1d8a4e;--err:#c0392b;--warn:#b7791f}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#1a1d24;--txt:#e8eaee;--muted:#9aa2ae;--border:#2c313b;--accent:#6ea0ff;--ok:#4cc38a;--err:#ff7a6b;--warn:#f0b35a}}
 *{box-sizing:border-box}
@@ -81,7 +85,7 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
       <div class="linha">
         <button class="mic" id="mic" aria-label="🎤">🎤</button>
         <div style="flex:1">
-          <div class="estado" id="estado" data-t="inicio"></div>
+          <div class="estado"><span id="estado" data-t="inicio"></span><span class="pontos" id="estado-pontos" hidden><i>.</i><i>.</i><i>.</i></span></div>
           <div class="medidor"><i id="volume"></i></div>
         </div>
       </div>
@@ -107,7 +111,7 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
       <div id="ditar-aviso" class="aviso erro" hidden></div>
       <label for="texto" data-t="textoLabel"></label>
       <textarea id="texto"></textarea>
-      <p class="muted" id="escrevendo" hidden data-t="escrevendo"></p>
+      <p class="muted" id="escrevendo" hidden><span data-t="escrevendo"></span><span class="pontos"><i>.</i><i>.</i><i>.</i></span></p>
       <p class="linha">
         <button class="b sec" id="ouvir" disabled data-t="ouvir"></button>
         <audio id="player" controls hidden></audio>
@@ -215,14 +219,14 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     abaDitar: ['Ditar', 'Dictate', 'Dictar'], abaJuiz: ['Juiz', 'Judge', 'Juez'], abaAparelho: ['Aparelho', 'Device', 'Dispositivo'],
     tentar: ['Tentar de novo', 'Try again', 'Reintentar'],
     textoLabel: ['Texto (o ditado acrescenta, nunca apaga)', 'Text (dictation adds, never deletes)', 'Texto (el dictado añade, nunca borra)'],
-    escrevendo: ['✍️ escrevendo…', '✍️ writing…', '✍️ escribiendo…'],
+    escrevendo: ['✍️ escrevendo', '✍️ writing', '✍️ escribiendo'],
     modoAoVivo: ['Palavra por palavra (teste)', 'Word by word (test)', 'Palabra por palabra (prueba)'],
     modoFrases: ['Frase a frase', 'Sentence by sentence', 'Frase a frase'],
     ouvir: ['Ouvir o que foi gravado', 'Play back the recording', 'Escuchar lo grabado'],
     inicio: ['Toque no 🎤 e fale. Toque em ✓ OK quando terminar.', 'Tap 🎤 and speak. Tap ✓ OK when you finish.', 'Toca 🎤 y habla. Toca ✓ OK al terminar.'],
     'preparando': ['Abrindo o microfone…', 'Opening the microphone…', 'Abriendo el micrófono…'],
     'ouvindo': ['Ouvindo…', 'Listening…', 'Escuchando…'],
-    'transcrevendo': ['Escrevendo o que você falou…', 'Writing what you said…', 'Escribiendo lo que dijiste…'],
+    'transcrevendo': ['Finalizando a transcrição, ainda chega texto', 'Finishing the transcription, more text is coming', 'Terminando la transcripción, aún llega texto'],
     'pausado': ['Pausado: o que você falou foi escrito.', 'Paused: what you said was written.', 'En pausa: lo que dijiste se escribió.'],
     'pronto': ['Pronto.', 'Done.', 'Listo.'],
     'cancelado': ['Descartado.', 'Discarded.', 'Descartado.'],
@@ -333,9 +337,17 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     tRevelar = faltam > 0 ? setTimeout(passo, faltam > 6 ? 30 : 80) : null;   // atrasou? acelera
   }
   function pararRevelar() { clearTimeout(tRevelar); tRevelar = null; alvo = mostrado = ''; }
+  // "✍️ escrevendo ..." enquanto ouve: aparece quando você acabou de falar ou ainda há trecho sendo escrito, e some
+  // quando o texto alcança a fala. Vale para todos os serviços (dono, 08/Dez/2026: pontinhos piscando enquanto transcreve)
+  var ultimaVoz = 0, pendentes = 0, estadoAtual = '';
+  function mostrarPontos() {
+    var ouvindo = estadoAtual === 'ouvindo';
+    $('#escrevendo').hidden = !(ouvindo && (pendentes > 0 || Date.now() - ultimaVoz < 1200));
+  }
+  setInterval(mostrarPontos, 200);
   $('#mic').onclick = function () {
     if (atual && ['preparando', 'ouvindo'].indexOf(atual.estado) >= 0) return;
-    pararRevelar();
+    pararRevelar(); pendentes = 0; ultimaVoz = 0;
     mostrarErro(null); $('#tentar').hidden = true; textoAntes = $('#texto').value;
     var aoVivo = document.querySelector('[name=modo]:checked').value === 'ao-vivo';
     // F2c: B e C só existem ao vivo; D só frase a frase
@@ -347,12 +359,12 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     if (local) aoVivo = true;
     atual = MotorAudio.ditar({
       idioma: idioma(), provedor: local ? undefined : servico || undefined, local: local || undefined,
-      aoVolume: function (v) { $('#volume').style.width = Math.round(v * 100) + '%'; },
+      aoVolume: function (v) { $('#volume').style.width = Math.round(v * 100) + '%'; if (v > 0.12) ultimaVoz = Date.now(); },
       aoVivo: aoVivo,
       // palavra por palavra: o confirmado e, depois, o provisório (que ainda pode mudar); frase a frase: "escrevendo…"
       aoTrecho: function (texto, info) {
         if (aoVivo) revelar([texto, info.provisorio].filter(Boolean).join(' ')); else mostrarTexto(texto);
-        $('#escrevendo').hidden = (aoVivo && !local) || !info.pendentes;   // no aparelho também: o modelo está calculando
+        pendentes = info.pendentes;
       },
       aoEstado: function (s, info) {
         if (s === 'confirmar-cancelar') { mostrarErro(info); return; }
@@ -363,14 +375,15 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
         $('#texto').readOnly = gravando || s === 'transcrevendo';   // o texto chegando não apaga o que fosse digitado
         document.querySelectorAll('[name=modo]').forEach(function (r) { r.disabled = gravando || s === 'transcrevendo'; });
         $('#servico').disabled = gravando || s === 'transcrevendo';
-        if (s !== 'ouvindo' && s !== 'transcrevendo') $('#escrevendo').hidden = true;
+        $('#estado-pontos').hidden = s !== 'transcrevendo';   // depois do ✓ OK: ainda chega texto
+        estadoAtual = s; mostrarPontos();
         if (!gravando) $('#volume').style.width = '0';
         if (s === 'cancelado') { pararRevelar(); mostrarTexto(''); }   // descartou: as frases deste ditado saem da caixa
         if (s === 'erro') mostrarErro(info);
         if ((s === 'pronto' || s === 'ouvindo' || s === 'pausado') && info) mostrarErro(info);   // muito-longo, ao vivo indisponível (seguiu frase a frase)
       },
       aoFinal: function (texto, r) {
-        pararRevelar(); mostrarTexto(texto); $('#escrevendo').hidden = true;
+        pararRevelar(); mostrarTexto(texto); pendentes = 0; estadoAtual = 'pronto'; mostrarPontos();
         $('#tentar').hidden = !(r.falhas && r.falhas.length);
         ultimaGravacao = atual.gravacao(); $('#ouvir').disabled = !ultimaGravacao; $('#comp-ultima').disabled = !ultimaGravacao;
         if (r.local) { $('#tempos').textContent = t('temposLocal', { m: servico.toUpperCase(), p: r.primeiraPalavraMs == null ? '—' : (r.primeiraPalavraMs / 1000).toFixed(1), c: r.msPorCalculo == null ? '—' : r.msPorCalculo, f: tParar ? Date.now() - tParar : '—', g: r.segundosGravados })
