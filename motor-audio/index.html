@@ -70,6 +70,7 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     <div class="aviso" id="aviso-uso"><span data-t="avisoUso"></span> <button class="b sec" id="aviso-ok" data-t="entendi"></button></div>
     <div class="abas" role="tablist">
       <button role="tab" data-aba="ditar" aria-selected="true" data-t="abaDitar"></button>
+      <button role="tab" data-aba="comparar" data-t="abaComparar"></button>
       <button role="tab" data-aba="juiz" data-t="abaJuiz"></button>
       <button role="tab" data-aba="aparelho" data-t="abaAparelho"></button>
       <button class="b sec" id="sair" data-t="sair" style="margin-left:auto"></button>
@@ -88,6 +89,13 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
         <label><input type="radio" name="modo" value="ao-vivo" checked> <span data-t="modoAoVivo"></span></label>
         <label><input type="radio" name="modo" value="frases"> <span data-t="modoFrases"></span></label>
       </p>
+      <p class="linha"><label><span data-t="servicoLabel"></span>
+        <select id="servico">
+          <option value="" data-t="servicoAtual"></option>
+          <option value="b" data-t="servB"></option>
+          <option value="c" data-t="servC"></option>
+          <option value="d" data-t="servD"></option>
+        </select></label></p>
       <p class="linha">
         <button class="b" id="ok" disabled>✓ OK</button>
         <button class="b sec" id="cancelar" disabled>✕</button>
@@ -102,6 +110,24 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
         <audio id="player" controls hidden></audio>
       </p>
       <p class="muted" id="tempos"></p>
+    </section>
+
+    <!-- Comparar serviços (F2c): a mesma gravação passa por cada serviço, em tempo real, e a tabela mostra demora e erro -->
+    <section id="aba-comparar" class="card" hidden>
+      <p data-t="compExplica"></p>
+      <p class="linha"><button class="b sec" id="comp-ultima" data-t="compUltima"></button>
+        <input id="comp-arquivo" type="file" accept="audio/*,video/*,.wav,.mp3,.ogg,.m4a,.webm"></p>
+      <p class="muted" id="comp-fonte" data-t="compSemFonte"></p>
+      <label for="comp-certo" data-t="compCerto"></label>
+      <textarea id="comp-certo"></textarea>
+      <div id="comp-escolha"></div>
+      <p class="linha"><button class="b" id="comp-rodar" disabled data-t="compRodar"></button></p>
+      <p class="muted" id="comp-andamento"></p>
+      <div style="overflow:auto"><table id="comp-tabela" hidden>
+        <thead><tr><th data-t="compColServico"></th><th data-t="compColPrimeira"></th><th data-t="compColFim"></th><th data-t="colErro"></th><th data-t="compColCusto"></th><th data-t="colDevolvido"></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p class="muted" data-t="compNota"></p>
     </section>
 
     <!-- Juiz -->
@@ -148,6 +174,27 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     entrarFalhou: ['Não consegui entrar. Confira o e-mail e a senha.', 'Could not sign in. Check the e-mail and password.', 'No pude entrar. Revisa el correo y la contraseña.'],
     avisoUso: ['O áudio pode ser processado fora do Brasil e não fica guardado.', 'Audio may be processed outside Brazil and is not stored.', 'El audio puede procesarse fuera de Brasil y no se guarda.'],
     entendi: ['Entendi', 'Got it', 'Entendido'],
+    abaComparar: ['Comparar serviços', 'Compare services', 'Comparar servicios'],
+    servicoLabel: ['Serviço: ', 'Service: ', 'Servicio: '],
+    servicoAtual: ['O atual (A ao vivo, E frase a frase)', 'Current (A live, E sentence)', 'El actual (A en vivo, E frase)'],
+    servA: ['A · ao vivo (atual)', 'A · live (current)', 'A · en vivo (actual)'],
+    servB: ['B · ao vivo', 'B · live', 'B · en vivo'],
+    servC: ['C · ao vivo', 'C · live', 'C · en vivo'],
+    servD: ['D · frase a frase rápido', 'D · fast sentence by sentence', 'D · frase a frase rápido'],
+    servE: ['E · frase a frase (atual)', 'E · sentence by sentence (current)', 'E · frase a frase (actual)'],
+    compExplica: ['Grave uma fala na aba Ditar (ou escolha um arquivo) e escreva abaixo o que você falou. A mesma gravação passa por cada serviço, no ritmo da fala, e a tabela mostra quanto cada um demora e quanto erra. O áudio não fica guardado.', 'Record speech in the Dictate tab (or pick a file) and type below what you said. The same recording goes through each service at speaking pace, and the table shows how long each takes and how much it gets wrong. Audio is not stored.', 'Graba en la pestaña Dictar (o elige un archivo) y escribe abajo lo que dijiste. La misma grabación pasa por cada servicio, al ritmo del habla, y la tabla muestra cuánto tarda y cuánto se equivoca cada uno. El audio no se guarda.'],
+    compUltima: ['Usar a última gravação da aba Ditar', 'Use the last Dictate recording', 'Usar la última grabación de Dictar'],
+    compSemFonte: ['Nenhuma gravação escolhida.', 'No recording chosen.', 'Ninguna grabación elegida.'],
+    compFonte: ['Gravação: {n}', 'Recording: {n}', 'Grabación: {n}'],
+    compCerto: ['O que eu falei (texto certo, para medir o erro)', 'What I said (right text, to measure errors)', 'Lo que dije (texto correcto, para medir el error)'],
+    compRodar: ['Comparar', 'Compare', 'Comparar'],
+    compRodando: ['Passando pelo serviço {s} ({i} de {n})… leva o tempo da gravação.', 'Running service {s} ({i} of {n})… takes as long as the recording.', 'Pasando por el servicio {s} ({i} de {n})… tarda lo que dura la grabación.'],
+    compPronto: ['Pronto. Menor demora e menor erro ganham.', 'Done. Lowest delay and lowest error win.', 'Listo. Menor demora y menor error ganan.'],
+    compColServico: ['Serviço', 'Service', 'Servicio'],
+    compColPrimeira: ['1ª palavra', 'First word', '1.ª palabra'],
+    compColFim: ['Fim da fala → texto', 'End of speech → text', 'Fin del habla → texto'],
+    compColCusto: ['Custo por hora', 'Cost per hour', 'Costo por hora'],
+    compNota: ['Custo de referência em dólar por hora de fala (análise 94, conferido em 07 e 08/Dez/2026). "1ª palavra" conta desde o começo da gravação; "Fim da fala → texto", desde o fim dela.', 'Reference cost in dollars per hour of speech (analysis 94, checked 7-8 Dec 2026). "First word" counts from the start of the recording; "End of speech → text", from its end.', 'Costo de referencia en dólares por hora de habla (análisis 94, revisado el 7 y 8 dic 2026). "1.ª palabra" cuenta desde el inicio de la grabación; "Fin del habla → texto", desde su final.'],
     abaDitar: ['Ditar', 'Dictate', 'Dictar'], abaJuiz: ['Juiz', 'Judge', 'Juez'], abaAparelho: ['Aparelho', 'Device', 'Dispositivo'],
     tentar: ['Tentar de novo', 'Try again', 'Reintentar'],
     textoLabel: ['Texto (o ditado acrescenta, nunca apaga)', 'Text (dictation adds, never deletes)', 'Texto (el dictado añade, nunca borra)'],
@@ -238,7 +285,7 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
   document.querySelectorAll('[data-aba]').forEach(function (b) {
     b.onclick = function () {
       document.querySelectorAll('[data-aba]').forEach(function (x) { x.setAttribute('aria-selected', String(x === b)); });
-      ['ditar', 'juiz', 'aparelho'].forEach(function (a) { $('#aba-' + a).hidden = a !== b.dataset.aba; });
+      ['ditar', 'comparar', 'juiz', 'aparelho'].forEach(function (a) { $('#aba-' + a).hidden = a !== b.dataset.aba; });
       if (b.dataset.aba === 'aparelho') mostrarDiagnostico();
     };
   });
@@ -274,8 +321,11 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     pararRevelar();
     mostrarErro(null); $('#tentar').hidden = true; textoAntes = $('#texto').value;
     var aoVivo = document.querySelector('[name=modo]:checked').value === 'ao-vivo';
+    // F2c: B e C só existem ao vivo; D só frase a frase
+    var servico = $('#servico').value;
+    if (servico === 'b' || servico === 'c') aoVivo = true; else if (servico === 'd') aoVivo = false;
     atual = MotorAudio.ditar({
-      idioma: idioma(),
+      idioma: idioma(), provedor: servico || undefined,
       aoVolume: function (v) { $('#volume').style.width = Math.round(v * 100) + '%'; },
       aoVivo: aoVivo,
       // palavra por palavra: o confirmado e, depois, o provisório (que ainda pode mudar); frase a frase: "escrevendo…"
@@ -291,6 +341,7 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
         $('#ok').disabled = s !== 'ouvindo'; $('#cancelar').disabled = !gravando;
         $('#texto').readOnly = gravando || s === 'transcrevendo';   // o texto chegando não apaga o que fosse digitado
         document.querySelectorAll('[name=modo]').forEach(function (r) { r.disabled = gravando || s === 'transcrevendo'; });
+        $('#servico').disabled = gravando || s === 'transcrevendo';
         if (s !== 'ouvindo' && s !== 'transcrevendo') $('#escrevendo').hidden = true;
         if (!gravando) $('#volume').style.width = '0';
         if (s === 'cancelado') { pararRevelar(); mostrarTexto(''); }   // descartou: as frases deste ditado saem da caixa
@@ -300,7 +351,7 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
       aoFinal: function (texto, r) {
         pararRevelar(); mostrarTexto(texto); $('#escrevendo').hidden = true;
         $('#tentar').hidden = !(r.falhas && r.falhas.length);
-        ultimaGravacao = atual.gravacao(); $('#ouvir').disabled = !ultimaGravacao;
+        ultimaGravacao = atual.gravacao(); $('#ouvir').disabled = !ultimaGravacao; $('#comp-ultima').disabled = !ultimaGravacao;
         $('#tempos').textContent = (r.aoVivo ? t('modoAoVivo') : t('modoFrases')) + ' · ' + t('temposUltimo', { g: r.segundosGravados, p: r.pedacos.length, ms: tParar ? Date.now() - tParar : '—' });
       }
     });
@@ -431,6 +482,76 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   };
 
+  // ---------- Comparar serviços (F2c) ----------
+  // Cada candidato recebe a mesma gravação, tocada em tempo real no lugar do microfone. Mede: 1ª palavra desde o começo
+  // da gravação, e do fim da gravação até o texto final. O custo é a referência da análise 94 (dólar por hora de fala).
+  var CANDIDATOS = [
+    { id: 'a', t: 'servA', aoVivo: true, provedor: '', custo: 0.55 },
+    { id: 'b', t: 'servB', aoVivo: true, provedor: 'b', custo: 0.12 },
+    { id: 'c', t: 'servC', aoVivo: true, provedor: 'c', custo: 0.22 },
+    { id: 'd', t: 'servD', aoVivo: false, provedor: 'd', custo: 0.04 },
+    { id: 'e', t: 'servE', aoVivo: false, provedor: '', custo: 0.03 }
+  ];
+  var compFonte = null, compResultados = [];
+  $('#comp-ultima').disabled = true;
+  function escolherFonte(blob, nome) {
+    compFonte = blob; $('#comp-fonte').textContent = t('compFonte', { n: nome }); $('#comp-rodar').disabled = !blob;
+  }
+  $('#comp-ultima').onclick = function () { if (ultimaGravacao) escolherFonte(ultimaGravacao, t('abaDitar') + ' · ' + Math.round(ultimaGravacao.size / 1024) + ' KB'); };
+  $('#comp-arquivo').onchange = function () { if (this.files[0]) escolherFonte(this.files[0], this.files[0].name); };
+  function montarEscolha() {
+    var box = $('#comp-escolha'); box.innerHTML = '';
+    CANDIDATOS.forEach(function (c) {
+      var lab = document.createElement('label'); lab.style.marginRight = '12px';
+      lab.innerHTML = '<input type="checkbox" checked data-comp="' + c.id + '"> ';
+      lab.appendChild(document.createTextNode(t(c.t))); box.appendChild(lab);
+    });
+  }
+  // um candidato: resolve { primeira, fim, texto, codigo }
+  function rodarCandidato(c) {
+    return new Promise(function (ok) {
+      var t0 = 0, primeira = null;
+      MotorAudio.ditar({
+        idioma: idioma(), aoVivo: c.aoVivo, provedor: c.provedor || undefined, fonte: compFonte, semReserva: true,
+        aoEstado: function (s) { if (s === 'ouvindo' && !t0) t0 = Date.now(); },
+        aoTrecho: function (texto, info) {
+          if (primeira === null && t0 && (texto + ' ' + (info.provisorio || '')).trim()) primeira = Date.now() - t0;
+        },
+        aoFinal: function (texto, r) {
+          var fim = t0 ? (t0 + (r.segundosGravados || 0) * 1000) : 0;
+          ok({ primeira: primeira, fim: fim ? Math.max(0, Date.now() - fim) : null, texto: texto, codigo: r.erro ? r.erro.codigo : '', pedacos: (r.pedacos || []).length, motivo: r.erro ? r.erro.motivo : '' });
+        }
+      });
+    });
+  }
+  window.compararServicos = function () {
+    var escolhidos = CANDIDATOS.filter(function (c) { var el = document.querySelector('[data-comp="' + c.id + '"]'); return el && el.checked; });
+    if (!compFonte || !escolhidos.length) return Promise.resolve([]);
+    $('#comp-rodar').disabled = true; compResultados = [];
+    var tb = $('#comp-tabela tbody'); tb.innerHTML = ''; $('#comp-tabela').hidden = false;
+    var certo = $('#comp-certo').value.trim(), i = 0;
+    return new Promise(function (fimTudo) {
+      (function proximo(folga) {
+        var c = escolhidos[i++];
+        if (!c) { $('#comp-andamento').textContent = t('compPronto'); $('#comp-rodar').disabled = false; fimTudo(compResultados); return; }
+        setTimeout(function () {
+          $('#comp-andamento').textContent = t('compRodando', { s: c.id.toUpperCase(), i: i, n: escolhidos.length });
+          rodarCandidato(c).then(function (r) {
+            r.id = c.id; r.erroPalavras = certo ? Juiz.comparar(certo, r.texto).erro : null; compResultados.push(r);
+            var tr = document.createElement('tr');
+            [t(c.t), r.primeira == null ? '—' : (r.primeira / 1000).toFixed(1) + ' s', r.fim == null ? '—' : (r.fim / 1000).toFixed(1) + ' s',
+             r.erroPalavras == null ? '—' : (r.erroPalavras * 100).toFixed(1) + ' %', 'US$ ' + c.custo.toFixed(2),
+             r.codigo ? '[' + r.motivo + ']' : r.texto].forEach(function (v) { var td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+            tb.appendChild(tr);
+            // o frase a frase tem limite de 20 pedaços por minuto no porteiro: espera antes do próximo
+            proximo(c.aoVivo ? 500 : Math.min(30000, r.pedacos * 3200));
+          });
+        }, folga || 0);
+      })(0);
+    });
+  };
+  $('#comp-rodar').onclick = function () { window.compararServicos(); };
+
   // ---------- Aparelho ----------
   var versaoPorteiro = null;
   function mostrarDiagnostico() {
@@ -446,7 +567,8 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     navigator.clipboard.writeText($('#diag').textContent).then(function () { $('#estado').textContent = t('copiado'); }, function () {});
   };
 
-  aplicarIdioma();
+  aplicarIdioma(); montarEscolha();
+  document.querySelectorAll('.idiomas button').forEach(function (b) { var antes = b.onclick; b.onclick = function () { antes.call(b); montarEscolha(); }; });
 })();
 </script>
 </body>
