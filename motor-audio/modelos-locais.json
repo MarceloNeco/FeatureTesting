@@ -7,8 +7,21 @@
       "familia": "tdt",
       "bibliotecas": ["https://esm.sh/parakeet.js@1.4.4", "https://cdn.jsdelivr.net/npm/parakeet.js@1.4.4/+esm"],
       "modelo": "parakeet-tdt-0.6b-v3",
-      "mb": { "webgpu": 1320, "wasm": 700 },
-      "erra": 5.0
+      "mb": { "webgpu": 1320, "wasm": 622 },
+      "erra": 5.0,
+      "pedacos": {
+        "nota": "F2d-14: baixa em pedaços, vários de cada vez, e guarda onde a biblioteca procura (mesmo banco, gaveta e nome).",
+        "origem": "https://huggingface.co",
+        "repositorio": "ysdede/parakeet-tdt-0.6b-v3-onnx",
+        "banco": "parakeet-cache-db",
+        "gaveta": "file-store",
+        "chave": "hf-{repositorio}-main--{arquivo}",
+        "pedacoMb": 16,
+        "arquivos": {
+          "placa": ["encoder-model.fp16.onnx", "decoder_joint-model.int8.onnx", "vocab.txt"],
+          "processador": ["encoder-model.int8.onnx", "decoder_joint-model.int8.onnx", "vocab.txt"]
+        }
+      }
     },
     "g": {
       "para": "celular",

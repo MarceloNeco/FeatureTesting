@@ -185,17 +185,19 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     servB: ['B · ao vivo', 'B · live', 'B · en vivo'],
     servC: ['C · ao vivo', 'C · live', 'C · en vivo'],
     servD: ['D · frase a frase rápido', 'D · fast sentence by sentence', 'D · frase a frase rápido'],
-    servF: ['F · no aparelho, computador (o melhor, ~1,3 GB)', 'F · on device, computer (best, ~1.3 GB)', 'F · en el dispositivo, ordenador (el mejor, ~1,3 GB)'],
+    servF: ['F · no aparelho, computador (o melhor, 0,6 a 1,3 GB)', 'F · on device, computer (best, 0.6 to 1.3 GB)', 'F · en el dispositivo, ordenador (el mejor, 0,6 a 1,3 GB)'],
     servG: ['G · no aparelho, celular (~300 MB)', 'G · on device, phone (~300 MB)', 'G · en el dispositivo, móvil (~300 MB)'],
     servH: ['H · no aparelho, leve (~100 MB, erra mais)', 'H · on device, light (~100 MB, more errors)', 'H · en el dispositivo, ligero (~100 MB, falla más)'],
     localExplica: ['No aparelho: o modelo roda no seu navegador, sem conta, sem cota e sem crédito, e a voz não sai do aparelho. Na 1ª vez ele é baixado (uma vez só); depois abre em segundos.', 'On device: the model runs in your browser, with no account, quota or credit, and your voice never leaves the device. It downloads the first time only; after that it opens in seconds.', 'En el dispositivo: el modelo funciona en tu navegador, sin cuenta, cuota ni crédito, y la voz no sale del dispositivo. La 1.ª vez se descarga (una sola vez); después abre en segundos.'],
-    baixando: ['Baixando o modelo: {b} de {t} MB (só na 1ª vez)…', 'Downloading the model: {b} of {t} MB (first time only)…', 'Descargando el modelo: {b} de {t} MB (solo la 1.ª vez)…'],
+    baixando: ['Baixando o modelo: {b} de {t} MB, {v} MB/s (só na 1ª vez)…', 'Downloading the model: {b} of {t} MB, {v} MB/s (first time only)…', 'Descargando el modelo: {b} de {t} MB, {v} MB/s (solo la 1.ª vez)…'],
     preparandoModelo: ['Preparando o modelo no aparelho…', 'Getting the model ready on the device…', 'Preparando el modelo en el dispositivo…'],
     modeloPronto: ['Modelo {m} pronto ({via}), em {s} s. Toque no 🎤.', 'Model {m} ready ({via}), in {s} s. Tap 🎤.', 'Modelo {m} listo ({via}), en {s} s. Toca 🎤.'],
     viaPlaca: ['roda na placa de vídeo', 'runs on the graphics card', 'funciona en la tarjeta gráfica'],
     viaProcessador: ['roda no processador, mais lento', 'runs on the processor, slower', 'funciona en el procesador, más lento'],
     modeloFalhou: ['Este aparelho não conseguiu abrir o modelo {m}. Tente o G ou o H, ou o serviço normal.', 'This device could not open model {m}. Try G or H, or the normal service.', 'Este dispositivo no pudo abrir el modelo {m}. Prueba el G o el H, o el servicio normal.'],
     temposLocal: ['No aparelho ({m}) · 1ª palavra em {p} s · cada releitura leva {c} ms · fim da fala → texto: {f} ms · {g} s gravados', 'On device ({m}) · first word in {p} s · each re-read takes {c} ms · end of speech → text: {f} ms · {g} s recorded', 'En el dispositivo ({m}) · 1.ª palabra en {p} s · cada relectura tarda {c} ms · fin del habla → texto: {f} ms · {g} s grabados'],
+    rapidezLocal: [' · lê {r} s de fala por segundo de cálculo', ' · reads {r} s of speech per second of computing', ' · lee {r} s de habla por segundo de cálculo'],
+    lentoLocal: [' · aparelho lento: escreveu por frase, sem texto provisório', ' · slow device: wrote phrase by phrase, no provisional text', ' · dispositivo lento: escribió por frase, sin texto provisional'],
     servE: ['E · frase a frase (atual)', 'E · sentence by sentence (current)', 'E · frase a frase (actual)'],
     compExplica: ['Grave uma fala na aba Ditar (ou escolha um arquivo) e escreva abaixo o que você falou. A mesma gravação passa por cada serviço, no ritmo da fala, e a tabela mostra quanto cada um demora e quanto erra. O áudio não fica guardado.', 'Record speech in the Dictate tab (or pick a file) and type below what you said. The same recording goes through each service at speaking pace, and the table shows how long each takes and how much it gets wrong. Audio is not stored.', 'Graba en la pestaña Dictar (o elige un archivo) y escribe abajo lo que dijiste. La misma grabación pasa por cada servicio, al ritmo del habla, y la tabla muestra cuánto tarda y cuánto se equivoca cada uno. El audio no se guarda.'],
     compUltima: ['Usar a última gravação da aba Ditar', 'Use the last Dictate recording', 'Usar la última grabación de Dictar'],
@@ -350,7 +352,7 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
       // palavra por palavra: o confirmado e, depois, o provisório (que ainda pode mudar); frase a frase: "escrevendo…"
       aoTrecho: function (texto, info) {
         if (aoVivo) revelar([texto, info.provisorio].filter(Boolean).join(' ')); else mostrarTexto(texto);
-        $('#escrevendo').hidden = aoVivo || !info.pendentes;
+        $('#escrevendo').hidden = (aoVivo && !local) || !info.pendentes;   // no aparelho também: o modelo está calculando
       },
       aoEstado: function (s, info) {
         if (s === 'confirmar-cancelar') { mostrarErro(info); return; }
@@ -371,7 +373,8 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
         pararRevelar(); mostrarTexto(texto); $('#escrevendo').hidden = true;
         $('#tentar').hidden = !(r.falhas && r.falhas.length);
         ultimaGravacao = atual.gravacao(); $('#ouvir').disabled = !ultimaGravacao; $('#comp-ultima').disabled = !ultimaGravacao;
-        if (r.local) { $('#tempos').textContent = t('temposLocal', { m: servico.toUpperCase(), p: r.primeiraPalavraMs == null ? '—' : (r.primeiraPalavraMs / 1000).toFixed(1), c: r.msPorCalculo == null ? '—' : r.msPorCalculo, f: tParar ? Date.now() - tParar : '—', g: r.segundosGravados }); return; }
+        if (r.local) { $('#tempos').textContent = t('temposLocal', { m: servico.toUpperCase(), p: r.primeiraPalavraMs == null ? '—' : (r.primeiraPalavraMs / 1000).toFixed(1), c: r.msPorCalculo == null ? '—' : r.msPorCalculo, f: tParar ? Date.now() - tParar : '—', g: r.segundosGravados })
+          + (r.rapidez != null ? t('rapidezLocal', { r: String(r.rapidez).replace('.', idioma() === 'en' ? '.' : ',') }) : '') + (r.lento ? t('lentoLocal') : ''); return; }
         $('#tempos').textContent = (r.aoVivo ? t('modoAoVivo') : t('modoFrases')) + ' · ' + t('temposUltimo', { g: r.segundosGravados, p: r.pedacos.length, ms: tParar ? Date.now() - tParar : '—' });
       }
     });
@@ -380,14 +383,20 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
   var LOCAIS = { f: 1, g: 1, h: 1 }, modelosProntos = {}, carregando = null;
   function carregarModelo(letra) {
     if (carregando) return carregando;
-    var st = $('#modelo-status'), barra = $('#baixando-barra'), t0 = Date.now();
+    var st = $('#modelo-status'), barra = $('#baixando-barra'), t0 = Date.now(), b0 = null, tb = 0;
     st.hidden = false; st.textContent = t('preparandoModelo'); barra.hidden = false; $('#baixando').style.width = '0';
     $('#mic').disabled = true;
     carregando = window.MotorAudioLocal.carregar(letra, {
-      aoProgresso: function (p) { $('#baixando').style.width = Math.round(p.fracao * 100) + '%'; st.textContent = t('baixando', { b: p.baixadoMb, t: p.totalMb }); }
+      aoProgresso: function (p) {
+        // velocidade desde o 1º byte desta vez (o que já estava guardado não conta)
+        if (b0 === null || p.baixadoMb < b0) { b0 = p.baixadoMb; tb = Date.now(); }
+        var sec = (Date.now() - tb) / 1000, v = sec > 1 ? ((p.baixadoMb - b0) / sec).toFixed(1) : '…';
+        $('#baixando').style.width = Math.round(p.fracao * 100) + '%'; st.textContent = t('baixando', { b: p.baixadoMb, t: p.totalMb, v: v });
+      }
     }).then(function (tr) {
       modelosProntos[letra] = tr;
-      st.textContent = t('modeloPronto', { m: letra.toUpperCase(), via: t(tr.via === 'placa' ? 'viaPlaca' : 'viaProcessador'), s: ((Date.now() - t0) / 1000).toFixed(0) });
+      st.textContent = t('modeloPronto', { m: letra.toUpperCase(), via: t(tr.via === 'placa' ? 'viaPlaca' : 'viaProcessador'), s: ((Date.now() - t0) / 1000).toFixed(0) })
+        + (tr.download && tr.download.indexOf('inteiro') === 0 ? ' (' + tr.download + ')' : '');
       return tr;
     }, function (e) {
       st.textContent = t('modeloFalhou', { m: letra.toUpperCase() }) + (e && e.detalhe ? ' (' + e.detalhe + ')' : '');

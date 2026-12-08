@@ -32,7 +32,7 @@
   // carga dupla (o arquivo incluído duas vezes na mesma página): fica o primeiro, sem erro
   if (global.MotorAudio && global.MotorAudio.versao) return;
 
-  var VERSION = '0.5.1';
+  var VERSION = '0.5.3';
   var RATE = 16000;            // o porteiro só aceita WAV 16 kHz, mono, 16 bits (F0-6)
   var FRAME = 480;             // 30 ms a 16 kHz: o tamanho da janela que mede o volume
   var FRAME_MS = 30;
@@ -64,6 +64,7 @@
     maxInFlight: 3,            // F2-10: até 3 pedaços a caminho ao mesmo tempo (um lento não segura os outros)
     localMinSamples: 8000,     // F2d-3: no aparelho, só relê a frase aberta com pelo menos 0,5 s de áudio
     localEverySamples: 6400,   // F2d-3: e só depois de 0,4 s de áudio novo
+    localMinSpeed: 3,          // F2d-17: aparelho que lê menos de 3 s de fala por segundo de cálculo para de reler a frase
     hedgeMs: 5000              // F2-10: pedaço sem resposta em 5 s vai de novo; vale a cópia que voltar primeiro
   };
 
@@ -1097,7 +1098,7 @@
       resampler = new Resampler(c.rate);
       cutter = new Cutter(t, function (p) {
         if (p.speechMs < t.minSpeechMs) return;   // só silêncio: o modelo inventaria texto
-        finals.push(p); generation++; pump();
+        finals.push(p); generation++; notify(); pump();
       }, function (r) {
         if (++frameCount % 2 === 0) { try { onVolume(levelOf(r)); } catch (e) { /* idem */ } }
       }, true);
@@ -1143,7 +1144,7 @@
         });
         return;
       }
-      if (stopping || !cutter) return;
+      if (stopping || !cutter || isSlow()) return;
       var open = cutter.peek();
       if (open.samples.length < t.localMinSamples || open.speechMs < t.minSpeechMs || seen < t.localEverySamples) return;
       seen = 0;
@@ -1152,6 +1153,14 @@
         if (gen !== generation && !finals.length) return;   // a frase já fechou e o texto firme chegou: este ficou velho
         provisional = txt.trim(); notify();
       });
+    }
+    // F2d-17: reler a frase aberta custa caro; se o aparelho calcula devagar (3º teste do dono, 08/Dez/2026: o texto
+    // chegou 1 minuto depois do fim da fala), cada releitura atrasa as frases fechadas. Aí ele só escreve as frases
+    // fechadas, sem texto provisório: o texto chega a cada pausa, sem acumular atraso.
+    function isSlow() {
+      if (stats.n < 2 || stats.audioMs >= stats.ms * t.localMinSpeed) return false;
+      if (!flags.lento) { flags.lento = true; log('aparelho-lento', { rapidez: +(stats.audioMs / stats.ms).toFixed(2) }); }
+      return true;
     }
     function run(samples, done) {
       busy = true;
@@ -1206,7 +1215,7 @@
       clearTimeout(maxTimer);
       var texto = fatal ? joinText(confirmed, provisional) : confirmed;
       var r = { texto: texto, falhas: [], erro: fatal, pedacos: [], pausado: flags.pausado, muitoLongo: flags.muitoLongo,
-        segundosGravados: +(recordedLen / RATE).toFixed(2), local: true, primeiraPalavraMs: firstWordMs,
+        segundosGravados: +(recordedLen / RATE).toFixed(2), local: true, primeiraPalavraMs: firstWordMs, lento: !!flags.lento,
         calculos: stats.n, msPorCalculo: stats.n ? Math.round(stats.ms / stats.n) : null,
         rapidez: stats.ms ? +(stats.audioMs / stats.ms).toFixed(2) : null };   // segundos de fala lidos por segundo de cálculo
       if (fatal) setState('erro', fatal);
