@@ -26,7 +26,7 @@
   // carga dupla (o arquivo incluído duas vezes na mesma página): fica o primeiro, sem erro
   if (global.MotorAudio && global.MotorAudio.versao) return;
 
-  var VERSION = '0.3.1';
+  var VERSION = '0.3.2';
   var RATE = 16000;            // o porteiro só aceita WAV 16 kHz, mono, 16 bits (F0-6)
   var FRAME = 480;             // 30 ms a 16 kHz: o tamanho da janela que mede o volume
   var FRAME_MS = 30;
@@ -39,6 +39,7 @@
     softMaxMs: 20000,          // a partir daqui, corta na primeira pausa (corte longo)
     phrasePauseMs: 450,        // frase a frase (F2-1): pausa curta, de respiração ou vírgula
     phraseMinMs: 3500,         // frase a frase: pedaço com pelo menos isso já pode fechar (≤ 17 pedaços por minuto)
+    phraseFirstMinMs: 1500,    // frase a frase (F2-10): o 1º pedaço fecha na 1ª pausa depois disso, para a 1ª palavra chegar logo
     phraseMaxMs: 8000,         // frase a frase (F2-2): sem pausa, corta aqui no ponto mais silencioso
     hardMaxMs: 30000,          // teto do porteiro: corta na marra
     minPieceMs: 4000,          // pedaço menor que isso se junta ao seguinte (menos o último)
@@ -235,7 +236,12 @@
     this.t = t; this.onPiece = onPiece; this.onFrame = onFrame; this.phrases = !!phrases;
     this.partial = new Float32Array(FRAME); this.partialLen = 0;
     this.frames = []; this.levels = []; this.speechMs = 0; this.silenceMs = 0;
+    this.count = 0;   // pedaços já fechados: o primeiro pode ser mais curto (F2-10)
   }
+  // Mínimo do pedaço atual no frase a frase: o primeiro é curto porque a pessoa está esperando ver alguma coisa na tela
+  Cutter.prototype.minMs = function () {
+    return this.count === 0 && this.t.phraseFirstMinMs ? Math.min(this.t.phraseFirstMinMs, this.t.phraseMinMs) : this.t.phraseMinMs;
+  };
   Cutter.prototype.push = function (samples) {
     var i = 0;
     while (i < samples.length) {
@@ -257,7 +263,7 @@
     var dur = this.frames.length * FRAME_MS;
     if (dur >= t.hardMaxMs) this.close('teto');
     else if (this.phrases) {
-      if (dur >= t.phraseMinMs && this.silenceMs >= t.phrasePauseMs) this.close('pausa');
+      if (dur >= this.minMs() && this.silenceMs >= t.phrasePauseMs) this.close('pausa');
       else if (dur >= t.phraseMaxMs) this.cutQuietest();
     }
     else if (dur >= t.softMaxMs && dur >= t.minPieceMs && this.silenceMs >= t.pauseMs) this.close('pausa');
@@ -265,7 +271,7 @@
   // Sem pausa até o máximo: corta depois da janela mais silenciosa entre o mínimo e agora (no empate, a mais tarde, para
   // pedaços maiores) e começa o pedaço seguinte com o que sobrou, sem perder nada.
   Cutter.prototype.cutQuietest = function () {
-    var t = this.t, n = this.frames.length, k = Math.max(0, Math.round(t.phraseMinMs / FRAME_MS) - 1), i;
+    var t = this.t, n = this.frames.length, k = Math.max(0, Math.round(this.minMs() / FRAME_MS) - 1), i;
     for (i = k + 1; i < n; i++) if (this.levels[i] <= this.levels[k]) k = i;
     var restFrames = this.frames.splice(k + 1), restLevels = this.levels.splice(k + 1), restSpeech = 0, restSilence = 0;
     for (i = 0; i < restLevels.length; i++) {
@@ -286,6 +292,7 @@
     for (var i = 0; i < this.frames.length; i++) total += this.frames[i].length;
     var piece = { samples: concat(this.frames, total), speechMs: this.speechMs, durMs: Math.round(total / 16), motivo: why };
     this.frames = []; this.levels = []; this.speechMs = 0; this.silenceMs = 0;
+    this.count++;
     this.onPiece(piece);
   };
 
