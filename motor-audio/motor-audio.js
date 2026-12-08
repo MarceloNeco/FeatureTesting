@@ -12,6 +12,9 @@
  *   MotorAudio.configurar({ app, porteiro: { url, apikey, token }, idioma, vocabulario })
  *   MotorAudio.pode()                      → o que este aparelho consegue, sem pedir permissão
  *   MotorAudio.ditar({ idioma, aoEstado, aoVolume, aoTrecho, aoFinal, maxSegundos, frases }) → { parar(), cancelar(), tentarDeNovo(), gravacao(), estado }
+ *   ditar({ provedor, fonte }) → comparar serviços (F2c): provedor pede um serviço ao porteiro (vazio = o do RootifyONE);
+ *   fonte = uma gravação (Blob) tocada em tempo real no lugar do microfone, e o ditado para sozinho no fim dela;
+ *   semReserva = no ao vivo, não cai para o frase a frase se o serviço falhar (para a comparação ser honesta).
  *   MotorAudio.transcrever(blob, opcoes)   → Promise com o texto de uma gravação pronta (usado pelo juiz)
  *   aoTrecho(textoAteAgora, { pendentes, provisorio }) → a cada frase que fecha ou volta; o texto só cresce (F2-3)
  *   ditar({ aoVivo: true }) → palavra por palavra (F2b): o áudio vai em fluxo contínuo pelo porteiro; "provisorio" são as
@@ -26,7 +29,7 @@
   // carga dupla (o arquivo incluído duas vezes na mesma página): fica o primeiro, sem erro
   if (global.MotorAudio && global.MotorAudio.versao) return;
 
-  var VERSION = '0.3.2';
+  var VERSION = '0.4.0';
   var RATE = 16000;            // o porteiro só aceita WAV 16 kHz, mono, 16 bits (F0-6)
   var FRAME = 480;             // 30 ms a 16 kHz: o tamanho da janela que mede o volume
   var FRAME_MS = 30;
@@ -146,6 +149,10 @@
       pt: ['A conexão do ditado ao vivo caiu.', 'O que já apareceu ficou. Toque no 🎤 para continuar.'],
       en: ['The live dictation connection dropped.', 'What already appeared was kept. Tap 🎤 to continue.'],
       es: ['La conexión del dictado en vivo se cayó.', 'Lo que ya apareció se quedó. Toca 🎤 para seguir.'] },
+    'sem-chave': {
+      pt: ['Este serviço de transcrição ainda não tem conta ligada.', 'Crie a conta e ponha a chave no Supabase (passo a passo da comparação de serviços).'],
+      en: ['This transcription service has no account connected yet.', 'Create the account and add its key in Supabase (step by step in the service comparison).'],
+      es: ['Este servicio de transcripción aún no tiene cuenta conectada.', 'Crea la cuenta y pon la clave en Supabase (paso a paso de la comparación de servicios).'] },
     'confirmar-cancelar': {
       pt: ['Toque de novo para descartar.', 'O que você falou será apagado.'],
       en: ['Tap again to discard.', 'What you said will be deleted.'],
@@ -314,10 +321,11 @@
     if (status === 404) return 'plano';
     if (status === 402) return 'limite';
     if (status === 429) return 'ritmo';
+    if (status === 400 && e === 'sem-chave') return 'sem-chave';
     if (status === 415 || status === 413 || (status === 400 && (e === 'curto' || e === 'formato'))) return 'formato';
     return 'ocupado';
   }
-  var FATAL = { entrar: 1, equipe: 1, plano: 1, 'sem-plano': 1, limite: 1, formato: 1 };
+  var FATAL = { entrar: 1, equipe: 1, plano: 1, 'sem-plano': 1, limite: 1, formato: 1, 'sem-chave': 1 };
 
   // Manda um pedaço. Resolve sempre: { ok, texto, codigo, ms, bytes, silencio }.
   function sendOnce(piece, ctx, signal) {
@@ -331,6 +339,7 @@
     if (ctx.contexto) fd.append('contexto', ctx.contexto);
     fd.append('ditado', ctx.ditado);
     fd.append('trecho', String(piece.trecho));
+    if (ctx.provedor) fd.append('provedor', ctx.provedor);
     fd.append('audio', wav, 'trecho-' + piece.trecho + '.wav');
     var ctrl = new AbortController(), timedOut = false;
     var timer = setTimeout(function () { timedOut = true; ctrl.abort(); }, t.pieceTimeoutMs);
@@ -420,6 +429,7 @@
     this.ctrl = new AbortController();
     this.lastMs = 0;
     this.onChange = null;      // aoTrecho do app (F2-4)
+    this.provedor = '';        // F2c-1: vazio = o serviço que o RootifyONE escolheu para o serviço
   }
   // Avisa o app: o texto pronto até agora (só cresce) e quantos pedaços ainda estão a caminho
   Queue.prototype.notify = function () {
@@ -460,7 +470,7 @@
   };
   Queue.prototype.launch = function (piece) {
     var self = this;
-    var ctx = { idioma: this.idioma, ditado: this.ditado, contexto: this.textSoFar().slice(-config.tempos.contextChars) };
+    var ctx = { idioma: this.idioma, ditado: this.ditado, contexto: this.textSoFar().slice(-config.tempos.contextChars), provedor: this.provedor };
     this.inFlight++;
     (this.fast ? sendHedged : send)(piece, ctx, this.ctrl.signal).then(function (r) {
       piece.ms = r.ms; piece.bytes = r.bytes; self.lastMs = r.ms;
@@ -557,6 +567,33 @@
       });
   }
 
+  // ---------- uma gravação no lugar do microfone (F2c-3) ----------
+  // Para comparar serviços com a mesma voz: a gravação é tocada em tempo real, de 100 em 100 ms, como se fosse o
+  // microfone, e no fim o ditado para sozinho. Nada vai para o alto-falante e nada é guardado.
+  function openSource(blob, onChunk, onEnd) {
+    return decode(blob).then(function (samples) {
+      var pos = 0, timer = null, step = RATE / 10, t0 = now();
+      function tick() {
+        // pelo relógio: se a aba atrasar, manda o que faltou de uma vez e não fica para trás
+        var due = Math.min(samples.length, Math.round((now() - t0) / 1000 * RATE) + step);
+        if (due > pos) { onChunk(samples.subarray(pos, due)); pos = due; }
+        if (pos >= samples.length) { timer = null; setTimeout(onEnd, 0); return; }
+        timer = setTimeout(tick, 100);
+      }
+      timer = setTimeout(tick, 0);
+      captureMode = 'gravacao';
+      return { rate: RATE, close: function () { clearTimeout(timer); timer = null; } };
+    }, function () { throw makeError('formato'); });
+  }
+  function openInput(opts, onChunk, onEnd) {
+    return opts.fonte ? openSource(opts.fonte, onChunk, onEnd) : openCapture(onChunk);
+  }
+  // nome do serviço pedido ao porteiro (F2c-1): só letras minúsculas, números e hífen
+  function providerOf(opts) {
+    var p = opts && opts.provedor;
+    return typeof p === 'string' && /^[a-z0-9-]{1,20}$/.test(p) ? p : '';
+  }
+
   // ---------- ditar ----------
   function ditar(opts) {
     opts = opts || {};
@@ -570,6 +607,7 @@
     var onPiece = opts.aoTrecho || null;
     var phrases = opts.frases !== false;
     var queue = new Queue(idioma, phrases);
+    queue.provedor = providerOf(opts);
     var capture = null, resampler = null, cutter = null;
     var recorded = [], recordedLen = 0;
     var gotSignal = false, startedAt = 0, stopping = false, finished = false, cancelled = false;
@@ -602,7 +640,7 @@
     }
 
     setState('preparando');
-    openCapture(onChunk).then(function (c) {
+    openInput(opts, onChunk, function () { finish('pausa'); }).then(function (c) {
       if (cancelled || finished) { c.close(); return; }
       capture = c;
       resampler = new Resampler(c.rate);
@@ -735,7 +773,7 @@
   // de transcrição contínua com a chave da plataforma. As palavras voltam enquanto a pessoa fala: "provisorio" ainda
   // pode mudar; o que vira "final" entra no texto confirmado, que só cresce.
   var LIVE_CODES = { entrar: 'entrar', equipe: 'equipe', aguardando: 'sem-plano', plano: 'plano', desligado: 'plano', tipo: 'plano',
-    limite: 'limite', ritmo: 'ritmo', banco: 'ocupado', pedido: 'formato' };
+    limite: 'limite', ritmo: 'ritmo', banco: 'ocupado', pedido: 'formato', 'sem-chave': 'sem-chave' };
   function liveUrl() {
     var u = String(config.porteiro.url).replace(/^http/, 'ws');
     return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'acao=ao-vivo';
@@ -788,7 +826,10 @@
     ws.binaryType = 'arraybuffer';
     var t0 = now();
     ws.onopen = function () {
-      ws.send(JSON.stringify({ tipo: 'inicio', token: token(), apikey: config.porteiro.apikey, app: config.app, servico: config.servico, idioma: idioma }));
+      var ini = { tipo: 'inicio', token: token(), apikey: config.porteiro.apikey, app: config.app, servico: config.servico, idioma: idioma };
+      if (providerOf(opts)) ini.provedor = providerOf(opts);   // F2c-1: o serviço escolhido para comparar
+      if (config.vocabulario) ini.vocabulario = String(config.vocabulario).slice(0, 300);   // F2c-6: pistas também no ao vivo
+      ws.send(JSON.stringify(ini));
     };
     ws.onmessage = function (ev) {
       if (phrases) return;
@@ -813,13 +854,14 @@
       wsClosed = true;
       if (phrases || cancelled) return;
       // ao vivo indisponível antes de começar (cota grátis do dia, fora do ar): segue frase a frase, sem perder o começo
-      if (!ready && !finished && (!fatal || fatal.codigo === 'ao-vivo-indisponivel')) { fallBack(); return; }
+      // comparando serviços (semReserva), não troca de modo: o resultado tem de ser do serviço pedido (F2c-4)
+      if (!ready && !finished && !opts.semReserva && (!fatal || fatal.codigo === 'ao-vivo-indisponivel')) { fallBack(); return; }
       if (!endReason && !fatal && !cancelled) fatal = makeError(ready ? 'ao-vivo-caiu' : 'ao-vivo-indisponivel', idioma);
       if (!finished) { finished = true; stopCapture(); }
       deliver();
     };
 
-    openCapture(onChunk).then(function (c) {
+    openInput(opts, onChunk, function () { finish('pausa'); }).then(function (c) {
       if (cancelled || finished) { c.close(); return; }
       capture = c;
       resampler = new Resampler(c.rate);
@@ -870,7 +912,7 @@
       if (++frameCount % 2 === 0) { try { onVolume(levelOf(rms(s, 0, s.length))); } catch (e) { /* idem */ } }
       if (gotSignal) pushPcm(s, false);
       // erro de verdade (login, plano…) para a gravação; "indisponível" antes de começar vira frase a frase (fallBack)
-      if (fatal && !stopping && (ready || fatal.codigo !== 'ao-vivo-indisponivel')) { finished = true; stopCapture(); closeSocket(); }
+      if (fatal && !stopping && (ready || opts.semReserva || fatal.codigo !== 'ao-vivo-indisponivel')) { finished = true; stopCapture(); closeSocket(); }
       if (stopping && stopAt && now() >= stopAt) endCapture();
     }
 
