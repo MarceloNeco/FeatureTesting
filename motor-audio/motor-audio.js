@@ -35,7 +35,7 @@
   // carga dupla (o arquivo incluído duas vezes na mesma página): fica o primeiro, sem erro
   if (global.MotorAudio && global.MotorAudio.versao) return;
 
-  var VERSION = '0.6.0';
+  var VERSION = '0.6.1';
   var RATE = 16000;            // o porteiro só aceita WAV 16 kHz, mono, 16 bits (F0-6)
   var FRAME = 480;             // 30 ms a 16 kHz: o tamanho da janela que mede o volume
   var FRAME_MS = 30;
@@ -63,6 +63,8 @@
     liveMaxSeconds: 120,       // ao vivo (F2b-5): a conexão do porteiro vive no máximo 150 s; o toque para em 2 min
     liveEndMs: 7000,           // ao vivo: espera máxima pelas últimas palavras depois do OK
     liveBufferMs: 30000,       // ao vivo: áudio guardado na memória enquanto a conexão abre (nada se perde)
+    liveStallMs: 8000,         // F2e-9: ao vivo calado esse tempo enquanto a pessoa fala = conexão morta (internet caiu sem avisar)
+    liveStallLevel: 0.03,      // F2e-9: só conta como fala clara (≈ -30 dBFS), para ruído de fundo não parecer conversa
     contextChars: 200,         // fim do texto pronto que vai como contexto do próximo pedaço
     maxInFlight: 3,            // F2-10: até 3 pedaços a caminho ao mesmo tempo (um lento não segura os outros)
     localMinSamples: 8000,     // F2d-3: no aparelho, só relê a frase aberta com pelo menos 0,5 s de áudio
@@ -871,6 +873,8 @@
     // F2e-2: com um modelo do aparelho pronto (reservaLocal), a reserva é ele, e vale também se o ao vivo cair no meio
     var reserve = opts.reservaLocal && typeof opts.reservaLocal.transcrever === 'function' ? opts.reservaLocal : null;
     var heardUpTo = 0;    // quanto áudio (em amostras) o serviço já tinha devolvido como texto na última mensagem
+    // F2e-9: quando a internet cai, o navegador pode levar minutos para fechar a conexão; o motor percebe antes
+    var lastMsgAt = 0, lastVoiceAt = 0, stalled = false;
 
     var handle = {
       estado: 'preparando', aoVivo: true,
@@ -909,9 +913,10 @@
     ws.onmessage = function (ev) {
       if (phrases) return;
       var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      lastMsgAt = now();
       if (m.tipo === 'parcial' || m.tipo === 'final') heardUpTo = recordedLen;
       if (m.tipo === 'pronto') {
-        ready = true; log('ao-vivo-pronto', { ms: now() - t0 });
+        ready = true; lastMsgAt = now(); log('ao-vivo-pronto', { ms: now() - t0 });
         for (var i = 0; i < queued.length; i++) sendAudio(queued[i]);
         queued = []; queuedMs = 0;
       } else if (m.tipo === 'parcial') { provisional = String(m.texto || ''); notify(); }
@@ -926,7 +931,9 @@
       }
     };
     ws.onerror = function () { if (!ready && !fatal) fatal = makeError('ao-vivo-indisponivel', idioma); };
-    ws.onclose = function () {
+    ws.onclose = onClose;
+    function onClose() {
+      if (wsClosed) return;
       wsClosed = true;
       if (phrases || cancelled) return;
       // ao vivo indisponível antes de começar (cota grátis do dia, fora do ar): segue frase a frase, sem perder o começo
@@ -937,7 +944,18 @@
       if (!endReason && !fatal && !cancelled) fatal = makeError(ready ? 'ao-vivo-caiu' : 'ao-vivo-indisponivel', idioma);
       if (!finished) { finished = true; stopCapture(); }
       deliver();
-    };
+    }
+    // F2e-9: sem internet, ou o serviço calado há 8 s com a pessoa falando claro: trata como queda (reserva, ou aviso de erro)
+    function checkStall() {
+      if (!ready || wsClosed || phrases || cancelled || finished || stalled) return;
+      var offline = global.navigator && global.navigator.onLine === false;
+      var t1 = now(), silentService = lastVoiceAt - lastMsgAt > 3000 && t1 - lastMsgAt > t.liveStallMs;
+      if (!offline && !silentService) return;
+      stalled = true;
+      log('ao-vivo-parado', { semInternet: !!offline, msSemResposta: t1 - lastMsgAt });
+      try { ws.onmessage = ws.onclose = ws.onerror = null; ws.close(); } catch (e) { /* já fechado */ }
+      onClose();
+    }
 
     openInput(opts, onChunk, function () { finish('pausa'); }).then(function (c) {
       if (cancelled || finished) { c.close(); return; }
@@ -987,8 +1005,12 @@
       var s = resampler.push(chunk);
       recorded.push(s); recordedLen += s.length;
       if (phrases) { phrases.cutter.push(s); if (stopping && stopAt && now() >= stopAt) endCapture(); return; }
-      if (++frameCount % 2 === 0) { try { onVolume(levelOf(rms(s, 0, s.length))); } catch (e) { /* idem */ } }
+      var level = rms(s, 0, s.length);
+      if (level >= t.liveStallLevel) lastVoiceAt = now();
+      if (++frameCount % 2 === 0) { try { onVolume(levelOf(level)); } catch (e) { /* idem */ } }
       if (gotSignal) pushPcm(s, false);
+      checkStall();
+      if (finished || phrases) return;
       // erro de verdade (login, plano…) para a gravação; "indisponível" antes de começar vira frase a frase (fallBack)
       if (fatal && !stopping && !reserve && (ready || opts.semReserva || fatal.codigo !== 'ao-vivo-indisponivel')) { finished = true; stopCapture(); closeSocket(); }
       if (stopping && stopAt && now() >= stopAt) endCapture();
