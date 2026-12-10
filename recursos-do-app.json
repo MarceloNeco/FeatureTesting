@@ -3,14 +3,6 @@
   "nota": "Interruptores do RootifyONE que este app obedece (data-recurso nas páginas). Nada de segredo aqui. Os jogos do Bolinho de Chuva e a Dança na Sala obedecem, desde 06/Nov/2026, o app \"Bolinho de Chuva\" (repositório kids) no Controle dos apps.",
   "recursos": [
     {
-      "id": "arch-one",
-      "nome": {
-        "pt": "ArchONE (mapa vivo, protótipo)",
-        "en": "ArchONE (living map, prototype)"
-      },
-      "pagina": "arch-one/"
-    },
-    {
       "id": "useless-man",
       "nome": {
         "pt": "The Useless Man (Guia do Homem Inútil Offline)",
