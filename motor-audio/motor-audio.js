@@ -1,7 +1,8 @@
 /* motor-audio.js — motor de áudio da plataforma SolverONE (fala → texto).
  *
  * ARQUIVO MASTER: mora no repositório motor-audio; não editar a cópia. Cada app recebe este arquivo idêntico.
- * Fichas: motor-audio/docs/specs/f1-gravar-e-juiz.md (F1), f2-frase-a-frase.md (F2) e f2d-no-aparelho.md (F2d). JavaScript puro, sem build e sem
+ * Fichas: motor-audio/docs/specs/f1-gravar-e-juiz.md (F1), f2-frase-a-frase.md (F2), f2d-no-aparelho.md (F2d),
+ * f2e-caminho-padrao.md (F2e) e f4-microfone-nos-apps.md (F4). JavaScript puro, sem build e sem
  * dependência.
  *
  * Como funciona, em uma frase: o motor grava o microfone, corta o áudio nas pausas curtas (frase a frase, no máximo 8 s),
@@ -25,6 +26,11 @@
  *   ditar({ automatico: true, reservaLocal: transcritor }) → o caminho padrão (F2e): ao vivo; se a cota acabar ou o
  *   serviço cair (antes ou no meio), segue pelo modelo do aparelho, se houver, senão frase a frase pelo porteiro.
  *   O resultado diz o caminho: caminho 'ao-vivo' | 'aparelho' | 'frases'.
+ *   F4 (o 🎤 nos apps): MotorAudio.ligarCampos(raiz) põe o 🎤 padrão em cada <textarea data-ditado> (só se o
+ *   interruptor do RootifyONE deixar: configurar({ recurso: function (id) { … } })); MotorAudio.botao(campo) põe o mesmo
+ *   🎤 num campo escolhido. App sem o login da plataforma: configurar({ porteiro: { url, apikey, auth: endereçoDoBanco } })
+ *   e o 🎤 pede uma vez "Entrar com Google" (MotorAudio.sessao.ativa / entrar / sair). Aos 80 % do grátis do dia o
+ *   aoEstado recebe o aviso 'cota-80' (uma vez por dia).
  *   MotorAudio.diagnostico()               → versão, modo de captura e eventos (nunca texto nem áudio)
  *   MotorAudio.texto(codigo, idioma)       → { motivo, oQueFazer } de um código de erro
  * aoParcial (prévia do navegador) não existe: o dono não quer o reconhecimento do navegador (07/Dez/2026).
@@ -35,7 +41,7 @@
   // carga dupla (o arquivo incluído duas vezes na mesma página): fica o primeiro, sem erro
   if (global.MotorAudio && global.MotorAudio.versao) return;
 
-  var VERSION = '0.6.1';
+  var VERSION = '0.7.1';
   var RATE = 16000;            // o porteiro só aceita WAV 16 kHz, mono, 16 bits (F0-6)
   var FRAME = 480;             // 30 ms a 16 kHz: o tamanho da janela que mede o volume
   var FRAME_MS = 30;
@@ -129,9 +135,9 @@
       en: ['The transcription took too long to answer.', 'Tap Try again. If it keeps happening, the network may be slow.'],
       es: ['La transcripción tardó demasiado en responder.', 'Toca Reintentar. Si sigue pasando, la red puede estar lenta.'] },
     'muito-longo': {
-      pt: ['O ditado chegou ao tempo máximo de um toque.', 'O que você falou foi escrito. Toque no 🎤 de novo para continuar.'],
-      en: ['The dictation reached the maximum time for one tap.', 'What you said was written. Tap 🎤 again to continue.'],
-      es: ['El dictado llegó al tiempo máximo de un toque.', 'Lo que dijiste se escribió. Toca 🎤 otra vez para seguir.'] },
+      pt: ['O ditado chegou ao tempo máximo de um toque.', 'O que você falou foi escrito. Toque no microfone de novo para continuar.'],
+      en: ['The dictation reached the maximum time for one tap.', 'What you said was written. Tap the microphone again to continue.'],
+      es: ['El dictado llegó al tiempo máximo de un toque.', 'Lo que dijiste se escribió. Toca el micrófono otra vez para seguir.'] },
     'formato': {
       pt: ['O áudio saiu num formato que o serviço não aceitou.', 'Tente de novo. Se continuar, copie o registro em "Aparelho" e mande ao suporte.'],
       en: ['The audio came out in a format the service did not accept.', 'Try again. If it keeps happening, copy the log under "Device" and send it to support.'],
@@ -164,10 +170,14 @@
       pt: ['A cota de hoje do ao vivo acabou ou ele caiu.', 'Seguindo pelo seu computador: o texto aparece a cada frase.'],
       en: ['Today\'s live quota ran out or it dropped.', 'Continuing on your computer: text appears after each sentence.'],
       es: ['La cuota de hoy del en vivo se acabó o se cayó.', 'Sigo en tu ordenador: el texto aparece tras cada frase.'] },
+    'cota-80': {
+      pt: ['A cota grátis de hoje do ditado ao vivo está em 80 %.', 'Depois dela, o texto continua vindo, mas por frase.'],
+      en: ['Today\'s free live dictation quota is at 80 %.', 'After it, text keeps coming, but sentence by sentence.'],
+      es: ['La cuota gratis de hoy del dictado en vivo está al 80 %.', 'Después, el texto sigue llegando, pero frase a frase.'] },
     'ao-vivo-caiu': {
-      pt: ['A conexão do ditado ao vivo caiu.', 'O que já apareceu ficou. Toque no 🎤 para continuar.'],
-      en: ['The live dictation connection dropped.', 'What already appeared was kept. Tap 🎤 to continue.'],
-      es: ['La conexión del dictado en vivo se cayó.', 'Lo que ya apareció se quedó. Toca 🎤 para seguir.'] },
+      pt: ['A conexão do ditado ao vivo caiu.', 'O que já apareceu ficou. Toque no microfone para continuar.'],
+      en: ['The live dictation connection dropped.', 'What already appeared was kept. Tap the microphone to continue.'],
+      es: ['La conexión del dictado en vivo se cayó.', 'Lo que ya apareció se quedó. Toca el micrófono para seguir.'] },
     'sem-chave': {
       pt: ['Este serviço de transcrição ainda não tem conta ligada.', 'Crie a conta e ponha a chave no Supabase (passo a passo da comparação de serviços).'],
       en: ['This transcription service has no account connected yet.', 'Create the account and add its key in Supabase (step by step in the service comparison).'],
@@ -338,8 +348,65 @@
   }
   function token() {
     var p = config.porteiro, t = p && p.token;
-    try { return typeof t === 'function' ? t() : t; } catch (e) { return null; }
+    if (t != null) { try { return typeof t === 'function' ? t() : t; } catch (e) { return null; } }
+    return session.get();   // F4-10: sem sessão do app, a sessão própria do 🎤 ("Entrar com Google" da plataforma)
   }
+
+  // F4-7: aviso de 80 % da cota grátis do dia, uma vez por dia neste aparelho
+  function quotaNotice(m, idioma, show) {
+    var used = Number(m.usadoDia), cap = Number(m.tetoDia);
+    if (!(cap > 0) || !(used >= 0.8 * cap)) return;
+    var key = 'motor-audio:aviso-80', day = new Date().toISOString().slice(0, 10);
+    try { if (localStorage.getItem(key) === day) return; localStorage.setItem(key, day); } catch (e) { /* sem armazenamento: avisa */ }
+    log('cota-80', { usado: used, teto: cap });
+    show(makeError('cota-80', idioma));
+  }
+
+  // F4-10 (D-F4-1, dono 09/Dez/2026): app que não usa o login da plataforma (o EaglePlanONE) pede ao 🎤 um
+  // "Entrar com Google" da plataforma, só para o ditado. A sessão fica só nesta aba (sessionStorage) e se renova sozinha.
+  var session = (function () {
+    var KEY = 'motor-audio:sessao', cur = null, refreshing = null;
+    function read() { if (cur) return cur; try { cur = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) { cur = null; } return cur; }
+    function save(s) { cur = s; try { if (s) sessionStorage.setItem(KEY, JSON.stringify(s)); else sessionStorage.removeItem(KEY); } catch (e) { /* só na memória */ } }
+    function base() { return config.porteiro && config.porteiro.auth; }
+    function refresh() {
+      var s = read();
+      if (!s || !s.refresh || !base() || refreshing) return refreshing;
+      refreshing = fetch(base() + '/auth/v1/token?grant_type=refresh_token', {
+        method: 'POST', headers: { apikey: config.porteiro.apikey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: s.refresh })
+      }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        refreshing = null;
+        if (j && j.access_token) save({ token: j.access_token, refresh: j.refresh_token, ate: now() + (j.expires_in || 3600) * 1000 });
+        else save(null);
+      }, function () { refreshing = null; });
+      return refreshing;
+    }
+    return {
+      get: function () {
+        var s = read();
+        if (!s) return null;
+        if (s.ate - now() < 5 * 60000) refresh();   // perto de vencer: renova em segundo plano
+        return s.ate > now() ? s.token : null;
+      },
+      // volta do Google: o endereço traz #access_token=…; guarda e limpa o endereço
+      fromUrl: function () {
+        if (!global.location || !/access_token=/.test(location.hash)) return false;
+        var h = new URLSearchParams(location.hash.slice(1));
+        save({ token: h.get('access_token'), refresh: h.get('refresh_token'), ate: now() + (Number(h.get('expires_in')) || 3600) * 1000 });
+        try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* fica no endereço */ }
+        return true;
+      },
+      entrar: function () {
+        if (!base()) return false;
+        var back = location.origin + location.pathname + location.search;
+        location.href = base() + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(back);
+        return true;
+      },
+      sair: function () { save(null); },
+      ativa: function () { return !!this.get(); }
+    };
+  })();
 
   // Resposta do porteiro → código do motor (F0-14, STATUS_MOTIVO do porteiro)
   function codeFromResponse(status, body) {
@@ -623,13 +690,29 @@
         var ready = (ctx.resume ? ctx.resume() : Promise.resolve()).catch(function () {});
         return ready.then(function () {
           if (!ctx.audioWorklet || typeof global.AudioWorkletNode !== 'function') { viaScript(); return; }
-          var url = URL.createObjectURL(new Blob([WORKLET_SOURCE], { type: 'application/javascript' }));
-          return ctx.audioWorklet.addModule(url).then(function () {
-            node = new global.AudioWorkletNode(ctx, 'motor-audio-captura');
-            node.port.onmessage = function (ev) { onChunk(ev.data); };
-            src.connect(node); node.connect(mute);
-            captureMode = 'worklet';
-          }, function () { viaScript(); }).then(function () { URL.revokeObjectURL(url); });
+          // F4-13: primeiro o arquivo do próprio site (se o app configurou), depois o criado deste arquivo, por fim o antigo
+          var blobUrl = null;
+          function viaWorklet(url) {
+            return ctx.audioWorklet.addModule(url).then(function () {
+              node = new global.AudioWorkletNode(ctx, 'motor-audio-captura');
+              node.port.onmessage = function (ev) { onChunk(ev.data); };
+              src.connect(node); node.connect(mute);
+              captureMode = 'worklet';
+            });
+          }
+          function viaBlob() {
+            blobUrl = URL.createObjectURL(new Blob([WORKLET_SOURCE], { type: 'application/javascript' }));
+            return viaWorklet(blobUrl);
+          }
+          // o arquivo vem pela rede: se não chegar em 3 s, segue pelos outros jeitos (o botão não fica preso em "abrindo")
+          function fromFile() {
+            return new Promise(function (ok, fail) {
+              var t = setTimeout(function () { fail(new Error('worklet-demorou')); }, 3000);
+              viaWorklet(config.worklet).then(function () { clearTimeout(t); ok(); }, function (e) { clearTimeout(t); fail(e); });
+            });
+          }
+          var first = config.worklet ? fromFile().catch(viaBlob) : viaBlob();
+          return first.catch(function () { viaScript(); }).then(function () { if (blobUrl) URL.revokeObjectURL(blobUrl); });
         }).then(function () {
           log('captura', { modo: captureMode, taxa: ctx.sampleRate });
           return { rate: ctx.sampleRate, close: close };
@@ -875,6 +958,7 @@
     var heardUpTo = 0;    // quanto áudio (em amostras) o serviço já tinha devolvido como texto na última mensagem
     // F2e-9: quando a internet cai, o navegador pode levar minutos para fechar a conexão; o motor percebe antes
     var lastMsgAt = 0, lastVoiceAt = 0, stalled = false;
+    var quietFallback = false;   // F4-5: o porteiro disse que este app é frase a frase
 
     var handle = {
       estado: 'preparando', aoVivo: true,
@@ -917,12 +1001,15 @@
       if (m.tipo === 'parcial' || m.tipo === 'final') heardUpTo = recordedLen;
       if (m.tipo === 'pronto') {
         ready = true; lastMsgAt = now(); log('ao-vivo-pronto', { ms: now() - t0 });
+        quotaNotice(m, idioma, function (n) { try { onState(handle.estado, n); } catch (e) { /* idem */ } });
         for (var i = 0; i < queued.length; i++) sendAudio(queued[i]);
         queued = []; queuedMs = 0;
       } else if (m.tipo === 'parcial') { provisional = String(m.texto || ''); notify(); }
       else if (m.tipo === 'final') {
         confirmed = joinText(confirmed, String(m.texto || '').trim()); provisional = ''; notify();
       } else if (m.tipo === 'erro') {
+        // F4-5: este app usa frase a frase (decidido no porteiro): troca sem aviso nenhum
+        if (m.erro === 'so-frases') quietFallback = true;
         fatal = makeError(m.erro === 'ao-vivo-indisponivel' || m.erro === 'chave-plataforma' ? 'ao-vivo-indisponivel' : (LIVE_CODES[m.erro] || 'ao-vivo-indisponivel'), idioma);
         log('ao-vivo-erro', { codigo: fatal.codigo });
       } else if (m.tipo === 'fim') {
@@ -1046,7 +1133,7 @@
       var all = recordedLen ? concat(recorded, recordedLen) : null;
       if (all) cutter.push(midway ? all.subarray(Math.max(0, heardUpTo - RATE / 2)) : all);
       if (prefix) notifyPrefix(queue);
-      try { onState(handle.estado, makeError(reserve ? 'reserva-aparelho' : 'ao-vivo-reserva', idioma)); } catch (e) { /* idem */ }
+      if (!quietFallback) { try { onState(handle.estado, makeError(reserve ? 'reserva-aparelho' : 'ao-vivo-reserva', idioma)); } catch (e) { /* idem */ } }
       if (finished) endCapture(true);
     }
     // caiu no meio (cota acabou durante a fala, serviço caiu): o que já veio fica, o resto vai pelo aparelho.
@@ -1073,7 +1160,7 @@
           r.pausado = flags.pausado; r.muitoLongo = flags.muitoLongo; r.segundosGravados = +(recordedLen / RATE).toFixed(2);
           r.aoVivo = false; r.reserva = true; r.caminho = reserve ? 'aparelho' : 'frases';
           if (r.erro) setState('erro', r.erro);
-          else setState(flags.pausado ? 'pausado' : 'pronto', makeError(reserve ? 'reserva-aparelho' : 'ao-vivo-reserva', idioma));
+          else setState(flags.pausado ? 'pausado' : 'pronto', quietFallback ? null : makeError(reserve ? 'reserva-aparelho' : 'ao-vivo-reserva', idioma));
           log('final', { modo: 'reserva', pedacos: r.pedacos.length, codigo: r.erro ? r.erro.codigo : null });
           try { onFinal(r.texto, r); } catch (e) { /* idem */ }
           if (resolveStop) resolveStop(r);
@@ -1432,11 +1519,205 @@
     o = o || {};
     if (o.app) config.app = String(o.app);
     if (o.servico) config.servico = String(o.servico);
-    if (o.porteiro) config.porteiro = { url: o.porteiro.url, apikey: o.porteiro.apikey, token: o.porteiro.token };
+    if (o.porteiro) config.porteiro = { url: o.porteiro.url, apikey: o.porteiro.apikey, token: o.porteiro.token, auth: o.porteiro.auth || null };
+    if (o.recurso) config.recurso = o.recurso;   // F4-9: function(id) → o interruptor do RootifyONE deixa?
+    // F4-13 (0.7.1): apps com política de segurança rígida. estilo:false = o app traz motor-audio.css;
+    // worklet = endereço do motor-audio-worklet.js no próprio site (aceito por script-src 'self').
+    if (o.estilo === false) config.estilo = false;
+    if (o.worklet) config.worklet = String(o.worklet);
+    // F4-12: o app pode trocar o desenho do microfone. Entra como HTML: só um texto fixo do app, nunca dado de pessoa.
+    if (o.icone) config.icone = String(o.icone);
+    if (config.porteiro && config.porteiro.auth) session.fromUrl();
     if (o.idioma) config.idioma = lang(o.idioma);
     if (o.vocabulario != null) config.vocabulario = String(o.vocabulario).slice(0, 300);
     if (o.tempos) for (var k in o.tempos) if (k in DEFAULT_TIMINGS) config.tempos[k] = o.tempos[k];
     return MotorAudio;
+  }
+
+  // ---------- F4: o 🎤 padrão e os campos com data-ditado (ficha f4-microfone-nos-apps.md) ----------
+  // O mesmo 🎤 da página de teste, já aprovado pelo dono: um toque abre; as palavras entram onde está o cursor, sem
+  // apagar nada; pontinhos enquanto ainda chega texto; "Finalizando a transcrição" depois do ✓; o ✕ descarta.
+  // O botão e a linha de estado têm tamanho fixo: nada pisca nem muda de lugar (lição do GuiaXpert).
+  var UI = {
+    pt: { ditar: 'Ditar por voz', ok: 'Terminar o ditado', cancelar: 'Descartar o ditado', abrindo: 'Abrindo o microfone…',
+          ouvindo: 'Ouvindo', finalizando: 'Finalizando a transcrição', descartado: 'Descartado.',
+          entrarTitulo: 'Para ditar, entre com a conta da plataforma.', entrar: 'Entrar com Google',
+          aviso: 'O áudio pode ser processado fora do Brasil e não fica guardado.', entendi: 'Entendi' },
+    en: { ditar: 'Dictate by voice', ok: 'Finish dictation', cancelar: 'Discard dictation', abrindo: 'Opening the microphone…',
+          ouvindo: 'Listening', finalizando: 'Finishing the transcription', descartado: 'Discarded.',
+          entrarTitulo: 'To dictate, sign in with the platform account.', entrar: 'Sign in with Google',
+          aviso: 'Audio may be processed outside Brazil and is not stored.', entendi: 'Got it' },
+    es: { ditar: 'Dictar por voz', ok: 'Terminar el dictado', cancelar: 'Descartar el dictado', abrindo: 'Abriendo el micrófono…',
+          ouvindo: 'Escuchando', finalizando: 'Terminando la transcripción', descartado: 'Descartado.',
+          entrarTitulo: 'Para dictar, entra con la cuenta de la plataforma.', entrar: 'Entrar con Google',
+          aviso: 'El audio puede procesarse fuera de Brasil y no se guarda.', entendi: 'Entendido' }
+  };
+  var PRIVACY_KEY = 'motor-audio:aviso-uso';
+  var activeButton = null;   // um ditado por vez na página: tocar outro 🎤 termina o primeiro
+
+  function uiLang() { return lang(typeof config.idioma === 'function' ? config.idioma() : config.idioma); }
+  function ui(k) { return UI[uiLang()][k]; }
+
+  // O estilo do botão padrão. motor-audio.css é a cópia deste texto, para apps cuja política de segurança barra
+  // <style> criado pelo script (configurar({ estilo: false })); o teste confere que os dois são iguais.
+  var STYLE_CSS =
+    '.ma-barra{display:flex;align-items:center;gap:8px;margin:4px 0;min-height:40px;font:14px/1.3 system-ui,sans-serif}' +
+    '.ma-b{width:40px;height:40px;flex:0 0 40px;border-radius:50%;border:1px solid #9aa7b8;background:transparent;color:inherit;cursor:pointer;line-height:1;padding:0;display:inline-flex;align-items:center;justify-content:center}' +
+    '.ma-b svg{width:var(--ma-icone,20px);height:var(--ma-icone,20px);display:block}' +
+    '.ma-b.ma-ativo{background:#2563eb;color:#fff;border-color:#2563eb}' +
+    '.ma-x{visibility:hidden}.ma-barra.ma-ligado .ma-x{visibility:visible}' +
+    '@media (pointer:coarse){.ma-barra{min-height:44px}.ma-b{width:44px;height:44px;flex-basis:44px}}' +
+    '.ma-linha{flex:1;min-width:0;color:#334155}.ma-linha button{margin-left:6px;font:inherit;padding:4px 10px;border-radius:8px;border:1px solid #2563eb;background:#fff;color:#2563eb;cursor:pointer}' +
+    '.ma-pontos i{display:inline-block;width:5px;height:5px;margin-left:3px;border-radius:50%;background:currentColor;animation:ma-ponto 1s infinite}' +
+    '.ma-pontos i:nth-child(2){animation-delay:.2s}.ma-pontos i:nth-child(3){animation-delay:.4s}' +
+    '@keyframes ma-ponto{0%,100%{opacity:.2}50%{opacity:1}}' +
+    '@media (prefers-reduced-motion:reduce){.ma-pontos i{animation:none;opacity:.6}}';
+
+  // F4-12 (dono, 09/Dez/2026): microfone em cápsula, de traço fino, na cor do texto; ditando, um quadrado cheio de
+  // parar (muda a forma, não só a cor). Desenhados aqui, sem biblioteca. aria-hidden: o nome do botão vem do aria-label.
+  var SVG_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
+  var ICONS = {
+    mic: SVG_OPEN + '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg>',
+    stop: SVG_OPEN + '<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/></svg>',
+    close: SVG_OPEN + '<path d="M7 7l10 10M17 7L7 17"/></svg>'
+  };
+
+  function injectStyle() {
+    if (config.estilo === false || !global.document || document.getElementById('motor-audio-estilo')) return;
+    var st = document.createElement('style');
+    st.id = 'motor-audio-estilo';
+    st.textContent = STYLE_CSS;
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  // F4-13: o valor entra pelo caminho nativo do navegador. Bibliotecas de tela (como as de campos "controlados")
+  // vigiam o value do próprio campo; escrevendo por ele, elas acham que nada mudou e ignoram o evento input.
+  function setFieldValue(field, v) {
+    var C = global.HTMLTextAreaElement && field instanceof global.HTMLTextAreaElement ? global.HTMLTextAreaElement
+      : global.HTMLInputElement && field instanceof global.HTMLInputElement ? global.HTMLInputElement : null;
+    var d = C && Object.getOwnPropertyDescriptor(C.prototype, 'value');
+    if (d && d.set) d.set.call(field, v); else field.value = v;
+  }
+
+  function botao(field, opts) {
+    opts = opts || {};
+    if (!field || field.getAttribute('data-ditado-ligado')) return null;
+    injectStyle();
+    field.setAttribute('data-ditado-ligado', '1');
+    var bar = document.createElement('div'); bar.className = 'ma-barra';
+    var mic = document.createElement('button'); mic.type = 'button'; mic.className = 'ma-b';
+    var x = document.createElement('button'); x.type = 'button'; x.className = 'ma-b ma-x'; x.innerHTML = ICONS.close;
+    var line = document.createElement('span'); line.className = 'ma-linha'; line.setAttribute('aria-live', 'polite');
+    bar.appendChild(mic); bar.appendChild(x); bar.appendChild(line);
+    var anchor = opts.depois || field;
+    anchor.parentNode.insertBefore(bar, anchor.nextSibling);
+
+    var h = null, state = 'parado', notice = null, pending = false, restore = null, discarded = false;
+    // onde estava o cursor no campo: tocar no 🎤 tira o foco do campo, então guardamos antes
+    var lastSel = null;
+    function keepSel() { if (typeof field.selectionStart === 'number') lastSel = [field.selectionStart, field.selectionEnd]; }
+    ['keyup', 'mouseup', 'select', 'blur', 'input'].forEach(function (ev) { field.addEventListener(ev, keepSel); });
+    mic.addEventListener('mousedown', function (e) { if (document.activeElement === field) e.preventDefault(); });
+    function idle() {
+      mic.innerHTML = config.icone || ICONS.mic; mic.setAttribute('data-estado', 'parado'); mic.title = ui('ditar'); mic.setAttribute('aria-label', ui('ditar'));
+      x.title = ui('cancelar'); x.setAttribute('aria-label', ui('cancelar'));
+      mic.classList.remove('ma-ativo'); bar.classList.remove('ma-ligado');
+    }
+    function showLine(txt, dots, action) {
+      line.textContent = txt || '';
+      if (dots) { var d = document.createElement('span'); d.className = 'ma-pontos'; d.innerHTML = '<i></i><i></i><i></i>'; line.appendChild(d); }
+      if (action) { var b = document.createElement('button'); b.type = 'button'; b.textContent = action.rotulo; b.onclick = action.fazer; line.appendChild(b); }
+    }
+    function render() {
+      var n = notice ? notice.motivo + ' ' + notice.oQueFazer : '';
+      if (state === 'preparando') showLine(ui('abrindo'));
+      else if (state === 'ouvindo') showLine(n || ui('ouvindo'), pending);
+      else if (state === 'transcrevendo') showLine(ui('finalizando'), true);
+      else if (state === 'cancelado') showLine(ui('descartado'));
+      else if (state === 'erro') showLine(n);
+      else showLine(n);
+    }
+
+    function start() {
+      if (activeButton && activeButton !== api) activeButton.parar();
+      var can = pode();
+      if (!can.gravar) { state = 'erro'; notice = makeError('navegador', uiLang()); render(); return; }
+      if (!can.ditado) {
+        // sem sessão: o 🎤 pede o "Entrar com Google" da plataforma (D-F4-1), se o app configurou isso
+        if (config.porteiro && config.porteiro.auth) { showLine(ui('entrarTitulo'), false, { rotulo: ui('entrar'), fazer: function () { session.entrar(); } }); return; }
+        state = 'erro'; notice = makeError('configurar', uiLang()); render(); return;
+      }
+      var ok = false; try { ok = localStorage.getItem(PRIVACY_KEY) === '1'; } catch (e) { ok = true; }
+      if (!ok) {
+        showLine(ui('aviso'), false, { rotulo: ui('entendi'), fazer: function () { try { localStorage.setItem(PRIVACY_KEY, '1'); } catch (e) { /* idem */ } start(); } });
+        return;
+      }
+      var v = field.value || '', s0 = v.length, s1 = v.length;
+      if (document.activeElement === field) keepSel();
+      if (lastSel && lastSel[1] <= v.length) { s0 = lastSel[0]; s1 = lastSel[1]; }
+      var before = v.slice(0, s0), after = v.slice(s1);
+      function put(txt) {
+        txt = String(txt || '').trim();
+        var a = txt && before && !/\s$/.test(before) ? ' ' : '', b = txt && after && !/^\s/.test(after) ? ' ' : '';
+        setFieldValue(field, before + a + txt + b + after);
+        var pos = (before + a + txt).length;
+        try { field.setSelectionRange(pos, pos); } catch (e) { /* campo sem cursor */ }
+        try { field.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { /* idem */ }
+      }
+      restore = function () { put(''); };
+      notice = null; pending = false; discarded = false; state = 'preparando';
+      mic.innerHTML = ICONS.stop; mic.setAttribute('data-estado', 'ativo'); mic.title = ui('ok'); mic.setAttribute('aria-label', ui('ok'));
+      mic.classList.add('ma-ativo'); bar.classList.add('ma-ligado');
+      activeButton = api;
+      render();
+      h = ditar({
+        automatico: true,
+        aoEstado: function (s, extra) {
+          if (discarded) return;
+          if (s !== state) { state = s; if (s !== 'ouvindo') notice = null; }
+          if (extra) notice = extra;
+          if (s === 'erro' && extra && extra.codigo === 'entrar') session.sair();
+          render();
+        },
+        aoTrecho: function (txt, info) {
+          if (discarded) return;
+          var prov = info && info.provisorio ? info.provisorio : '';
+          pending = !!(prov || (info && info.pendentes));
+          put(prov ? joinText(txt, prov) : txt);
+          if (state === 'ouvindo') render();
+        },
+        aoFinal: function (txt, r) {
+          if (discarded) return;
+          put(txt);
+          h = null; if (activeButton === api) activeButton = null;
+          idle();
+          if (r && r.erro) { state = 'erro'; notice = r.erro; }
+          render();
+          if (opts.aoFinal) { try { opts.aoFinal(txt, r); } catch (e) { /* erro do app não derruba o motor */ } }
+        }
+      });
+    }
+    mic.onclick = function () { if (h) h.parar(); else start(); };
+    x.onclick = function () {
+      if (!h) return;
+      var hh = h; h = null; if (activeButton === api) activeButton = null;
+      discarded = true; hh.cancelar(); if (restore) restore();
+      idle(); state = 'cancelado'; notice = null; render();
+    };
+    var api = {
+      elemento: bar,
+      parar: function () { if (h) h.parar(); }
+    };
+    idle();
+    return api;
+  }
+
+  function ligarCampos(root) {
+    if (!global.document) return 0;
+    if (typeof config.recurso === 'function') { var on = false; try { on = !!config.recurso('ditado'); } catch (e) { on = false; } if (!on) return 0; }
+    var list = (root || document).querySelectorAll('textarea[data-ditado],input[data-ditado]'), n = 0;
+    for (var i = 0; i < list.length; i++) if (botao(list[i])) n++;
+    return n;
   }
 
   var MotorAudio = {
@@ -1446,7 +1727,10 @@
     ditar: ditar,
     transcrever: transcrever,
     diagnostico: diagnostico,
-    texto: text
+    texto: text,
+    botao: botao,
+    ligarCampos: ligarCampos,
+    sessao: { ativa: function () { return session.ativa(); }, entrar: function () { return session.entrar(); }, sair: function () { session.sair(); } }
   };
   global.MotorAudio = MotorAudio;
 })(typeof window !== 'undefined' ? window : this);
