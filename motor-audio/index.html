@@ -169,7 +169,8 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
   // nos testes automáticos (só em localhost) a página aponta para um porteiro falso local
   var q = new URLSearchParams(location.search);
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && q.get('supabase')) SUPABASE = { url: q.get('supabase'), chave: 'sb_publishable_teste' };
-  var PORTEIRO = SUPABASE.url + '/functions/v1/solverone-ia';
+  // central de IA da plataforma (LinkONE, função linkone desde 11/Dez/2026; a antiga solverone-ia está congelada)
+  var PORTEIRO = SUPABASE.url + '/functions/v1/linkone';
 
   var T = {
     titulo: ['SonarONE · teste do ditado', 'SonarONE · dictation test', 'SonarONE · prueba de dictado'],
