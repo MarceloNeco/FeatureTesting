@@ -41,7 +41,7 @@
   // carga dupla (o arquivo incluído duas vezes na mesma página): fica o primeiro, sem erro
   if (global.MotorAudio && global.MotorAudio.versao) return;
 
-  var VERSION = '0.7.1';
+  var VERSION = '0.7.3';
   var RATE = 16000;            // o porteiro só aceita WAV 16 kHz, mono, 16 bits (F0-6)
   var FRAME = 480;             // 30 ms a 16 kHz: o tamanho da janela que mede o volume
   var FRAME_MS = 30;
@@ -170,6 +170,10 @@
       pt: ['A cota de hoje do ao vivo acabou ou ele caiu.', 'Seguindo pelo seu computador: o texto aparece a cada frase.'],
       en: ['Today\'s live quota ran out or it dropped.', 'Continuing on your computer: text appears after each sentence.'],
       es: ['La cuota de hoy del en vivo se acabó o se cayó.', 'Sigo en tu ordenador: el texto aparece tras cada frase.'] },
+    'entrar-app': {
+      pt: ['Sua sessão no app terminou.', 'Entre de novo no app para ditar.'],
+      en: ['Your session in the app has ended.', 'Sign in to the app again to dictate.'],
+      es: ['Tu sesión en la app terminó.', 'Vuelve a entrar en la app para dictar.'] },
     'cota-80': {
       pt: ['A cota grátis de hoje do ditado ao vivo está em 80 %.', 'Depois dela, o texto continua vindo, mas por frase.'],
       en: ['Today\'s free live dictation quota is at 80 %.', 'After it, text keeps coming, but sentence by sentence.'],
@@ -344,22 +348,47 @@
   // ---------- o porteiro ----------
   function gatewayReady() {
     var p = config.porteiro;
-    return !!(config.app && p && p.url && p.apikey && token());
+    return !!(config.app && p && p.url && p.apikey && hasSession());
+  }
+  // F4-24: conferir se HÁ sessão sem pedi-la; a função do app só é chamada ao falar com a central (tokenNow)
+  function hasSession() {
+    var t = config.porteiro && config.porteiro.token;
+    if (typeof t === 'function') return true;
+    if (t != null) return !!t;
+    return !!session.get();
   }
   function token() {
     var p = config.porteiro, t = p && p.token;
-    if (t != null) { try { return typeof t === 'function' ? t() : t; } catch (e) { return null; } }
+    if (t != null) {
+      try {
+        var v = typeof t === 'function' ? t() : t;
+        // F4-16: a sessão do app pode chegar depois (promessa); marcada como tratada para uma recusa não virar alarme solto
+        if (v && typeof v.then === 'function') v.then(null, function () {});
+        return v;
+      } catch (e) { return null; }
+    }
     return session.get();   // F4-10: sem sessão do app, a sessão própria do 🎤 ("Entrar com Google" da plataforma)
   }
+  // F4-16: o token na hora de falar com a central, já resolvido; vazio ou recusado = null (nada vai à central)
+  function tokenNow() {
+    return Promise.resolve().then(token).then(function (v) { return v ? String(v) : null; }, function () { return null; });
+  }
+
+  // F4-20: números que vêm da central (Serviço do ditado): tempo máximo por toque e ponto do aviso da cota.
+  // Sem eles, valem os de sempre (5 min e 80 %).
+  function centralMaxMs(m) { var s = Number(m && m.toqueMaxS); return s > 0 ? s * 1000 : 0; }
 
   // F4-7: aviso de 80 % da cota grátis do dia, uma vez por dia neste aparelho
   function quotaNotice(m, idioma, show) {
-    var used = Number(m.usadoDia), cap = Number(m.tetoDia);
-    if (!(cap > 0) || !(used >= 0.8 * cap)) return;
+    var used = Number(m.usadoDia), cap = Number(m.tetoDia), pct = Number(m.avisoPct);
+    if (!(pct > 0 && pct <= 100)) pct = 80;
+    if (!(cap > 0) || !(used >= pct / 100 * cap)) return;
     var key = 'motor-audio:aviso-80', day = new Date().toISOString().slice(0, 10);
     try { if (localStorage.getItem(key) === day) return; localStorage.setItem(key, day); } catch (e) { /* sem armazenamento: avisa */ }
-    log('cota-80', { usado: used, teto: cap });
-    show(makeError('cota-80', idioma));
+    log('cota-80', { usado: used, teto: cap, ponto: pct });
+    var n = makeError('cota-80', idioma);
+    n.motivo = n.motivo.replace('80 %', Math.round(pct) + ' %');
+    show(n);
   }
 
   // F4-10 (D-F4-1, dono 09/Dez/2026): app que não usa o login da plataforma (o EaglePlanONE) pede ao 🎤 um
@@ -420,7 +449,7 @@
     if (status === 415 || status === 413 || (status === 400 && (e === 'curto' || e === 'formato'))) return 'formato';
     return 'ocupado';
   }
-  var FATAL = { entrar: 1, equipe: 1, plano: 1, 'sem-plano': 1, limite: 1, formato: 1, 'sem-chave': 1 };
+  var FATAL = { 'entrar-app': 1, entrar: 1, equipe: 1, plano: 1, 'sem-plano': 1, limite: 1, formato: 1, 'sem-chave': 1 };
 
   // Manda um pedaço. Resolve sempre: { ok, texto, codigo, ms, bytes, silencio }.
   function sendOnce(piece, ctx, signal) {
@@ -440,17 +469,25 @@
     var timer = setTimeout(function () { timedOut = true; ctrl.abort(); }, t.pieceTimeoutMs);
     if (signal) signal.addEventListener('abort', function () { ctrl.abort(); });
     var t0 = now();
-    log('envio', { trecho: piece.trecho, segundos: +(piece.samples.length / RATE).toFixed(2), bytes: wav.size });
-    return fetch(config.porteiro.url, {
+    return tokenNow().then(function (tk) {
+      if (!tk) {   // F4-16: sem sessão do app, nada vai à central (nem reserva de cota)
+        clearTimeout(timer);
+        log('resposta', { trecho: piece.trecho, ms: 0, codigo: 'entrar-app' });
+        return { ok: false, codigo: 'entrar-app', ms: 0, bytes: wav.size, esperar: 0 };
+      }
+      log('envio', { trecho: piece.trecho, segundos: +(piece.samples.length / RATE).toFixed(2), bytes: wav.size });
+      return post(tk);
+    });
+    function post(tk) { return fetch(config.porteiro.url, {
       method: 'POST', body: fd, signal: ctrl.signal,
-      headers: { apikey: config.porteiro.apikey, Authorization: 'Bearer ' + token() }
+      headers: { apikey: config.porteiro.apikey, Authorization: 'Bearer ' + tk }
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (body) {
         clearTimeout(timer);
         var ms = now() - t0;
         if (res.ok) {
           log('resposta', { trecho: piece.trecho, status: res.status, ms: ms, silencio: !!body.silencio });
-          return { ok: true, texto: String(body.texto || '').trim(), ms: ms, bytes: wav.size, silencio: !!body.silencio };
+          return { ok: true, texto: String(body.texto || '').trim(), ms: ms, bytes: wav.size, silencio: !!body.silencio, toqueMaxMs: centralMaxMs(body) };
         }
         var code = codeFromResponse(res.status, body), wait = Number(res.headers.get('Retry-After'));
         log('resposta', { trecho: piece.trecho, status: res.status, ms: ms, codigo: code });
@@ -462,7 +499,7 @@
       var code = timedOut ? 'tempo-esgotado' : (signal && signal.aborted ? 'cancelado' : 'sem-internet');
       log('resposta', { trecho: piece.trecho, ms: ms, codigo: code });
       return { ok: false, codigo: code, ms: ms, bytes: wav.size, esperar: 2000 };
-    });
+    }); }
   }
 
   // Envio com uma nova tentativa para "ocupado" e "sem internet" (F1-14)
@@ -569,7 +606,7 @@
     this.inFlight++;
     (this.fast ? sendHedged : send)(piece, ctx, this.ctrl.signal).then(function (r) {
       piece.ms = r.ms; piece.bytes = r.bytes; self.lastMs = r.ms;
-      if (r.ok) { piece.texto = r.texto; piece.codigo = null; piece.silencio = r.silencio; }
+      if (r.ok) { piece.texto = r.texto; piece.codigo = null; piece.silencio = r.silencio; if (r.toqueMaxMs && self.onLimits) self.onLimits(r.toqueMaxMs); }
       else { piece.codigo = r.codigo; if (FATAL[r.codigo]) self.fatal = makeError(r.codigo, self.idioma); }
       self.inFlight--;
       self.pump();
@@ -750,6 +787,13 @@
   // ---------- ditar ----------
   function ditar(opts) {
     opts = opts || {};
+    // F4-18: quem usa só a API (como o AssistONE) também obedece ao interruptor, mesmo sem perguntar pode() antes
+    if (!switchOn()) {
+      var off = { estado: 'erro', parar: function () { return Promise.resolve(null); }, cancelar: function () { return true; },
+                  tentarDeNovo: function () { return Promise.resolve(null); }, gravacao: function () { return null; } };
+      setTimeout(function () { try { (opts.aoEstado || function () {})('erro', makeError('plano', lang(opts.idioma))); } catch (e) { /* idem */ } }, 0);
+      return off;
+    }
     if (opts.local) return dictateLocal(opts);
     // F2e-1: automático = ao vivo (palavra por palavra); se ele não puder, o modelo do aparelho (reservaLocal), se
     // houver, senão o frase a frase do porteiro. A pessoa não escolhe serviço.
@@ -765,6 +809,12 @@
     var phrases = opts.frases !== false;
     var queue = new Queue(idioma, phrases);
     queue.provedor = providerOf(opts);
+    // F4-20: a central pode pedir um tempo máximo por toque menor (Serviço do ditado); nunca aumenta o do app
+    queue.onLimits = function (ms) {
+      if (!(ms > 0) || ms >= maxMs) return;
+      maxMs = ms;
+      if (startedAt && !stopping && !finished) { clearTimeout(maxTimer); maxTimer = setTimeout(function () { flags.muitoLongo = true; finish('teto'); }, Math.max(0, startedAt + maxMs - now())); }
+    };
     var capture = null, resampler = null, cutter = null;
     var recorded = [], recordedLen = 0;
     var gotSignal = false, startedAt = 0, stopping = false, finished = false, cancelled = false;
@@ -989,10 +1039,15 @@
     ws.binaryType = 'arraybuffer';
     var t0 = now();
     ws.onopen = function () {
-      var ini = { tipo: 'inicio', token: token(), apikey: config.porteiro.apikey, app: config.app, servico: config.servico, idioma: idioma };
-      if (providerOf(opts)) ini.provedor = providerOf(opts);   // F2c-1: o serviço escolhido para comparar
-      if (config.vocabulario) ini.vocabulario = String(config.vocabulario).slice(0, 300);   // F2c-6: pistas também no ao vivo
-      ws.send(JSON.stringify(ini));
+      // F4-16: a sessão do app pode chegar depois; sem ela, a mensagem de início nem sai (nada é reservado)
+      tokenNow().then(function (tk) {
+        if (cancelled || wsClosed) return;
+        if (!tk) { fatal = makeError('entrar-app', idioma); log('ao-vivo-erro', { codigo: 'entrar-app' }); closeSocket(); return; }
+        var ini = { tipo: 'inicio', token: tk, apikey: config.porteiro.apikey, app: config.app, servico: config.servico, idioma: idioma };
+        if (providerOf(opts)) ini.provedor = providerOf(opts);   // F2c-1: o serviço escolhido para comparar
+        if (config.vocabulario) ini.vocabulario = String(config.vocabulario).slice(0, 300);   // F2c-6: pistas também no ao vivo
+        try { ws.send(JSON.stringify(ini)); } catch (e) { /* fechou no meio */ }
+      });
     };
     ws.onmessage = function (ev) {
       if (phrases) return;
@@ -1001,6 +1056,12 @@
       if (m.tipo === 'parcial' || m.tipo === 'final') heardUpTo = recordedLen;
       if (m.tipo === 'pronto') {
         ready = true; lastMsgAt = now(); log('ao-vivo-pronto', { ms: now() - t0 });
+        // F4-20: tempo máximo por toque vindo da central (só diminui o do ao vivo)
+        var cm = centralMaxMs(m);
+        if (cm && cm < maxMs) {
+          maxMs = cm;
+          if (startedAt && !stopping && !finished) { clearTimeout(maxTimer); maxTimer = setTimeout(function () { flags.muitoLongo = true; finish('teto'); }, Math.max(0, startedAt + maxMs - now())); }
+        }
         quotaNotice(m, idioma, function (n) { try { onState(handle.estado, n); } catch (e) { /* idem */ } });
         for (var i = 0; i < queued.length; i++) sendAudio(queued[i]);
         queued = []; queuedMs = 0;
@@ -1498,12 +1559,20 @@
     return { sistema: sys, navegador: br, instalado: installed, rede: (conn && conn.type) || null };   // wifi ou cellular, quando o navegador informa
   }
 
+  // F4-18: o interruptor do RootifyONE (recurso "ditado") que o app passou em configurar({ recurso })
+  function switchOn() {
+    if (typeof config.recurso !== 'function') return true;
+    try { return !!config.recurso('ditado'); } catch (e) { return false; }
+  }
+
   function pode() {
     var md = global.navigator && navigator.mediaDevices;
     var gravar = !!(md && md.getUserMedia && AudioCtx() && global.isSecureContext !== false);
     var ia = gatewayReady();
-    var motivo = !gravar ? 'navegador' : !ia ? 'configurar' : null;
-    return { ditado: gravar && ia, transcricaoIA: ia, aoVivo: gravar && ia && typeof global.WebSocket === 'function', gravar: gravar,
+    // F4-18: o interruptor do RootifyONE vale também para quem usa só a API (como o AssistONE dentro de um app)
+    var ligado = switchOn();
+    var motivo = !gravar ? 'navegador' : !ligado ? 'desligado' : !ia ? 'configurar' : null;
+    return { ditado: gravar && ia && ligado, transcricaoIA: ia, aoVivo: gravar && ia && ligado && typeof global.WebSocket === 'function', gravar: gravar,
              ambiente: environment(), motivo: motivo };
   }
 
@@ -1645,7 +1714,7 @@
       if (!can.ditado) {
         // sem sessão: o 🎤 pede o "Entrar com Google" da plataforma (D-F4-1), se o app configurou isso
         if (config.porteiro && config.porteiro.auth) { showLine(ui('entrarTitulo'), false, { rotulo: ui('entrar'), fazer: function () { session.entrar(); } }); return; }
-        state = 'erro'; notice = makeError('configurar', uiLang()); render(); return;
+        state = 'erro'; notice = makeError(can.motivo === 'desligado' ? 'plano' : 'configurar', uiLang()); render(); return;
       }
       var ok = false; try { ok = localStorage.getItem(PRIVACY_KEY) === '1'; } catch (e) { ok = true; }
       if (!ok) {
@@ -1674,6 +1743,12 @@
         automatico: true,
         aoEstado: function (s, extra) {
           if (discarded) return;
+          // F4-23: ditado longo pede o segundo toque no ✕; o aviso aparece e some sozinho, o ditado continua
+          if (s === 'confirmar-cancelar') {
+            notice = extra; render();
+            setTimeout(function () { if (notice === extra) { notice = null; render(); } }, config.tempos.cancelArmMs);
+            return;
+          }
           if (s !== state) { state = s; if (s !== 'ouvindo') notice = null; }
           if (extra) notice = extra;
           if (s === 'erro' && extra && extra.codigo === 'entrar') session.sair();
@@ -1700,24 +1775,79 @@
     mic.onclick = function () { if (h) h.parar(); else start(); };
     x.onclick = function () {
       if (!h) return;
-      var hh = h; h = null; if (activeButton === api) activeButton = null;
-      discarded = true; hh.cancelar(); if (restore) restore();
+      // F4-23: o motor pode pedir o segundo toque (ditado longo); só descarta quando ele de fato cancelou,
+      // senão o microfone ficaria aberto com o botão parado
+      if (!h.cancelar()) return;
+      h = null; if (activeButton === api) activeButton = null;
+      discarded = true; if (restore) restore();
       idle(); state = 'cancelado'; notice = null; render();
     };
+    // F4-17: o campo saiu da página (bibliotecas de tela fazem isso o tempo todo): cancela o ditado aberto, fecha o
+    // microfone e tira a barra. Sem o segundo toque: não há mais campo onde o texto entraria.
+    function desligar() {
+      if (h) { var hh = h; h = null; discarded = true; if (!hh.cancelar()) hh.cancelar(); }
+      if (activeButton === api) activeButton = null;
+      if (bar.parentNode) bar.parentNode.removeChild(bar);
+      ['keyup', 'mouseup', 'select', 'blur', 'input'].forEach(function (ev) { field.removeEventListener(ev, keepSel); });
+      field.removeAttribute('data-ditado-ligado');
+    }
     var api = {
       elemento: bar,
-      parar: function () { if (h) h.parar(); }
+      parar: function () { if (h) h.parar(); },
+      desligar: desligar
     };
     idle();
+    bound.push({ field: field, desligar: desligar });
+    watch();
     return api;
   }
 
-  function ligarCampos(root) {
-    if (!global.document) return 0;
-    if (typeof config.recurso === 'function') { var on = false; try { on = !!config.recurso('ditado'); } catch (e) { on = false; } if (!on) return 0; }
-    var list = (root || document).querySelectorAll('textarea[data-ditado],input[data-ditado]'), n = 0;
+  // F4-17: um só vigia para a página. Campo ligado que saiu da página perde o 🎤; com ligarCampos({ vigiar: true }),
+  // campo novo com data-ditado ganha o 🎤 sozinho. Só olha a lista dos ligados e procura campos marcados: barato.
+  var bound = [], watchRoots = [], watcher = null;
+  function watch() {
+    if (watcher || typeof global.MutationObserver !== 'function' || !global.document) return;
+    watcher = new global.MutationObserver(function (list) {
+      var removed = false;
+      for (var i = 0; i < list.length && !removed; i++) removed = !!(list[i].removedNodes && list[i].removedNodes.length);
+      if (removed) {
+        for (var j = bound.length - 1; j >= 0; j--) if (!bound[j].field.isConnected) bound.splice(j, 1)[0].desligar();
+        watchRoots = watchRoots.filter(function (r) { return r === document || r.isConnected; });
+      }
+      if (!watchRoots.length) return;
+      // só olha o que entrou (nunca a página toda): o próprio elemento ou o que ele traz dentro
+      for (var k = 0; k < list.length; k++) {
+        var nodes = list[k].addedNodes || [];
+        for (var n = 0; n < nodes.length; n++) {
+          var el = nodes[n];
+          if (!el || el.nodeType !== 1 || !insideWatched(el)) continue;
+          if (el.matches && el.matches(FIELD_SELECTOR)) botao(el);
+          else if (el.querySelector && el.querySelector(FIELD_SELECTOR)) bindAll(el);
+        }
+      }
+    });
+    watcher.observe(document.documentElement, { childList: true, subtree: true });
+  }
+
+  var FIELD_SELECTOR = 'textarea[data-ditado],input[data-ditado]';
+  function insideWatched(el) {
+    for (var i = 0; i < watchRoots.length; i++) if (watchRoots[i] === document || watchRoots[i].contains(el)) return true;
+    return false;
+  }
+  function bindAll(root) {
+    var list = root.querySelectorAll(FIELD_SELECTOR), n = 0;
     for (var i = 0; i < list.length; i++) if (botao(list[i])) n++;
     return n;
+  }
+  // ligarCampos(), ligarCampos(raiz), ligarCampos({ vigiar: true }) ou ligarCampos(raiz, { vigiar: true })
+  function ligarCampos(root, opts) {
+    if (!global.document) return 0;
+    if (root && typeof root.querySelectorAll !== 'function') { opts = root; root = null; }
+    opts = opts || {};
+    if (typeof config.recurso === 'function') { var on = false; try { on = !!config.recurso('ditado'); } catch (e) { on = false; } if (!on) return 0; }
+    root = root || document;
+    if (opts.vigiar && watchRoots.indexOf(root) < 0) { watchRoots.push(root); watch(); }
+    return bindAll(root);
   }
 
   var MotorAudio = {
