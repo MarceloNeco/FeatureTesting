@@ -41,7 +41,7 @@
   // carga dupla (o arquivo incluído duas vezes na mesma página): fica o primeiro, sem erro
   if (global.MotorAudio && global.MotorAudio.versao) return;
 
-  var VERSION = '0.7.3';
+  var VERSION = '0.7.4';
   var RATE = 16000;            // o porteiro só aceita WAV 16 kHz, mono, 16 bits (F0-6)
   var FRAME = 480;             // 30 ms a 16 kHz: o tamanho da janela que mede o volume
   var FRAME_MS = 30;
@@ -71,6 +71,10 @@
     liveBufferMs: 30000,       // ao vivo: áudio guardado na memória enquanto a conexão abre (nada se perde)
     liveStallMs: 8000,         // F2e-9: ao vivo calado esse tempo enquanto a pessoa fala = conexão morta (internet caiu sem avisar)
     liveStallLevel: 0.03,      // F2e-9: só conta como fala clara (≈ -30 dBFS), para ruído de fundo não parecer conversa
+    liveReopenAfterMs: 3000,   // F2e-10: conexão que funcionou ao menos isso e morreu sem aviso = central reciclada: reabre
+    liveReopenWaitMs: 8000,    // F2e-10: espera máxima pela conexão nova ficar pronta (a central nova sobe um servidor, lê o banco e abre o serviço)
+    liveReopenReplayMs: 5000,  // F2e-10: reenvia no máximo os últimos 5 s antes da queda (cada segundo reenviado conta na cota)
+    liveReopenMax: 6,          // F2e-10: no máximo tantas reaberturas por toque
     contextChars: 200,         // fim do texto pronto que vai como contexto do próximo pedaço
     maxInFlight: 3,            // F2-10: até 3 pedaços a caminho ao mesmo tempo (um lento não segura os outros)
     localMinSamples: 8000,     // F2d-3: no aparelho, só relê a frase aberta com pelo menos 0,5 s de áudio
@@ -1009,6 +1013,8 @@
     // F2e-9: quando a internet cai, o navegador pode levar minutos para fechar a conexão; o motor percebe antes
     var lastMsgAt = 0, lastVoiceAt = 0, stalled = false;
     var quietFallback = false;   // F4-5: o porteiro disse que este app é frase a frase
+    // F2e-10: o servidor da central vive no máximo 150 s e é dividido entre conexões; se ele some no meio, reabre
+    var readyAt = 0, dropAt = 0, reopens = 0, reopening = false, reopenTimer = null, closeAfterReplay = false;
 
     var handle = {
       estado: 'preparando', aoVivo: true,
@@ -1034,28 +1040,37 @@
 
     setState('preparando');
     // a conexão abre junto com o microfone: o áudio que chega antes fica guardado e vai assim que ela fica pronta
-    try { ws = new global.WebSocket(liveUrl()); } catch (e) { ws = null; }
+    ws = connect();
     if (!ws) { setTimeout(function () { finished = true; setState('erro', makeError('ao-vivo-indisponivel', idioma)); }, 0); return handle; }
-    ws.binaryType = 'arraybuffer';
     var t0 = now();
-    ws.onopen = function () {
-      // F4-16: a sessão do app pode chegar depois; sem ela, a mensagem de início nem sai (nada é reservado)
-      tokenNow().then(function (tk) {
-        if (cancelled || wsClosed) return;
-        if (!tk) { fatal = makeError('entrar-app', idioma); log('ao-vivo-erro', { codigo: 'entrar-app' }); closeSocket(); return; }
-        var ini = { tipo: 'inicio', token: tk, apikey: config.porteiro.apikey, app: config.app, servico: config.servico, idioma: idioma };
-        if (providerOf(opts)) ini.provedor = providerOf(opts);   // F2c-1: o serviço escolhido para comparar
-        if (config.vocabulario) ini.vocabulario = String(config.vocabulario).slice(0, 300);   // F2c-6: pistas também no ao vivo
-        try { ws.send(JSON.stringify(ini)); } catch (e) { /* fechou no meio */ }
-      });
-    };
-    ws.onmessage = function (ev) {
+    function connect() {
+      var sock;
+      try { sock = new global.WebSocket(liveUrl()); } catch (e) { return null; }
+      sock.binaryType = 'arraybuffer';
+      sock.onopen = function () {
+        // F4-16: a sessão do app pode chegar depois; sem ela, a mensagem de início nem sai (nada é reservado)
+        tokenNow().then(function (tk) {
+          if (cancelled || sock !== ws || wsClosed) return;
+          if (!tk) { fatal = makeError('entrar-app', idioma); log('ao-vivo-erro', { codigo: 'entrar-app' }); closeSocket(); return; }
+          var ini = { tipo: 'inicio', token: tk, apikey: config.porteiro.apikey, app: config.app, servico: config.servico, idioma: idioma };
+          if (providerOf(opts)) ini.provedor = providerOf(opts);   // F2c-1: o serviço escolhido para comparar
+          if (config.vocabulario) ini.vocabulario = String(config.vocabulario).slice(0, 300);   // F2c-6: pistas também no ao vivo
+          try { sock.send(JSON.stringify(ini)); } catch (e) { /* fechou no meio */ }
+        });
+      };
+      sock.onmessage = function (ev) { if (sock === ws) onMessage(ev); };
+      sock.onerror = function () { if (sock === ws && !ready && !fatal) fatal = makeError('ao-vivo-indisponivel', idioma); };
+      sock.onclose = function () { if (sock === ws) onClose(); };
+      return sock;
+    }
+    function onMessage(ev) {
       if (phrases) return;
       var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       lastMsgAt = now();
       if (m.tipo === 'parcial' || m.tipo === 'final') heardUpTo = recordedLen;
       if (m.tipo === 'pronto') {
-        ready = true; lastMsgAt = now(); log('ao-vivo-pronto', { ms: now() - t0 });
+        ready = true; readyAt = lastMsgAt = now(); log('ao-vivo-pronto', { ms: now() - t0, reaberta: reopening });
+        if (reopening) { replay(); return; }
         // F4-20: tempo máximo por toque vindo da central (só diminui o do ao vivo)
         var cm = centralMaxMs(m);
         if (cm && cm < maxMs) {
@@ -1077,9 +1092,7 @@
         endReason = m.motivo || 'ok';
         if (endReason === 'tempo') flags.muitoLongo = true;
       }
-    };
-    ws.onerror = function () { if (!ready && !fatal) fatal = makeError('ao-vivo-indisponivel', idioma); };
-    ws.onclose = onClose;
+    }
     function onClose() {
       if (wsClosed) return;
       wsClosed = true;
@@ -1087,9 +1100,54 @@
       // ao vivo indisponível antes de começar (cota grátis do dia, fora do ar): segue frase a frase, sem perder o começo
       // comparando serviços (semReserva), não troca de modo: o resultado tem de ser do serviço pedido (F2c-4)
       // F2e-2: com modelo no aparelho, qualquer falha do serviço (cota, login, queda) segue por ele, sem perder nada
+      if (reopening) { reopenFailed(); return; }
       if (!ready && !finished && !opts.semReserva && (reserve || !fatal || fatal.codigo === 'ao-vivo-indisponivel')) { fallBack(); return; }
+      if (ready && canReopen()) { reopen(); return; }
       if (ready && reserveMidway()) { fallBack(true); return; }
       if (!endReason && !fatal && !cancelled) fatal = makeError(ready ? 'ao-vivo-caiu' : 'ao-vivo-indisponivel', idioma);
+      if (!finished) { finished = true; stopCapture(); }
+      deliver();
+    }
+    // F2e-10: morreu sem aviso (sem "fim" nem erro) depois de funcionar um pouco, com internet e a pessoa ainda falando:
+    // é a central reciclada, não a cota. Uma conexão nova continua de onde o serviço parou de ouvir.
+    function canReopen() {
+      if (endReason || fatal || cancelled || phrases || stalled || stopping || finished) return false;
+      if (global.navigator && global.navigator.onLine === false) return false;
+      return reopens < t.liveReopenMax && now() - readyAt >= t.liveReopenAfterMs;
+    }
+    function reopen() {
+      reopens++; reopening = true; ready = false; dropAt = recordedLen;
+      confirmed = joinText(confirmed, provisional); provisional = '';   // o que já apareceu fica
+      log('ao-vivo-reabrindo', { vez: reopens, segundos: +(recordedLen / RATE).toFixed(1) });
+      var sock = connect();
+      if (!sock) { reopenFailed(); return; }
+      ws = sock; wsClosed = false;
+      reopenTimer = setTimeout(function () {
+        if (!reopening || sock !== ws) return;
+        try { sock.onclose = null; sock.close(); } catch (e) { /* já fechado */ }
+        reopenFailed();
+      }, t.liveReopenWaitMs);
+    }
+    // a conexão nova ficou pronta: manda o áudio desde o último ponto ouvido (menos 0,5 s), depois segue ao vivo
+    function replay() {
+      clearTimeout(reopenTimer); reopening = false;
+      queued = []; queuedMs = 0; pcmLen = 0;
+      var all = concat(recorded, recordedLen), from = Math.max(0, heardUpTo - RATE / 2, dropAt - t.liveReopenReplayMs * RATE / 1000);
+      for (var i = from; i < all.length; i += 1600) {
+        var part = all.subarray(i, Math.min(all.length, i + 1600)), out = new Int16Array(part.length);
+        for (var k = 0; k < part.length; k++) { var x = Math.max(-1, Math.min(1, part[k])); out[k] = x < 0 ? x * 0x8000 : x * 0x7fff; }
+        sendAudio(out.buffer);
+      }
+      if (closeAfterReplay) { closeAfterReplay = false; askClose(); }
+    }
+    function reopenFailed() {
+      clearTimeout(reopenTimer);
+      // erro dito pela central nova ou pelo app (cota do dia, sessão vencida) vale; "não abriu" vira "caiu"
+      var said = fatal && fatal.codigo !== 'ao-vivo-indisponivel' ? fatal : null;
+      reopening = false; ready = true; wsClosed = true; fatal = null;
+      log('ao-vivo-reabrir-falhou', { vez: reopens, codigo: said ? said.codigo : null });
+      if (reserveMidway()) { fallBack(true); return; }
+      if (!cancelled) fatal = said || makeError('ao-vivo-caiu', idioma);
       if (!finished) { finished = true; stopCapture(); }
       deliver();
     }
@@ -1230,6 +1288,10 @@
       }
       pushPcm(new Float32Array(0), true);
       setState('transcrevendo');
+      if (reopening) { closeAfterReplay = true; return; }   // F2e-10: fecha depois que a conexão nova receber o áudio
+      askClose();
+    }
+    function askClose() {
       if (ws && ws.readyState === 1 && !fatal) {
         try { ws.send(JSON.stringify({ tipo: 'fechar' })); } catch (e) { /* fechou */ }
         endTimer = setTimeout(function () { closeSocket(); deliver(); }, t.liveEndMs);
@@ -1278,7 +1340,7 @@
         try { onState('confirmar-cancelar', makeError('confirmar-cancelar', idioma)); } catch (e) { /* idem */ }
         return false;
       }
-      clearTimeout(cancelTimer); clearTimeout(maxTimer); clearTimeout(noSignalTimer); clearTimeout(endTimer);
+      clearTimeout(cancelTimer); clearTimeout(maxTimer); clearTimeout(noSignalTimer); clearTimeout(endTimer); clearTimeout(reopenTimer);
       cancelled = true; finished = true;
       stopCapture(); closeSocket();
       recorded = []; recordedLen = 0; confirmed = ''; provisional = '';
