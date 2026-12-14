@@ -41,7 +41,7 @@
   // carga dupla (o arquivo incluído duas vezes na mesma página): fica o primeiro, sem erro
   if (global.MotorAudio && global.MotorAudio.versao) return;
 
-  var VERSION = '0.7.4';
+  var VERSION = '0.8.0';
   var RATE = 16000;            // o porteiro só aceita WAV 16 kHz, mono, 16 bits (F0-6)
   var FRAME = 480;             // 30 ms a 16 kHz: o tamanho da janela que mede o volume
   var FRAME_MS = 30;
@@ -80,7 +80,10 @@
     localMinSamples: 8000,     // F2d-3: no aparelho, só relê a frase aberta com pelo menos 0,5 s de áudio
     localEverySamples: 6400,   // F2d-3: e só depois de 0,4 s de áudio novo
     localMinSpeed: 3,          // F2d-17: aparelho que lê menos de 3 s de fala por segundo de cálculo para de reler a frase
-    hedgeMs: 5000              // F2-10: pedaço sem resposta em 5 s vai de novo; vale a cópia que voltar primeiro
+    hedgeMs: 5000,             // F2-10: pedaço sem resposta em 5 s vai de novo; vale a cópia que voltar primeiro
+    tidyMs: 3000,              // F3-6: a arrumação por IA tem 3 s; depois disso fica o texto como foi falado
+    tidyMinWords: 6,           // F3-7: menos palavras que isso não vai para a arrumação (nada a arrumar; economiza cota)
+    undoMs: 30000              // F3-8: o "↩ Como eu falei" fica 30 s (ou até a pessoa digitar)
   };
 
   var config = { app: null, servico: 'ditado', porteiro: null, idioma: null, vocabulario: '', tempos: copy(DEFAULT_TIMINGS) };
@@ -788,9 +791,81 @@
     return typeof p === 'string' && /^[a-z0-9-]{1,20}$/.test(p) ? p : '';
   }
 
+  // ---------- F3: arrumar o texto depois do OK (ficha f3-arrumar-o-texto.md) ----------
+  // Envolve qualquer caminho do ditado: segura o estado final ("pronto"/"pausado"), mostra "arrumando", pede à central
+  // a ação "arrumar" com prazo de 3 s e só então entrega. Falhou, demorou ou a central recusou: fica o texto falado.
+  // O motor nunca fala com a IA direto (D-A17); a central decide o modelo e confere a resposta (F3-2, F3-5).
+  var TIDY_RESULTS = { ok: 1, fiscal: 1, prazo: 1, falhou: 1, desligado: 1 };
+  function countWords(s) { return String(s || '').trim().split(/\s+/).filter(Boolean).length; }
+  function tidyRequest(texto, idioma) {
+    var t = config.tempos, ctrl = typeof AbortController === 'function' ? new AbortController() : null, timer = null;
+    var deadline = new Promise(function (ok) { timer = setTimeout(function () { if (ctrl) ctrl.abort(); ok({ resultado: 'prazo' }); }, t.tidyMs); });
+    var call = tokenNow().then(function (tk) {
+      if (!tk) return { resultado: 'falhou' };
+      return fetch(config.porteiro.url, {
+        method: 'POST', signal: ctrl ? ctrl.signal : undefined,
+        headers: { 'Content-Type': 'application/json', apikey: config.porteiro.apikey, Authorization: 'Bearer ' + tk },
+        body: JSON.stringify({ acao: 'arrumar', servico: config.servico, app: config.app, texto: texto, idioma: idioma })
+      }).then(function (res) { return res.ok ? res.json() : { resultado: 'falhou' }; });
+    }).then(function (j) { return j || { resultado: 'falhou' }; }, function () { return { resultado: 'falhou' }; });
+    return Promise.race([call, deadline]).then(function (j) { clearTimeout(timer); return j; });
+  }
+  function dictateTidy(opts) {
+    var idioma = lang(opts.idioma), started = 0;
+    var onState = opts.aoEstado || function () {}, onFinal = opts.aoFinal || function () {};
+    var held = null, last = null, cancelled = false, tidying = false;
+    function emit(s, extra) { handle.estado = s; try { onState(s, extra || null); } catch (e) { /* erro do app não derruba o motor */ } }
+    function release(r) {
+      if (cancelled) return null;
+      tidying = false;
+      var h0 = held; held = null;
+      if (h0) emit(h0.s, h0.extra);
+      try { onFinal(r.texto, r); } catch (e) { /* idem */ }
+      return r;
+    }
+    function tidy(texto, r) {
+      r.textoFalado = texto;
+      if (r.erro) { r.arrumacao = 'falhou'; return Promise.resolve(release(r)); }
+      if (countWords(texto) < config.tempos.tidyMinWords) { r.arrumacao = 'curto'; return Promise.resolve(release(r)); }
+      tidying = true; started = Date.now();
+      emit('arrumando');
+      return tidyRequest(texto, idioma).then(function (j) {
+        var res = j && TIDY_RESULTS[j.resultado] ? j.resultado : 'falhou';
+        if (res === 'ok' && !(typeof j.texto === 'string' && j.texto.trim())) res = 'falhou';
+        r.arrumacao = res;
+        if (res === 'ok') r.texto = j.texto.trim();
+        log('arrumar', { resultado: res, ms: Date.now() - started });
+        return release(r);
+      });
+    }
+    var inner = ditar(Object.assign({}, opts, {
+      arrumar: false,
+      aoEstado: function (s, extra) {
+        if (cancelled) return;
+        if ((s === 'pronto' || s === 'pausado') && !held) { held = { s: s, extra: extra }; return; }
+        emit(s, extra);
+      },
+      aoFinal: function (texto, r) { if (!cancelled) last = tidy(texto, r || { texto: texto }); }
+    }));
+    function after(p) { return Promise.resolve(p).then(function (r) { return r && last ? last : r; }); }
+    var handle = {
+      estado: inner.estado,
+      parar: function () { return after(inner.parar()); },
+      cancelar: function () {
+        if (tidying) { cancelled = true; emit('cancelado'); return true; }
+        return inner.cancelar();
+      },
+      tentarDeNovo: function () { last = null; return after(inner.tentarDeNovo()); },
+      gravacao: function () { return inner.gravacao(); }
+    };
+    return handle;
+  }
+
   // ---------- ditar ----------
   function ditar(opts) {
     opts = opts || {};
+    // F3-10: no modo no aparelho a arrumação não roda: o texto não sai do aparelho
+    if (opts.arrumar && !opts.local && switchOn()) return dictateTidy(opts);
     // F4-18: quem usa só a API (como o AssistONE) também obedece ao interruptor, mesmo sem perguntar pode() antes
     if (!switchOn()) {
       var off = { estado: 'erro', parar: function () { return Promise.resolve(null); }, cancelar: function () { return true; },
@@ -1673,15 +1748,18 @@
     pt: { ditar: 'Ditar por voz', ok: 'Terminar o ditado', cancelar: 'Descartar o ditado', abrindo: 'Abrindo o microfone…',
           ouvindo: 'Ouvindo', finalizando: 'Finalizando a transcrição', descartado: 'Descartado.',
           entrarTitulo: 'Para ditar, entre com a conta da plataforma.', entrar: 'Entrar com Google',
-          aviso: 'O áudio pode ser processado fora do Brasil e não fica guardado.', entendi: 'Entendi' },
+          aviso: 'O áudio pode ser processado fora do Brasil e não fica guardado.', entendi: 'Entendi',
+          arrumando: 'Arrumando o texto…', comoFalei: '↩ Como eu falei', semArrumacao: 'Texto sem arrumação' },
     en: { ditar: 'Dictate by voice', ok: 'Finish dictation', cancelar: 'Discard dictation', abrindo: 'Opening the microphone…',
           ouvindo: 'Listening', finalizando: 'Finishing the transcription', descartado: 'Discarded.',
           entrarTitulo: 'To dictate, sign in with the platform account.', entrar: 'Sign in with Google',
-          aviso: 'Audio may be processed outside Brazil and is not stored.', entendi: 'Got it' },
+          aviso: 'Audio may be processed outside Brazil and is not stored.', entendi: 'Got it',
+          arrumando: 'Tidying up the text…', comoFalei: '↩ As I said it', semArrumacao: 'Text not tidied up' },
     es: { ditar: 'Dictar por voz', ok: 'Terminar el dictado', cancelar: 'Descartar el dictado', abrindo: 'Abriendo el micrófono…',
           ouvindo: 'Escuchando', finalizando: 'Terminando la transcripción', descartado: 'Descartado.',
           entrarTitulo: 'Para dictar, entra con la cuenta de la plataforma.', entrar: 'Entrar con Google',
-          aviso: 'El audio puede procesarse fuera de Brasil y no se guarda.', entendi: 'Entendido' }
+          aviso: 'El audio puede procesarse fuera de Brasil y no se guarda.', entendi: 'Entendido',
+          arrumando: 'Ordenando el texto…', comoFalei: '↩ Como lo dije', semArrumacao: 'Texto sin ordenar' }
   };
   var PRIVACY_KEY = 'motor-audio:aviso-uso';
   var activeButton = null;   // um ditado por vez na página: tocar outro 🎤 termina o primeiro
@@ -1702,7 +1780,8 @@
     '.ma-pontos i{display:inline-block;width:5px;height:5px;margin-left:3px;border-radius:50%;background:currentColor;animation:ma-ponto 1s infinite}' +
     '.ma-pontos i:nth-child(2){animation-delay:.2s}.ma-pontos i:nth-child(3){animation-delay:.4s}' +
     '@keyframes ma-ponto{0%,100%{opacity:.2}50%{opacity:1}}' +
-    '@media (prefers-reduced-motion:reduce){.ma-pontos i{animation:none;opacity:.6}}';
+    '@media (prefers-reduced-motion:reduce){.ma-pontos i{animation:none;opacity:.6}}' +
+    '.ma-cinza{color:#64748b}';
 
   // F4-12 (dono, 09/Dez/2026): microfone em cápsula, de traço fino, na cor do texto; ditando, um quadrado cheio de
   // parar (muda a forma, não só a cor). Desenhados aqui, sem biblioteca. aria-hidden: o nome do botão vem do aria-label.
@@ -1744,10 +1823,17 @@
     anchor.parentNode.insertBefore(bar, anchor.nextSibling);
 
     var h = null, state = 'parado', notice = null, pending = false, restore = null, discarded = false;
+    // F3-10: o campo pede a arrumação pelo atributo data-ditado-arrumar (ou o app passa { arrumar: true })
+    var tidyOn = opts.arrumar != null ? !!opts.arrumar : field.hasAttribute('data-ditado-arrumar');
+    var undo = null, undoTimer = null, tidyNote = false;   // F3-8: "↩ Como eu falei"; F3-6: "Texto sem arrumação"
+    function dropUndo() { undo = null; clearTimeout(undoTimer); }
     // onde estava o cursor no campo: tocar no 🎤 tira o foco do campo, então guardamos antes
     var lastSel = null;
     function keepSel() { if (typeof field.selectionStart === 'number') lastSel = [field.selectionStart, field.selectionEnd]; }
     ['keyup', 'mouseup', 'select', 'blur', 'input'].forEach(function (ev) { field.addEventListener(ev, keepSel); });
+    // F3-8: a pessoa digitou (evento do teclado de verdade, não o que o motor escreve): o "↩" some, nada é desfeito
+    function onType(e) { if (e.isTrusted && (undo || tidyNote)) { dropUndo(); tidyNote = false; if (!h) render(); } }
+    field.addEventListener('input', onType);
     mic.addEventListener('mousedown', function (e) { if (document.activeElement === field) e.preventDefault(); });
     function idle() {
       mic.innerHTML = config.icone || ICONS.mic; mic.setAttribute('data-estado', 'parado'); mic.title = ui('ditar'); mic.setAttribute('aria-label', ui('ditar'));
@@ -1759,13 +1845,17 @@
       if (dots) { var d = document.createElement('span'); d.className = 'ma-pontos'; d.innerHTML = '<i></i><i></i><i></i>'; line.appendChild(d); }
       if (action) { var b = document.createElement('button'); b.type = 'button'; b.textContent = action.rotulo; b.onclick = action.fazer; line.appendChild(b); }
     }
+    function showGrey(txt) { line.textContent = ''; var g = document.createElement('span'); g.className = 'ma-cinza'; g.textContent = txt; line.appendChild(g); }
     function render() {
       var n = notice ? notice.motivo + ' ' + notice.oQueFazer : '';
       if (state === 'preparando') showLine(ui('abrindo'));
       else if (state === 'ouvindo') showLine(n || ui('ouvindo'), pending);
       else if (state === 'transcrevendo') showLine(ui('finalizando'), true);
+      else if (state === 'arrumando') showLine(ui('arrumando'), true);
       else if (state === 'cancelado') showLine(ui('descartado'));
       else if (state === 'erro') showLine(n);
+      else if (!n && undo) showLine('', false, { rotulo: ui('comoFalei'), fazer: undo });
+      else if (!n && tidyNote) showGrey(ui('semArrumacao'));
       else showLine(n);
     }
 
@@ -1796,6 +1886,7 @@
         try { field.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { /* idem */ }
       }
       restore = function () { put(''); };
+      dropUndo(); tidyNote = false;
       notice = null; pending = false; discarded = false; state = 'preparando';
       mic.innerHTML = ICONS.stop; mic.setAttribute('data-estado', 'ativo'); mic.title = ui('ok'); mic.setAttribute('aria-label', ui('ok'));
       mic.classList.add('ma-ativo'); bar.classList.add('ma-ligado');
@@ -1803,6 +1894,7 @@
       render();
       h = ditar({
         automatico: true,
+        arrumar: tidyOn,
         aoEstado: function (s, extra) {
           if (discarded) return;
           // F4-23: ditado longo pede o segundo toque no ✕; o aviso aparece e some sozinho, o ditado continua
@@ -1829,6 +1921,11 @@
           h = null; if (activeButton === api) activeButton = null;
           idle();
           if (r && r.erro) { state = 'erro'; notice = r.erro; }
+          else if (r && r.arrumacao === 'ok' && r.textoFalado) {
+            var spoken = r.textoFalado;
+            undo = function () { dropUndo(); put(spoken); render(); };
+            undoTimer = setTimeout(function () { undo = null; if (!h) render(); }, config.tempos.undoMs);
+          } else if (r && (r.arrumacao === 'prazo' || r.arrumacao === 'falhou' || r.arrumacao === 'fiscal')) tidyNote = true;
           render();
           if (opts.aoFinal) { try { opts.aoFinal(txt, r); } catch (e) { /* erro do app não derruba o motor */ } }
         }
@@ -1851,6 +1948,7 @@
       if (activeButton === api) activeButton = null;
       if (bar.parentNode) bar.parentNode.removeChild(bar);
       ['keyup', 'mouseup', 'select', 'blur', 'input'].forEach(function (ev) { field.removeEventListener(ev, keepSel); });
+      field.removeEventListener('input', onType); dropUndo();
       field.removeAttribute('data-ditado-ligado');
     }
     var api = {
