@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Só deixa a página falar com o próprio site e com a sala. Barra o envio de métricas de uso que a biblioteca de visão tenta fazer. -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' wss://qvdvkqydhnadhewcidia.supabase.co">
+<title>CamTV · teste do celular</title>
+<style>
+  body { margin: 0; padding: 14px; background: #0d1020; color: #f2f3f8; font-family: system-ui, Arial, sans-serif; font-size: 16px; line-height: 1.35; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  h2 { font-size: 17px; margin: 18px 0 6px; }
+  .cartao { background: #1a1f3a; border-radius: 12px; padding: 12px; margin: 10px 0; }
+  button { font-size: 17px; padding: 12px 14px; border: 0; border-radius: 10px; background: #5b8cff; color: #fff; width: 100%; margin: 6px 0; }
+  button[disabled] { background: #3a4066; color: #9aa0c4; }
+  button.sec { background: #2c335c; }
+  input { font-size: 26px; letter-spacing: 6px; text-transform: uppercase; width: 130px; padding: 8px; border-radius: 10px; border: 0; text-align: center; }
+  .linha { margin: 4px 0; } .ok { color: #7be495; } .ruim { color: #ff8b8b; } .esp { color: #ffd166; } .fraco { color: #a6abd0; font-size: 14px; }
+  textarea { width: 100%; height: 180px; box-sizing: border-box; font-size: 11px; background: #0a0c18; color: #cfd3f0; border: 0; border-radius: 8px; padding: 8px; }
+  video { width: 100%; border-radius: 10px; background: #000; transform: scaleX(1); }
+  #vista { position: relative; display: none; } #pontos { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<h1>Teste do celular · CamTV fase 0</h1>
+<div class="cartao">
+  <div>Código que aparece na TV: <input id="codigo" maxlength="4" autocomplete="off"></div>
+  <button id="entrar">1. Entrar na sala da TV</button>
+  <div id="sala" class="linha fraco">Sem TV? Dá para fazer só o teste da câmera (botão 3).</div>
+</div>
+<div class="cartao">
+  <button id="rede" disabled>2. Testar a conversa com a TV (1 minuto)</button>
+  <div id="resRede"></div>
+  <button id="pisca" class="sec" disabled>Piscar a TV (para filmar o atraso em câmera lenta)</button>
+</div>
+<div class="cartao">
+  <button id="cam">3. Testar a câmera e a leitura do corpo (2 minutos)</button>
+  <div class="fraco">O celular vai pedir para usar a câmera. A imagem fica só neste aparelho: não é gravada nem enviada. Apoie o celular e fique de corpo inteiro na frente dele, a uns 2 a 3 metros.</div>
+  <div id="vista"><video id="video" playsinline muted></video><canvas id="pontos"></canvas></div>
+  <div id="resCam"></div>
+  <button id="longo" class="sec" disabled>4. (opcional) Teste de 5 minutos: o celular esquenta?</button>
+  <div id="resLongo"></div>
+</div>
+<div class="cartao">
+  <button id="gerar">5. Montar o resultado</button>
+  <textarea id="saida" readonly placeholder="O resultado aparece aqui."></textarea>
+  <button id="copiar" class="sec">Copiar o resultado</button>
+  <div class="fraco">Depois é só colar o resultado na conversa. Ele não tem nome, endereço de rede nem imagem: só números do teste e o modelo do navegador.</div>
+</div>
+<script src="canal.js"></script>
+<script type="module" src="celular.js"></script>
+</body>
+</html>

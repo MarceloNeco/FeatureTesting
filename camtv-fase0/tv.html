@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>CamTV · teste da TV</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0d1020; color: #f2f3f8; font-family: Arial, Helvetica, sans-serif; overflow: hidden; }
+  #tela { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #quadro { position: absolute; background: transparent; left: 0; top: 0; width: 100%; height: 100%; }
+  #painel { position: absolute; left: 3%; top: 4%; width: 56%; }
+  #lado { position: absolute; right: 3%; top: 4%; width: 34%; text-align: center; }
+  h1 { font-size: 2.6vw; margin: 0 0 1vw 0; }
+  .passo { font-size: 1.7vw; margin: 0.5vw 0; padding: 0.5vw 0.9vw; background: #1a1f3a; border-radius: 0.6vw; }
+  .passo b { display: inline-block; min-width: 2.2vw; }
+  .ok { color: #7be495; } .ruim { color: #ff8b8b; } .esp { color: #ffd166; }
+  #codigo { font-size: 7vw; letter-spacing: 0.6vw; font-weight: bold; margin: 0.6vw 0; }
+  #qr { background: #fff; padding: 1vw; border-radius: 0.8vw; width: 20vw; height: 20vw; }
+  #end { font-size: 1.5vw; word-break: break-all; color: #c7cbe6; }
+  #tecla { font-size: 1.5vw; color: #c7cbe6; margin-top: 1vw; }
+  #rodape { position: absolute; left: 3%; bottom: 3%; right: 3%; font-size: 1.2vw; color: #8f94b8; }
+</style>
+</head>
+<body>
+<div id="tela">
+  <canvas id="quadro" width="1920" height="1080"></canvas>
+  <div id="painel">
+    <h1>Teste da TV · CamTV fase 0</h1>
+    <div id="passos"></div>
+  </div>
+  <div id="lado">
+    <div style="font-size:1.8vw">No celular, aponte a câmera para o quadrado:</div>
+    <canvas id="qr" width="330" height="330"></canvas>
+    <div style="font-size:1.6vw;margin-top:0.6vw">ou abra o endereço abaixo e digite o código</div>
+    <div id="end"></div>
+    <div id="codigo">····</div>
+    <div id="tecla">Aperte qualquer tecla do controle: <span id="teclas">nenhuma ainda</span></div>
+  </div>
+  <div id="rodape"></div>
+</div>
+<script src="libs/qrcode.js"></script>
+<script src="canal.js"></script>
+<script src="tv.js"></script>
+</body>
+</html>
