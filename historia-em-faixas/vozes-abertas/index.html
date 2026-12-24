@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Piloto B · vozes abertas</title>
+<meta name="claude:search" content="Piloto B do Contador de Histórias: a mesma cena, O barulho no quintal, refeita só com material aberto e gratuito. Vozes do Kokoro, efeitos sonoros de domínio público, música de domínio público e capa desenhada. Três faixas tocam juntas, a partitura mostra o tempo de cada fala e de cada som, e o texto acende palavra por palavra enquanto é falado.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Um mundo só: a noite da capa. Coluna única; a partitura (3 raias no tempo) é a peça central, o texto vem logo abaixo. */
+:root{
+  color-scheme: dark;
+  --noite:#0f1838; --noite-2:#18244d; --linha:#2b3a6e;
+  --texto:#eef0fa; --apagado:#9aa3c7; --lua:#f6d98b;
+  --narrador:#f6d98b; --mae:#f49ac1; --pai:#7fb7ff; --menino:#7fe0b5; --menina:#c8a2ff;
+  --efeitos:#ffb36b; --musica:#8fd3ff;
+  --titulo:"Baloo 2", "Trebuchet MS", sans-serif; --corpo:"Nunito", system-ui, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--noite);color:var(--texto);font:400 16px/1.55 var(--corpo);padding:20px 16px 48px}
+main{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+h1,h2{font-family:var(--titulo);margin:0;text-wrap:balance;line-height:1.15}
+h1{font-size:30px} h2{font-size:20px;color:var(--lua)}
+p{margin:0}
+.topo{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.topo img{width:150px;height:150px;border-radius:18px;object-fit:cover;flex:none;border:1px solid var(--linha)}
+.topo .info{flex:1;min-width:230px;display:flex;flex-direction:column;gap:10px}
+.rotulo{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--apagado)}
+.tocar{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+button{font:700 16px var(--corpo);cursor:pointer;border-radius:999px;border:1px solid var(--linha);background:var(--noite-2);color:var(--texto);padding:10px 16px;min-height:44px}
+button:focus-visible,input:focus-visible,.raia-tempo:focus-visible{outline:3px solid var(--lua);outline-offset:2px}
+#play{background:var(--lua);color:#1a1638;border-color:var(--lua);min-width:132px}
+#tempo{font-variant-numeric:tabular-nums;color:var(--apagado)}
+.aviso{color:var(--apagado);font-size:14px}
+section{display:flex;flex-direction:column;gap:12px}
+.partitura{background:var(--noite-2);border:1px solid var(--linha);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.raia{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.raia-cab{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.raia-cab b{font-family:var(--titulo);font-size:17px;min-width:74px}
+.raia-cab input[type=range]{flex:1;min-width:110px;max-width:220px;accent-color:var(--lua)}
+.raia-cab span{font-size:13px;color:var(--apagado);font-variant-numeric:tabular-nums;min-width:38px}
+.raia-tempo{position:relative;height:34px;border-radius:9px;background:rgba(255,255,255,.05);overflow:hidden;cursor:pointer}
+.bloco{position:absolute;top:4px;bottom:4px;border-radius:6px;opacity:.55;min-width:3px}
+.bloco.tocando{opacity:1;box-shadow:0 0 0 2px rgba(255,255,255,.55)}
+.agulha{position:absolute;top:0;bottom:0;width:2px;background:#fff;left:0;pointer-events:none}
+.legenda{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--apagado)}
+.legenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.texto{display:flex;flex-direction:column;gap:8px}
+.fala{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;padding:10px 12px;border-radius:14px;border:1px solid transparent;color:var(--apagado)}
+.fala .quem{font-weight:700;font-size:14px}
+.fala.agora{background:var(--noite-2);border-color:var(--linha);color:var(--texto)}
+.som{padding:2px 12px 2px 116px;font-size:14px;font-style:italic;color:var(--apagado)}
+.som.agora{color:var(--efeitos)}
+.pal{border-radius:5px;padding:0 1px}
+.fala.agora .pal{color:var(--apagado)}
+.fala.agora .pal.dita{color:var(--texto)}
+.fala.agora .pal.vez{background:var(--lua);color:#1a1638}
+.creditos{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--apagado)}
+.creditos b{color:var(--texto)}
+.ficha{font-size:14px;color:var(--apagado);display:flex;flex-direction:column;gap:6px}
+.ficha b{color:var(--texto)}
+@media (max-width:480px){ h1{font-size:25px} .topo img{width:112px;height:112px} .fala{grid-template-columns:1fr;gap:2px} .som{padding-left:12px} }
+@media (prefers-reduced-motion:no-preference){ .fala,.bloco{transition:background .2s,opacity .2s,color .2s} }
+</style>
+</head>
+<body>
+<main>
+  <div class="topo">
+    <img src="capa.jpg" alt="Capa: casa amarela à noite, duas crianças na janela, uma caminhonete verde chegando com o farol aceso e a lua cheia">
+    <div class="info">
+      <span class="rotulo">Piloto B · vozes abertas</span>
+      <h1 id="titulo">O barulho no quintal</h1>
+      <div class="tocar">
+        <button id="play" type="button">▶ Ouvir</button>
+        <button id="inicio" type="button">Do começo</button>
+        <span id="tempo">0:00 / 1:05</span>
+      </div>
+      <p class="aviso" id="aviso">Três faixas tocam juntas e o texto acende palavra por palavra. Mexa no volume de cada faixa enquanto ouve.</p>
+    </div>
+  </div>
+
+  <section aria-labelledby="h-part">
+    <h2 id="h-part">A partitura</h2>
+    <div class="partitura" id="partitura"></div>
+    <div class="legenda" id="legenda"></div>
+  </section>
+
+  <section aria-labelledby="h-texto">
+    <h2 id="h-texto">O texto, acompanhando</h2>
+    <div class="texto" id="texto"></div>
+  </section>
+
+  <section class="ficha" aria-labelledby="h-ficha">
+    <h2 id="h-ficha">O que muda nesta versão</h2>
+    <p><b>Tudo aqui é aberto e gratuito.</b> Nada da ElevenLabs: esta versão pode ir para o app sem pedir licença a ninguém.</p>
+    <p><b>O texto acende palavra por palavra.</b> Um reconhecedor de fala aberto ouviu cada fala e marcou o instante de cada palavra. É o que ajuda a criança a ler junto.</p>
+    <p><b>O limite das vozes abertas.</b> Só existem três vozes adultas em português. A Lia e o Tito são vozes de adulto com o tom levantado, não são crianças de verdade. Compare com a versão da ElevenLabs e diga qual diferença você aceita.</p>
+    <p id="vozes-usadas"></p>
+    <p id="conferido"></p>
+    <h2 id="h-cred">De onde veio cada coisa</h2>
+    <ul class="creditos">
+      <li><b>Vozes:</b> Kokoro-82M (licença Apache 2.0).</li>
+      <li><b>Tempo das palavras e conferência:</b> Whisper, via faster-whisper (licença MIT).</li>
+      <li><b>Música:</b> “Shining Stars”, domínio público (CC0), do acervo FreePD. Já está no app.</li>
+      <li><b>Grilos:</b> “Outdoors_Night_CloseCrickets”, de MrFossy, Freesound, CC0.</li>
+      <li><b>Porta:</b> “Gentle Door Close”, de monochromerose0, Freesound, CC0.</li>
+      <li><b>Motor:</b> “CarArriveAndStop”, de jmdh, Freesound, CC0. É um carro, não uma caminhonete.</li>
+      <li><b>Passos:</b> “walk_indoor_barefoot”, de dragonmin, Freesound, CC0.</li>
+      <li><b>Capa:</b> desenhada à mão em código, sem inteligência artificial de imagem.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+const FAIXAS = [
+  {id:'vozes',   nome:'Vozes',   vol:100},
+  {id:'efeitos', nome:'Efeitos', vol:100},
+  {id:'musica',  nome:'Música',  vol:100}
+];
+const COR = {narrador:'var(--narrador)', mae:'var(--mae)', pai:'var(--pai)', menino:'var(--menino)', menina:'var(--menina)'};
+const $ = s => document.querySelector(s);
+const mmss = t => Math.floor(t/60) + ':' + String(Math.floor(t%60)).padStart(2,'0');
+let P = null, DUR = 78, ctx = null, tocando = false;
+const audios = {}, ganhos = {};
+
+fetch('partitura.json').then(r => r.json()).then(montar).catch(() => { $('#aviso').textContent = 'Não consegui abrir a partitura. Recarregue a página.'; });
+
+function montar(p){
+  P = p; DUR = p.duracao; $('#titulo').textContent = p.titulo;
+  // raias da partitura
+  $('#partitura').innerHTML = FAIXAS.map(f => `
+    <div class="raia">
+      <div class="raia-cab"><b>${f.nome}</b>
+        <input type="range" id="vol-${f.id}" min="0" max="100" value="${f.vol}" aria-label="Volume da faixa ${f.nome}">
+        <span id="num-${f.id}">${f.vol}%</span></div>
+      <div class="raia-tempo" data-faixa="${f.id}" role="slider" tabindex="0" aria-label="Posição na história (faixa ${f.nome})" aria-valuemin="0" aria-valuemax="${DUR}" aria-valuenow="0">
+        ${p.faixas[f.id].map((e,i) => `<span class="bloco" data-k="${f.id}-${i}" title="${(e.texto||e.nome||'').replace(/"/g,'&quot;')}" style="left:${e.t/DUR*100}%;width:${(e.fim-e.t)/DUR*100}%;background:${f.id==='vozes' ? COR[e.quem] : 'var(--'+f.id+')'}"></span>`).join('')}
+        <span class="agulha"></span>
+      </div>
+    </div>`).join('');
+  $('#legenda').innerHTML = Object.keys(p.vozes).map(k => `<span><i style="background:${COR[k]}"></i>${p.vozes[k].nome}</span>`).join('')
+    + '<span><i style="background:var(--efeitos)"></i>Efeito</span><span><i style="background:var(--musica)"></i>Música</span>';
+  // texto: falas e efeitos, na ordem do tempo
+  const linhas = p.faixas.vozes.map((e,i) => ({t:e.t, k:'vozes-'+i, e}))
+    .concat(p.faixas.efeitos.map((e,i) => ({t:e.t, k:'efeitos-'+i, e, som:true}))).sort((a,b) => a.t - b.t);
+  $('#texto').innerHTML = linhas.map(l => l.som
+    ? `<div class="som" data-k="${l.k}">♪ ${l.e.nome}</div>`
+    : `<div class="fala" data-k="${l.k}"><span class="quem" style="color:${COR[l.e.quem]}">${p.vozes[l.e.quem].nome}${l.e.jeito ? ' · ' + l.e.jeito : ''}</span><span>${l.e.texto.split(' ').map((w,i) => `<span class="pal" data-p="${i}">${w}</span>`).join(' ')}</span></div>`).join('');
+  $('#vozes-usadas').innerHTML = '<b>Vozes abertas neste piloto:</b> ' + Object.values(p.vozes).map(v => v.nome + ' = ' + v.voz).join('; ') + '.';
+  const cf = p.faixas.vozes.map(e => e.conferido), ok = cf.filter(x => x >= 0.99).length;
+  $('#conferido').innerHTML = '<b>Conferência automática:</b> o reconhecedor ouviu ' + ok + ' das ' + cf.length + ' falas exatamente como no roteiro; nas outras ' + (cf.length - ok) + ' ele trocou uma palavra. Isso confere as palavras, não a beleza da voz: essa parte é do seu ouvido.';
+  // áudio: um <audio> por faixa, com o volume passando pelo WebAudio (no iPhone o volume do <audio> não muda)
+  FAIXAS.forEach(f => {
+    const a = new Audio(f.id + '.mp3'); a.preload = 'auto'; audios[f.id] = a;
+    $('#vol-' + f.id).addEventListener('input', ev => { $('#num-' + f.id).textContent = ev.target.value + '%'; volume(f.id, ev.target.value/100); });
+  });
+  audios.vozes.addEventListener('ended', parar);
+  document.querySelectorAll('.raia-tempo').forEach(el => {
+    el.addEventListener('click', ev => { const r = el.getBoundingClientRect(); ir((ev.clientX - r.left) / r.width * DUR); });
+    el.addEventListener('keydown', ev => { if(ev.key==='ArrowRight') ir(agora() + 5); if(ev.key==='ArrowLeft') ir(agora() - 5); });
+  });
+  $('#play').addEventListener('click', () => tocando ? parar() : tocar());
+  $('#inicio').addEventListener('click', () => { ir(0); if(!tocando) tocar(); });
+  pintar();
+}
+function volume(id, v){ if(ganhos[id]) ganhos[id].gain.value = v; else audios[id].volume = v; }
+function ligarContexto(){
+  if(ctx) return;
+  const AC = window.AudioContext || window.webkitAudioContext; if(!AC) return;
+  try{
+    ctx = new AC();
+    FAIXAS.forEach(f => { const g = ctx.createGain(); g.gain.value = $('#vol-' + f.id).value/100; ctx.createMediaElementSource(audios[f.id]).connect(g); g.connect(ctx.destination); ganhos[f.id] = g; audios[f.id].volume = 1; });
+  }catch(e){ ctx = null; }
+}
+const agora = () => audios.vozes ? audios.vozes.currentTime : 0;
+function ir(t){ t = Math.max(0, Math.min(DUR - 0.2, t)); FAIXAS.forEach(f => { audios[f.id].currentTime = t; }); pintar(); }
+function tocar(){
+  ligarContexto(); if(ctx && ctx.state === 'suspended') ctx.resume();
+  if(agora() >= DUR - 0.3) ir(0);
+  const t = agora();
+  Promise.all(FAIXAS.map(f => { audios[f.id].currentTime = t; return audios[f.id].play(); }))
+    .then(() => { tocando = true; $('#play').textContent = '❚❚ Pausar'; laco(); })
+    .catch(() => { $('#aviso').textContent = 'O navegador não deixou tocar. Toque em Ouvir de novo.'; });
+}
+function parar(){ tocando = false; FAIXAS.forEach(f => audios[f.id].pause()); $('#play').textContent = '▶ Ouvir'; pintar(); }
+function laco(){
+  if(!tocando) return;
+  // as vozes mandam no tempo: as outras faixas se acertam se saírem do passo
+  const t = agora();
+  ['efeitos','musica'].forEach(id => { if(Math.abs(audios[id].currentTime - t) > 0.15) audios[id].currentTime = t; });
+  pintar(); requestAnimationFrame(laco);
+}
+function pintar(){
+  if(!P) return;
+  const t = agora();
+  $('#tempo').textContent = mmss(t) + ' / ' + mmss(DUR);
+  document.querySelectorAll('.agulha').forEach(a => { a.style.left = (t/DUR*100) + '%'; });
+  document.querySelectorAll('.raia-tempo').forEach(el => el.setAttribute('aria-valuenow', Math.round(t)));
+  FAIXAS.forEach(f => P.faixas[f.id].forEach((e,i) => {
+    const on = t >= e.t && t < e.fim && (tocando || t > 0);
+    document.querySelectorAll(`[data-k="${f.id}-${i}"]`).forEach(el => el.classList.toggle(el.classList.contains('bloco') ? 'tocando' : 'agora', on));
+    if(e.palavras) document.querySelectorAll(`.fala[data-k="${f.id}-${i}"] .pal`).forEach(el => {
+      const w = e.palavras[el.dataset.p], r = t - e.t;
+      el.classList.toggle('dita', on && r >= w[1]); el.classList.toggle('vez', on && r >= w[0] && r < w[1]);
+    });
+  }));
+}
+</script>
+</body>
+</html>
