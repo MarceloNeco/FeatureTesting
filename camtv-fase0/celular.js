@@ -4,7 +4,7 @@
    Nada de imagem sai do aparelho. No relatório não entra endereço de rede, só o TIPO de caminho que funcionou. */
 const C = window.CamTVCanal, $ = (id) => document.getElementById(id);
 let bloqueios = 0; document.addEventListener('securitypolicyviolation', (e) => { bloqueios++; REL.metricasBarradas = { vezes: bloqueios, destino: String(e.blockedURI).slice(0, 60) }; });
-const REL = { kit: C.VERSAO_KIT, quando: new Date().toISOString(), celular: {}, retransmissor: null, direto: [], camera: null, leitura: [], longo: null, tv: null, erros: [] };
+const REL = { kit: C.VERSAO_KIT, quando: new Date().toISOString(), celular: {}, retransmissor: null, direto: [], camera: null, leitura: [], rosto: null, maos: null, longo: null, tv: null, erros: [] };
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const linha = (onde, classe, texto) => { const d = document.createElement('div'); d.className = 'linha ' + classe; d.textContent = texto; $(onde).appendChild(d); return d; };
 window.addEventListener('error', (e) => REL.erros.push(String(e.message).slice(0, 160)));
@@ -154,8 +154,68 @@ $('cam').onclick = async () => {
     l.textContent = r.erro ? `✗ ${nome}: ${r.erro}` : `✓ ${nome}: ${r.custoMs.mediana} ms por leitura (95 % abaixo de ${r.custoMs.p95}), ${r.leiturasPorSegundo} leituras por segundo, corpo visto em ${r.comCorpoPct} % · carregou em ${r.carregouMs} ms`;
     if (!r.erro && (!melhor || r.custoMs.mediana < melhor.r.custoMs.mediana)) melhor = { cfg, r };
   }
-  desenhar(null); $('cam').disabled = false; $('longo').disabled = !melhor;
+  desenhar(null); $('cam').disabled = false; $('longo').disabled = !melhor; $('rosto').disabled = false;
 };
+// ---------- 3b. rosto e mãos, com a página pedindo cada gesto ----------
+const ordem = (txt) => { const o = $('ordem'); o.style.display = txt ? 'block' : 'none'; o.textContent = txt || ''; };
+async function ler(segundos, cadaQuadro) {
+  const v = $('video'), custos = []; let ult = -1; const ini = performance.now();
+  await new Promise((fim) => { const passo = () => { const ag = performance.now(); if (ag - ini > segundos * 1000) { fim(); return; } if (v.currentTime !== ult) { ult = v.currentTime; const c = cadaQuadro(v, ag); if (c !== null) custos.push(c); } requestAnimationFrame(passo); }; requestAnimationFrame(passo); });
+  return C.resumo(custos);
+}
+const mediana = (l) => { if (!l.length) return null; const s = l.slice().sort((a, b) => a - b); return Math.round(s[Math.floor(s.length / 2)] * 100) / 100; };
+async function testeRosto(M, arquivos) {
+  const r = { passos: [], erro: null };
+  const leitor = await M.FaceLandmarker.createFromOptions(arquivos, { baseOptions: { modelAssetPath: new URL('libs/modelos/face_landmarker.task', location.href).href, delegate: 'GPU' }, runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true });
+  const PASSOS = [['neutro', 'Rosto normal, olhando para o celular'], ['boca', 'ABRA BEM A BOCA'], ['sorriso', 'SORRIA'], ['piscar', 'FECHE OS OLHOS'], ['sobrancelha', 'LEVANTE AS SOBRANCELHAS'], ['bochecha', 'ENCHA AS BOCHECHAS'], ['cabeca', 'INCLINE A CABEÇA PARA O OMBRO'], ['longe', 'AGORA A 2 METROS, rosto normal']];
+  const SINAIS = ['jawOpen', 'mouthSmileLeft', 'mouthSmileRight', 'eyeBlinkLeft', 'eyeBlinkRight', 'browInnerUp', 'cheekPuff', 'mouthPucker'];
+  for (const [id, texto] of PASSOS) {
+    ordem(texto); await espera(id === 'longe' ? 6000 : 1500);
+    const col = {}; SINAIS.forEach((n) => { col[n] = []; }); const giro = []; let viu = 0, tot = 0;
+    const custo = await ler(4, (v, ag) => { const a = performance.now(); const res = leitor.detectForVideo(v, ag); const c = performance.now() - a; tot++;
+      const bs = res.faceBlendshapes && res.faceBlendshapes[0], pts = res.faceLandmarks && res.faceLandmarks[0];
+      if (bs && pts) { viu++; for (const k of bs.categories) if (col[k.categoryName]) col[k.categoryName].push(k.score); giro.push(Math.atan2(pts[263].y - pts[33].y, pts[263].x - pts[33].x) * 57.3); desenhar(pts.filter((_, i) => i % 6 === 0)); } else desenhar(null);
+      return c; });
+    const sinais = {}; SINAIS.forEach((n) => { sinais[n] = mediana(col[n]); });
+    r.passos.push({ id, vistoPct: tot ? Math.round(100 * viu / tot) : 0, custoMs: custo && custo.mediana, sinais, giroGraus: mediana(giro) });
+  }
+  leitor.close(); return r;
+}
+async function testeMaos(M, arquivos) {
+  const r = { passos: [], erro: null };
+  const leitor = await M.GestureRecognizer.createFromOptions(arquivos, { baseOptions: { modelAssetPath: new URL('libs/modelos/gesture_recognizer.task', location.href).href, delegate: 'GPU' }, runningMode: 'VIDEO', numHands: 2 });
+  const GESTOS = [['Open_Palm', 'MÃO ABERTA'], ['Closed_Fist', 'PUNHO FECHADO'], ['Thumb_Up', 'JOINHA'], ['Victory', 'V DE VITÓRIA']];
+  for (const dist of ['perto (meio metro)', 'longe (2 metros)']) {
+    ordem('Mãos: fique ' + dist.toUpperCase()); await espera(dist[0] === 'l' ? 6000 : 2500);
+    for (const [alvo, texto] of GESTOS) {
+      ordem(texto + ' · ' + dist); await espera(1500);
+      let comMao = 0, certo = 0, tot = 0; const vistos = {};
+      const custo = await ler(4, (v, ag) => { const a = performance.now(); const res = leitor.recognizeForVideo(v, ag); const c = performance.now() - a; tot++;
+        if (res.landmarks && res.landmarks.length) { comMao++; const g = res.gestures[0] && res.gestures[0][0] ? res.gestures[0][0].categoryName : 'None'; vistos[g] = (vistos[g] || 0) + 1; if (res.gestures.some((x) => x[0] && x[0].categoryName === alvo)) certo++; desenhar(res.landmarks[0]); } else desenhar(null);
+        return c; });
+      r.passos.push({ distancia: dist[0] === 'l' ? 'longe' : 'perto', alvo, maoVistaPct: tot ? Math.round(100 * comMao / tot) : 0, certoPct: tot ? Math.round(100 * certo / tot) : 0, vistos, custoMs: custo && custo.mediana });
+    }
+  }
+  leitor.close(); return r;
+}
+$('rosto').onclick = async () => {
+  $('rosto').disabled = true; $('resRosto').textContent = '';
+  try {
+    await ligarCamera();
+    const M = await import(new URL(BIBLIOTECAS.nova + 'vision_bundle.mjs', location.href).href);
+    const arquivos = await M.FilesetResolver.forVisionTasks(new URL(BIBLIOTECAS.nova + 'wasm', location.href).href);
+    const l1 = linha('resRosto', 'esp', 'Rosto: siga os pedidos em amarelo…');
+    try { REL.rosto = await testeRosto(M, arquivos); const p = REL.rosto.passos, n = p[0].sinais, f = (i, k) => p[i].sinais[k];
+      l1.className = 'linha ok'; l1.textContent = `✓ Rosto visto em ${p[0].vistoPct} % · ${p[0].custoMs} ms por leitura · boca ${n.jawOpen}→${f(1, 'jawOpen')} · sorriso ${n.mouthSmileLeft}→${f(2, 'mouthSmileLeft')} · piscar ${n.eyeBlinkLeft}→${f(3, 'eyeBlinkLeft')} · sobrancelha ${n.browInnerUp}→${f(4, 'browInnerUp')} · bochecha ${n.cheekPuff}→${f(5, 'cheekPuff')} · cabeça ${p[0].giroGraus}°→${p[6].giroGraus}° · a 2 metros o rosto foi visto em ${p[7].vistoPct} %`;
+    } catch (e) { REL.rosto = { erro: String(e.message || e).slice(0, 200) }; l1.className = 'linha ruim'; l1.textContent = '✗ Rosto: ' + REL.rosto.erro; }
+    const l2 = linha('resRosto', 'esp', 'Mãos: siga os pedidos em amarelo…');
+    try { REL.maos = await testeMaos(M, arquivos); const p = REL.maos.passos, md = (d) => Math.round(p.filter((x) => x.distancia === d).reduce((a, x) => a + x.certoPct, 0) / 4);
+      l2.className = 'linha ok'; l2.textContent = `✓ Mãos: gesto certo em ${md('perto')} % do tempo de perto e ${md('longe')} % de longe · ${p[0].custoMs} ms por leitura`;
+    } catch (e) { REL.maos = { erro: String(e.message || e).slice(0, 200) }; l2.className = 'linha ruim'; l2.textContent = '✗ Mãos: ' + REL.maos.erro; }
+  } catch (e) { linha('resRosto', 'ruim', '✗ ' + e.message); }
+  ordem(''); desenhar(null); $('rosto').disabled = false;
+};
+
 $('longo').onclick = async () => {
   $('longo').disabled = true; $('resLongo').textContent = '';
   const l = linha('resLongo', 'esp', 'Rodando 5 minutos na configuração mais rápida. Pode ficar parado ou se mexer; não saia desta tela.');

@@ -50,5 +50,5 @@
     return { n: n, media: r(soma / n), mediana: r(s[Math.floor(n / 2)]), p95: r(s[Math.min(n - 1, Math.floor(n * 0.95))]), min: r(s[0]), max: r(s[n - 1]) };
   }
 
-  raiz.CamTVCanal = { abrir: abrir, codigoNovo: codigoNovo, resumo: resumo, VERSAO_KIT: '0.1.0' };
+  raiz.CamTVCanal = { abrir: abrir, codigoNovo: codigoNovo, resumo: resumo, VERSAO_KIT: '0.2.0' };
 })(this);
