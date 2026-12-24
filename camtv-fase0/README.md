@@ -30,8 +30,10 @@ laboratório não responde. Pesquisa e contexto: repositório `motor-camtv`, pas
 3. Toque em **2. Testar a conversa com a TV** e espere 1 minuto. Aparecem três linhas (✓ ou ✗).
 4. Toque em **3. Testar a câmera e a leitura do corpo**, permita a câmera, apoie o celular e fique de corpo inteiro
    na frente dele, a 2 ou 3 metros. Dura uns 2 minutos. Na TV, bolinhas amarelas devem acompanhar seu corpo.
-5. (Opcional) **4. Teste de 5 minutos**, para ver se o celular esquenta e fica lento.
-6. Toque em **5. Montar o resultado**, depois **Copiar o resultado**, e cole na conversa com o Claude.
+5. Toque em **3b. Testar rosto e mãos** e siga os pedidos na faixa amarela (boca aberta, sorriso, piscar, sobrancelha,
+   bochecha, inclinar a cabeça; depois mão aberta, punho, joinha e "V", de perto e a 2 metros). Dura uns 2 minutos.
+6. (Opcional) **4. Teste de 5 minutos**, para ver se o celular esquenta e fica lento.
+7. Toque em **5. Montar o resultado**, depois **Copiar o resultado**, e cole na conversa com o Claude.
 
 **Passo 3 (opcional) — filmar o atraso**
 
@@ -59,7 +61,7 @@ Cada repetição gera outro resultado para colar.
 | `tv.html`, `tv.js` | Lado da TV, escrito para navegador de 2021 (Chromium 79). Mede o que o navegador entende, a velocidade de desenho, as teclas; responde aos testes do celular. |
 | `celular.html`, `celular.js` | Lado do celular. Mede a conversa (retransmissor e canal direto), a câmera e a leitura do corpo em 4 configurações, e monta o resultado. |
 | `canal.js` | A sala: fala com o mesmo serviço de salas dos jogos do Bolinho de Chuva, direto pelo WebSocket, sem a biblioteca que não carrega na TV de 2021. |
-| `libs/` | Cópias: gerador de QR (MIT), biblioteca de leitura do corpo 1.5.0 e o modelo "completo" (Apache 2.0). A biblioteca antiga e o modelo "leve" são lidos de `/kids/libs/mediapipe/`. |
+| `libs/` | Cópias: gerador de QR (MIT), biblioteca de leitura do corpo 1.5.0 e os modelos "completo" do corpo, do rosto e dos gestos de mão (Apache 2.0). A biblioteca antiga e o modelo "leve" são lidos de `/kids/libs/mediapipe/`. |
 
 ## Privacidade
 
