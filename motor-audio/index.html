@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>SonarONE · teste do ditado</title>
+<title>SonarONE · testes de áudio</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎤</text></svg>">
 <!-- Página de teste da fatia F1 (motor-audio/docs/specs/f1-gravar-e-juiz.md). MASTER no repositório motor-audio;
      a cópia publicada mora em FeatureTesting/motor-audio/index.html. Só para a equipe: sem a conta da equipe, o
@@ -47,6 +47,12 @@ table{width:100%;border-collapse:collapse;font-size:.82rem}
 th,td{border-bottom:1px solid var(--border);padding:6px;text-align:left;vertical-align:top}
 pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;background:var(--bg);padding:8px;border-radius:6px}
 [hidden]{display:none!important}
+.voz-cartao{border:1px solid var(--border);border-radius:10px;padding:10px;margin:8px 0}
+.voz-cartao audio{width:100%;margin-top:6px}
+.voz-cartao .voz-erro{color:var(--err)}
+#vozes-lista label{display:flex;gap:6px;align-items:center;color:var(--txt);margin:3px 0}
+#vozes-lista legend{font-weight:600;margin-top:8px}
+select{padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--txt);font:inherit}
 </style>
 </head>
 <body>
@@ -57,6 +63,16 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
   </div>
 </header>
 <main>
+  <!-- abas: sem entrar, só a aba Vozes (voz do aparelho e Kokoro não chamam a central; F5b) -->
+  <div class="abas" role="tablist" id="abas">
+    <button role="tab" data-aba="ditar" aria-selected="true" data-t="abaDitar"></button>
+    <button role="tab" data-aba="comparar" data-t="abaComparar"></button>
+    <button role="tab" data-aba="juiz" data-t="abaJuiz"></button>
+    <button role="tab" data-aba="aparelho" data-t="abaAparelho"></button>
+    <button role="tab" data-aba="vozes" data-t="abaVozes" data-livre></button>
+    <button class="b sec" id="sair" data-t="sair" style="margin-left:auto"></button>
+    <button class="b sec" id="voltar-entrar" data-t="entrar" style="margin-left:auto" hidden></button>
+  </div>
   <!-- entrar -->
   <section id="tela-entrar" class="card">
     <p data-t="entrarExplica"></p>
@@ -72,13 +88,6 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
 
   <section id="tela-app" hidden>
     <div class="aviso" id="aviso-uso"><span data-t="avisoUso"></span> <button class="b sec" id="aviso-ok" data-t="entendi"></button></div>
-    <div class="abas" role="tablist">
-      <button role="tab" data-aba="ditar" aria-selected="true" data-t="abaDitar"></button>
-      <button role="tab" data-aba="comparar" data-t="abaComparar"></button>
-      <button role="tab" data-aba="juiz" data-t="abaJuiz"></button>
-      <button role="tab" data-aba="aparelho" data-t="abaAparelho"></button>
-      <button class="b sec" id="sair" data-t="sair" style="margin-left:auto"></button>
-    </div>
 
     <!-- Ditar -->
     <section id="aba-ditar" class="card">
@@ -164,6 +173,23 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
       <p class="linha"><button class="b sec" id="atualizar" data-t="atualizar"></button><button class="b sec" id="copiar" data-t="copiar"></button></p>
       <pre id="diag"></pre>
     </section>
+
+    <!-- Vozes (F5b): ouvir e comparar vozes. Voz do aparelho e Kokoro pronto: grátis, sem central. Paga: pela central,
+         serviço só de teste "vozes-teste" (chave só nos Secrets do Supabase), com teto do dia aqui e do mês na central. -->
+    <section id="aba-vozes" class="card" hidden>
+      <p class="muted" data-t="vozesExplica"></p>
+      <label for="vozes-texto" data-t="vozesTexto"></label>
+      <textarea id="vozes-texto" maxlength="500" rows="3"></textarea>
+      <p class="muted" id="vozes-conta"></p>
+      <div class="linha">
+        <span><label for="vozes-frase" data-t="vozesFrase"></label><select id="vozes-frase"></select></span>
+        <span><label for="vozes-velocidade" data-t="vozesVelocidade"></label><select id="vozes-velocidade"></select></span>
+      </div>
+      <fieldset id="vozes-lista" style="border:0;padding:0;margin:10px 0"></fieldset>
+      <p id="vozes-aviso" class="aviso" hidden></p>
+      <p><button class="b" id="vozes-ouvir" data-t="vozesOuvir"></button></p>
+      <div id="vozes-cartoes"></div>
+    </section>
   </section>
 </main>
 
@@ -182,7 +208,38 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
   var PORTEIRO = SUPABASE.url + '/functions/v1/linkone';
 
   var T = {
-    titulo: ['SonarONE · teste do ditado', 'SonarONE · dictation test', 'SonarONE · prueba de dictado'],
+    titulo: ['SonarONE · testes de áudio', 'SonarONE · audio tests', 'SonarONE · pruebas de audio'],
+    abaVozes: ['Vozes', 'Voices', 'Voces'],
+    vozesExplica: ['Escreva uma frase, marque as vozes e ouça todas, uma depois da outra. Nossas e do aparelho são grátis; as pagas gastam créditos da conta ElevenLabs (até 5.000 caracteres por dia aqui) e pedem a conta da equipe. Nada é guardado.', 'Write a sentence, tick the voices and hear them one after another. Ours and the device ones are free; paid ones spend ElevenLabs credits (up to 5,000 characters a day here) and need the team account. Nothing is stored.', 'Escribe una frase, marca las voces y escúchalas una tras otra. Las nuestras y las del dispositivo son gratis; las de pago gastan créditos de ElevenLabs (hasta 5.000 caracteres por día aquí) y piden la cuenta del equipo. No se guarda nada.'],
+    vozesTexto: ['Texto (voz do aparelho e vozes pagas)', 'Text (device and paid voices)', 'Texto (voz del dispositivo y de pago)'],
+    vozesPadrao: ['Oi! Esta é uma frase de teste para comparar as vozes.', 'Hi! This is a test sentence to compare the voices.', '¡Hola! Esta es una frase de prueba para comparar las voces.'],
+    vozesFrase: ['Frase pronta (nossas vozes)', 'Ready sentence (our voices)', 'Frase lista (nuestras voces)'],
+    vozesVelocidade: ['Velocidade', 'Speed', 'Velocidad'],
+    vozesOuvir: ['Ouvir as marcadas', 'Play the selected', 'Escuchar las marcadas'],
+    vozesGrupoNossas: ['Nossas (Kokoro, frases prontas)', 'Ours (Kokoro, ready sentences)', 'Nuestras (Kokoro, frases listas)'],
+    vozesGrupoAparelho: ['Do aparelho', 'Device', 'Del dispositivo'],
+    vozesGrupoPagas: ['Pagas (ElevenLabs)', 'Paid (ElevenLabs)', 'De pago (ElevenLabs)'],
+    vozesUsoHoje: ['Vozes pagas hoje neste navegador: {n} de {max} caracteres.', 'Paid voices today in this browser: {n} of {max} characters.', 'Voces de pago hoy en este navegador: {n} de {max} caracteres.'],
+    vozesMarque: ['Marque pelo menos uma voz.', 'Tick at least one voice.', 'Marca al menos una voz.'],
+    vozesSemTexto: ['Escreva um texto na caixa para a voz do aparelho e as pagas.', 'Write some text in the box for the device and paid voices.', 'Escribe un texto en la caja para la voz del dispositivo y las de pago.'],
+    vozesSemPt: ['Este aparelho não tem voz em português.', 'This device has no Portuguese voice.', 'Este dispositivo no tiene voz en portugués.'],
+    vozesErrAguardando: ['A assinatura da voz paga ainda não foi ligada na central.', 'The paid voice subscription is not switched on at the central yet.', 'La suscripción de la voz de pago aún no está activada en la central.'],
+    vozesErrSemChave: ['A central está sem a chave da voz paga: avise a equipe.', 'The central has no key for the paid voice: tell the team.', 'La central no tiene la clave de la voz de pago: avisa al equipo.'],
+    vozesErrRitmo: ['Muitos pedidos seguidos: espere um minuto e tente de novo.', 'Too many requests in a row: wait a minute and try again.', 'Demasiadas solicitudes seguidas: espera un minuto e inténtalo de nuevo.'],
+    vozesErrLista: ['A lista de vozes não carregou. Recarregue a página; se continuar, avise a equipe.', 'The list of voices did not load. Reload the page; if it keeps happening, tell the team.', 'La lista de voces no se cargó. Recarga la página; si sigue igual, avisa al equipo.'],
+    vozesOrigemAparelho: ['do aparelho · grátis', 'device · free', 'del dispositivo · gratis'],
+    vozesOrigemNossa: ['nossa · grátis', 'ours · free', 'nuestra · gratis'],
+    vozesOrigemPaga: ['paga · {n} caracteres', 'paid · {n} characters', 'de pago · {n} caracteres'],
+    vozesComecou: ['começou em {ms} ms', 'started in {ms} ms', 'empezó en {ms} ms'],
+    vozesEsperando: ['na fila…', 'waiting…', 'en espera…'],
+    vozesLimiteDia: ['Limite de teste do dia atingido ({n} de {max} caracteres). Volte amanhã ou use uma voz grátis.', 'Daily test limit reached ({n} of {max} characters). Come back tomorrow or use a free voice.', 'Límite de prueba del día alcanzado ({n} de {max} caracteres). Vuelve mañana o usa una voz gratis.'],
+    vozesEntrar: ['Entre com a conta da equipe para ouvir as vozes pagas.', 'Sign in with the team account to hear the paid voices.', 'Inicia sesión con la cuenta del equipo para escuchar las voces de pago.'],
+    vozesErrLimite: ['Limite do mês do teste atingido na central. A voz paga volta no mês que vem; as grátis continuam.', 'The monthly test limit was reached at the central. Paid voices come back next month; free ones still work.', 'Se alcanzó el límite del mes de prueba en la central. Las de pago vuelven el mes que viene; las gratis siguen.'],
+    vozesErrPlano: ['O seu plano não inclui a voz paga de teste. Fale com o dono da plataforma.', 'Your plan does not include the paid test voice. Ask the platform owner.', 'Tu plan no incluye la voz de pago de prueba. Habla con el dueño de la plataforma.'],
+    vozesErrDesligado: ['A voz paga de teste está desligada na central. Ela precisa ser ligada antes.', 'The paid test voice is switched off at the central. It must be switched on first.', 'La voz de pago de prueba está apagada en la central. Hay que encenderla antes.'],
+    vozesErrEquipe: ['Só a conta da equipe pode usar a voz paga de teste.', 'Only the team account can use the paid test voice.', 'Solo la cuenta del equipo puede usar la voz de pago de prueba.'],
+    vozesErrOutro: ['A central não devolveu a voz ({c}). Tente de novo daqui a pouco.', 'The central did not return the voice ({c}). Try again in a moment.', 'La central no devolvió la voz ({c}). Inténtalo de nuevo en un momento.'],
+    vozesErrTocar: ['Não consegui tocar este áudio neste navegador.', 'Could not play this audio in this browser.', 'No pude reproducir este audio en este navegador.'],
     entrarExplica: ['Entre com a conta da equipe da plataforma (a mesma do RootifyONE).', 'Sign in with the platform team account (the same as RootifyONE).', 'Inicia sesión con la cuenta del equipo de la plataforma (la misma de RootifyONE).'],
     email: ['E-mail', 'E-mail', 'Correo'], senha: ['Senha', 'Password', 'Contraseña'],
     entrar: ['Entrar', 'Sign in', 'Entrar'],
@@ -270,6 +327,7 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     document.querySelectorAll('[data-t]').forEach(function (el) { el.textContent = t(el.getAttribute('data-t')); });
     document.querySelectorAll('.idiomas button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.l === idioma())); });
     MotorAudio.configurar({ idioma: idioma() });
+    if (typeof montarVozes === 'function') montarVozes();
   }
   document.querySelectorAll('.idiomas button').forEach(function (b) {
     b.onclick = function () { L = ['pt', 'en', 'es'].indexOf(b.dataset.l); aplicarIdioma(); };
@@ -277,8 +335,12 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
 
   // ---------- sessão só na memória (F1-18) ----------
   var sessao = null, renovar = null;
+  var avisoVisto = false;
   function guardarSessao(s) {
     sessao = { token: s.access_token, refresh: s.refresh_token };
+    // F5b: quem abriu Vozes sem entrar teve o aviso escondido; ao entrar ele volta até a pessoa dar "entendi"
+    if (!avisoVisto) $('#aviso-uso').hidden = false;
+    mostrarAbas();
     clearTimeout(renovar);
     var em = Math.max(60, (s.expires_in || 3600) - 120) * 1000;
     renovar = setTimeout(function () {
@@ -318,12 +380,16 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     }
   })();
   $('#sair').onclick = function () { sessao = null; clearTimeout(renovar); location.reload(); };
-  $('#aviso-ok').onclick = function () { $('#aviso-uso').hidden = true; };
+  $('#aviso-ok').onclick = function () { avisoVisto = true; $('#aviso-uso').hidden = true; };
 
   document.querySelectorAll('[data-aba]').forEach(function (b) {
     b.onclick = function () {
       document.querySelectorAll('[data-aba]').forEach(function (x) { x.setAttribute('aria-selected', String(x === b)); });
-      ['ditar', 'comparar', 'juiz', 'aparelho'].forEach(function (a) { $('#aba-' + a).hidden = a !== b.dataset.aba; });
+      // F5b: sem entrar, a aba Vozes abre direto (só voz do aparelho e Kokoro pronto funcionam sem a central)
+      if (!sessao) { $('#tela-entrar').hidden = true; $('#tela-app').hidden = false; $('#aviso-uso').hidden = true; }
+      if (b.dataset.aba !== 'vozes') pararVozes();
+      ['ditar', 'comparar', 'juiz', 'aparelho', 'vozes'].forEach(function (a) { $('#aba-' + a).hidden = a !== b.dataset.aba; });
+      mostrarAbas();
       if (b.dataset.aba === 'aparelho') mostrarDiagnostico();
     };
   });
@@ -724,7 +790,169 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:300px;overflow:auto;backgro
     navigator.clipboard.writeText($('#diag').textContent).then(function () { $('#estado').textContent = t('copiado'); }, function () {});
   };
 
-  aplicarIdioma(); montarEscolha();
+
+  // ---------- abas com e sem entrar (F5b) ----------
+  function mostrarAbas() {
+    var app = !$('#tela-app').hidden;
+    document.querySelectorAll('#abas [data-aba]').forEach(function (b) { b.hidden = !sessao && !b.hasAttribute('data-livre'); });
+    $('#sair').hidden = !sessao;
+    $('#voltar-entrar').hidden = !!sessao || !app;
+  }
+  $('#voltar-entrar').onclick = function () { $('#tela-app').hidden = true; $('#tela-entrar').hidden = false; mostrarAbas(); };
+
+  // ---------- Vozes (F5b): ouvir e comparar vozes ----------
+  var VZ = { dados: null, tocando: false };
+  var VZ_USO = 'sonarone-vozes-uso';   // só um contador de caracteres do dia neste navegador (nenhum dado pessoal, nenhuma chave)
+  function hoje() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function usoHoje() {
+    try { var u = JSON.parse(localStorage.getItem(VZ_USO) || 'null'); return u && u.dia === hoje() ? Number(u.caracteres) || 0 : 0; } catch (e) { return 0; }
+  }
+  function somarUso(n) { try { localStorage.setItem(VZ_USO, JSON.stringify({ dia: hoje(), caracteres: usoHoje() + n })); } catch (e) { /* sem armazenamento: o teto do mês na central continua valendo */ } }
+  function limiteDia() { return (VZ.dados && VZ.dados.pagas.limite_dia_caracteres) || 5000; }
+  function vozesAparelho() {
+    var v = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
+    return v.filter(function (x) { return /^(pt|en|es)\b/i.test(x.lang || ''); });
+  }
+  function opcao(valor, rotulo) {
+    var l = document.createElement('label'), i = document.createElement('input');
+    i.type = 'checkbox'; i.name = 'voz'; i.value = valor; l.appendChild(i); l.appendChild(document.createTextNode(rotulo));
+    return l;
+  }
+  function grupo(chaveTitulo, itens) {
+    var f = document.createElement('div'), lg = document.createElement('div');
+    lg.className = 'muted'; lg.style.fontWeight = '600'; lg.style.marginTop = '8px'; lg.textContent = t(chaveTitulo); f.appendChild(lg);
+    itens.forEach(function (x) { f.appendChild(opcao(x[0], x[1])); });
+    return f;
+  }
+  function montarVozes() {
+    if (!VZ.dados) { if (VZ.erroLista) avisoVozes(t('vozesErrLista')); return; }   // troca de idioma refaz o aviso
+    var marcadas = {};
+    document.querySelectorAll('#vozes-lista input[name=voz]:checked').forEach(function (i) { marcadas[i.value] = true; });
+    var lista = $('#vozes-lista'); lista.textContent = '';
+    var ap = vozesAparelho();
+    var temPt = ap.some(function (x) { return /^pt\b/i.test(x.lang); });
+    lista.appendChild(grupo('vozesGrupoNossas', VZ.dados.kokoro.map(function (v) { return ['kokoro:' + v.id, v.nome]; })));
+    if (ap.length) lista.appendChild(grupo('vozesGrupoAparelho', ap.map(function (v) { return ['aparelho:' + v.voiceURI, v.name + ' (' + v.lang + ')']; })));
+    lista.appendChild(grupo('vozesGrupoPagas', VZ.dados.pagas.vozes.map(function (v) { return ['eleven:' + v.id, v.nome]; })));
+    lista.querySelectorAll('input').forEach(function (i) { if (marcadas[i.value]) i.checked = true; });
+    if (!temPt) avisoVozes(t('vozesSemPt'));
+    else if ($('#vozes-aviso').textContent === t('vozesSemPt')) avisoVozes('');   // a voz pt chegou depois (Chrome)
+    var fr = $('#vozes-frase'), atual = fr.value; fr.textContent = '';
+    VZ.dados.frases.forEach(function (f, n) { var o = document.createElement('option'); o.value = f.id; o.textContent = (n + 1) + '. ' + f.pt.slice(0, 60) + (f.pt.length > 60 ? '…' : ''); fr.appendChild(o); });
+    if (atual) fr.value = atual;
+    var vl = $('#vozes-velocidade'), va = vl.value || '1'; vl.textContent = '';
+    VZ.dados.velocidades.forEach(function (v) { var o = document.createElement('option'); o.value = String(v); o.textContent = String(v).replace('.', L === 1 ? '.' : ',') + '×'; vl.appendChild(o); });
+    vl.value = va;
+    if (!$('#vozes-texto').value) $('#vozes-texto').value = t('vozesPadrao');
+    $('#vozes-conta').textContent = t('vozesUsoHoje', { n: usoHoje(), max: limiteDia() });
+  }
+  function avisoVozes(msg) { var a = $('#vozes-aviso'); a.textContent = msg || ''; a.hidden = !msg; }
+  function carregarVozes() {
+    return fetch('vozes-teste.json', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('lista ' + r.status); return r.json(); })
+      .then(function (d) { VZ.dados = d; montarVozes(); }, function () { VZ.erroLista = true; avisoVozes(t('vozesErrLista')); });
+  }
+  // sair da aba no meio: cala o que estiver tocando (amostra, voz paga e voz do aparelho)
+  function pararVozes() {
+    if (!VZ.tocando) return;
+    VZ.parado = true;   // as que ainda estão na fila não tocam
+    document.querySelectorAll('#vozes-cartoes audio').forEach(function (a) { if (!a.paused) { a.pause(); a.dispatchEvent(new Event('ended')); } });
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    if (VZ.fimAparelho) VZ.fimAparelho();
+  }
+  if (window.speechSynthesis) {
+    if (speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', montarVozes);
+    else speechSynthesis.onvoiceschanged = montarVozes;
+  }
+
+  function cartao(valor, nome) {
+    var c = document.createElement('div'); c.className = 'voz-cartao'; c.dataset.voz = valor; c.dataset.estado = 'fila';
+    var h = document.createElement('strong'); h.textContent = nome; c.appendChild(h);
+    var o = document.createElement('div'); o.className = 'voz-origem muted'; c.appendChild(o);
+    var tm = document.createElement('div'); tm.className = 'voz-tempo muted'; tm.textContent = t('vozesEsperando'); c.appendChild(tm);
+    var e = document.createElement('div'); e.className = 'voz-erro'; c.appendChild(e);
+    $('#vozes-cartoes').appendChild(c);
+    return c;
+  }
+  function falhou(c, msg) { c.dataset.estado = 'erro'; c.querySelector('.voz-erro').textContent = msg; c.querySelector('.voz-tempo').textContent = ''; }
+  // toca um áudio (arquivo ou blob) e resolve quando acaba; mede do pedido até começar a tocar
+  function tocarAudio(c, src, t0) {
+    return new Promise(function (ok) {
+      var a = document.createElement('audio'); a.controls = true; a.preload = 'auto'; c.appendChild(a);
+      var comecou = false, fim = false;
+      function acabar(erro) { if (fim) return; fim = true; if (erro) falhou(c, t('vozesErrTocar')); else c.dataset.estado = 'tocou'; ok(); }
+      a.addEventListener('playing', function () {
+        if (comecou) return; comecou = true; c.dataset.estado = 'tocando';
+        c.querySelector('.voz-tempo').textContent = t('vozesComecou', { ms: Math.round(performance.now() - t0) });
+      });
+      a.addEventListener('ended', function () { acabar(false); });
+      a.addEventListener('error', function () { acabar(true); });
+      a.src = src;
+      var p = a.play(); if (p && p.catch) p.catch(function () { acabar(true); });
+    });
+  }
+  function tocarAparelho(c, uri, texto, vel) {
+    return new Promise(function (ok) {
+      var v = vozesAparelho().filter(function (x) { return x.voiceURI === uri; })[0];
+      var u = new SpeechSynthesisUtterance(texto), t0 = performance.now(), fim = false;
+      if (v) { u.voice = v; u.lang = v.lang; }
+      u.rate = vel;
+      u.onstart = function () { c.dataset.estado = 'tocando'; c.querySelector('.voz-tempo').textContent = t('vozesComecou', { ms: Math.round(performance.now() - t0) }); };
+      u.onend = function () { if (fim) return; fim = true; VZ.fimAparelho = null; c.dataset.estado = 'tocou'; ok(); };
+      VZ.fimAparelho = u.onend;   // cancelar nem sempre avisa o fim: pararVozes chama este
+      u.onerror = function () { if (fim) return; fim = true; falhou(c, t('vozesErrTocar')); ok(); };
+      speechSynthesis.speak(u);
+    });
+  }
+  var ERRO_VOZ = { limite: 'vozesErrLimite', plano: 'vozesErrPlano', desligado: 'vozesErrDesligado', equipe: 'vozesErrEquipe', entrar: 'vozesEntrar',
+    aguardando: 'vozesErrAguardando', 'sem-chave': 'vozesErrSemChave', ritmo: 'vozesErrRitmo' };
+  function tocarPaga(c, id, texto) {
+    c.querySelector('.voz-origem').textContent = t('vozesOrigemPaga', { n: texto.length });
+    if (!sessao) { falhou(c, t('vozesEntrar')); return Promise.resolve(); }
+    if (usoHoje() + texto.length > limiteDia()) { falhou(c, t('vozesLimiteDia', { n: usoHoje(), max: limiteDia() })); return Promise.resolve(); }
+    var t0 = performance.now();
+    return fetch(PORTEIRO, { method: 'POST', headers: { apikey: SUPABASE.chave, Authorization: 'Bearer ' + sessao.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ acao: 'voz', servico: VZ.dados.pagas.servico, app: 'motor-audio', texto: texto, voz: id }) })
+      .then(function (r) {
+        if (r.ok && /^audio\//.test(r.headers.get('content-type') || '')) return r.blob().then(function (b) {
+          somarUso(texto.length); $('#vozes-conta').textContent = t('vozesUsoHoje', { n: usoHoje(), max: limiteDia() });
+          var url = URL.createObjectURL(b);
+          return tocarAudio(c, url, t0).then(function () { URL.revokeObjectURL(url); });
+        });
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          var k = ERRO_VOZ[j && j.erro] || (r.status === 401 ? 'vozesEntrar' : null);
+          falhou(c, k ? t(k) : t('vozesErrOutro', { c: (j && j.erro) || r.status }));
+        });
+      }, function () { falhou(c, t('vozesErrOutro', { c: 'rede' })); });
+  }
+  $('#vozes-ouvir').onclick = function () {
+    if (VZ.tocando || !VZ.dados) return;
+    var marcadas = [].slice.call(document.querySelectorAll('#vozes-lista input[name=voz]:checked'));
+    if (!marcadas.length) { avisoVozes(t('vozesMarque')); return; }
+    var texto = $('#vozes-texto').value.trim().slice(0, 500);
+    var precisaTexto = marcadas.some(function (i) { return !/^kokoro:/.test(i.value); });
+    if (precisaTexto && !texto) { avisoVozes(t('vozesSemTexto')); return; }
+    avisoVozes(vozesAparelho().some(function (x) { return /^pt\b/i.test(x.lang); }) ? '' : t('vozesSemPt'));
+    var frase = $('#vozes-frase').value, vel = Number($('#vozes-velocidade').value) || 1;
+    $('#vozes-cartoes').textContent = '';
+    var fila = marcadas.map(function (i) { return { valor: i.value, c: cartao(i.value, i.parentNode.textContent) }; });
+    VZ.tocando = true; VZ.parado = false; $('#vozes-ouvir').disabled = true;
+    // uma de cada vez, na ordem da lista: dá para comparar de ouvido
+    fila.reduce(function (p, x) {
+      return p.then(function () {
+        if (VZ.parado) { x.c.dataset.estado = 'parado'; x.c.querySelector('.voz-tempo').textContent = ''; return; }
+        var tipo = x.valor.split(':')[0], id = x.valor.slice(tipo.length + 1);
+        if (tipo === 'kokoro') {
+          x.c.querySelector('.voz-origem').textContent = t('vozesOrigemNossa');
+          var arq = VZ.dados.arquivo.replace('{voz}', id).replace('{frase}', frase).replace('{vel}', String(vel));
+          return tocarAudio(x.c, arq, performance.now());
+        }
+        if (tipo === 'aparelho') { x.c.querySelector('.voz-origem').textContent = t('vozesOrigemAparelho'); return tocarAparelho(x.c, id, texto, vel); }
+        return tocarPaga(x.c, id, texto);
+      });
+    }, Promise.resolve()).then(function () { VZ.tocando = false; $('#vozes-ouvir').disabled = false; });
+  };
+  aplicarIdioma(); montarEscolha(); mostrarAbas(); carregarVozes();
   document.querySelectorAll('.idiomas button').forEach(function (b) { var antes = b.onclick; b.onclick = function () { antes.call(b); montarEscolha(); }; });
 })();
 </script>
