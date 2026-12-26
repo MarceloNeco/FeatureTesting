@@ -41,7 +41,7 @@
   // carga dupla (o arquivo incluído duas vezes na mesma página): fica o primeiro, sem erro
   if (global.MotorAudio && global.MotorAudio.versao) return;
 
-  var VERSION = '0.8.0';
+  var VERSION = '0.9.0';
   var RATE = 16000;            // o porteiro só aceita WAV 16 kHz, mono, 16 bits (F0-6)
   var FRAME = 480;             // 30 ms a 16 kHz: o tamanho da janela que mede o volume
   var FRAME_MS = 30;
@@ -60,6 +60,8 @@
     minPieceMs: 4000,          // pedaço menor que isso se junta ao seguinte (menos o último)
     minSpeechMs: 160,          // menos fala que isso: o pedaço nem vai ao porteiro
     tailMs: 400,               // depois do ✓ OK, grava mais um pouco para não cortar a última palavra
+    tailMaxMs: 1500,           // F9-3: se a pessoa ainda fala depois do OK, segue até 450 ms sem fala, no máximo isto
+    liveFirstRetryMs: 1000,    // F9-4: ao vivo recusado na abertura: tenta de novo uma vez depois disso
     noSignalMs: 2000,          // sem nenhum som do microfone nesse tempo: "sem-som"
     pieceTimeoutMs: 20000,     // espera máxima por pedaço no porteiro
     maxRetryWaitMs: 10000,     // espera máxima antes de tentar de novo um pedaço
@@ -82,6 +84,8 @@
     localMinSpeed: 3,          // F2d-17: aparelho que lê menos de 3 s de fala por segundo de cálculo para de reler a frase
     hedgeMs: 5000,             // F2-10: pedaço sem resposta em 5 s vai de novo; vale a cópia que voltar primeiro
     tidyMs: 3000,              // F3-6: a arrumação por IA tem 3 s; depois disso fica o texto como foi falado
+    tidyPartWords: 60,         // F9-8: texto maior que isso vai à arrumação em partes (cada uma no prazo de sempre)
+    tidyMaxParts: 6,           // F9-8: no máximo tantas partes ao mesmo tempo (texto maior: partes maiores)
     tidyMinWords: 6,           // F3-7: menos palavras que isso não vai para a arrumação (nada a arrumar; economiza cota)
     undoMs: 30000              // F3-8: o "↩ Como eu falei" fica 30 s (ou até a pessoa digitar)
   };
@@ -170,9 +174,9 @@
       en: ['The on-device model stopped responding.', 'What already appeared was kept. Try the lighter model or the normal service.'],
       es: ['El modelo que funciona en el dispositivo dejó de responder.', 'Lo que ya apareció se quedó. Prueba el modelo más ligero o el servicio normal.'] },
     'ao-vivo-reserva': {
-      pt: ['O palavra por palavra não está disponível agora.', 'Segui no frase a frase: o texto aparece a cada frase.'],
-      en: ['Word by word is not available right now.', 'Switched to sentence by sentence: text appears after each sentence.'],
-      es: ['Palabra por palabra no está disponible ahora.', 'Seguí en frase a frase: el texto aparece tras cada frase.'] },
+      pt: ['O ditado palavra por palavra não está disponível agora.', 'Segui no frase a frase: o texto aparece a cada frase.'],
+      en: ['Word-by-word dictation is not available right now.', 'Switched to sentence by sentence: text appears after each sentence.'],
+      es: ['El dictado palabra por palabra no está disponible ahora.', 'Seguí en frase a frase: el texto aparece tras cada frase.'] },
     'reserva-aparelho': {
       pt: ['A cota de hoje do ao vivo acabou ou ele caiu.', 'Seguindo pelo seu computador: o texto aparece a cada frase.'],
       en: ['Today\'s live quota ran out or it dropped.', 'Continuing on your computer: text appears after each sentence.'],
@@ -350,6 +354,23 @@
     this.frames = []; this.levels = []; this.speechMs = 0; this.silenceMs = 0;
     this.count++;
     this.onPiece(piece);
+  };
+
+  // ---------- F9-3: o fim da fala depois do OK ----------
+  // Quem toca no OK ainda terminando a palavra perdia o fim (U34, EaglePlanONE 20/Dez/2026). Depois do OK o motor segue
+  // gravando até haver uma pausa curta (phrasePauseMs) sem fala, no mínimo tailMs e no máximo tailMaxMs.
+  function Tail(t) { this.t = t; this.lastSpeech = 0; this.minAt = 0; this.maxAt = 0; }
+  Tail.prototype.hear = function (s) { if (s.length && rms(s, 0, s.length) >= this.t.speechLevel) this.lastSpeech = now(); };
+  // devolve quantos ms esperar no máximo; 'pausa' (tela escondida, fim do arquivo) fecha na hora
+  Tail.prototype.start = function (why) {
+    var n = now();
+    if (why === 'pausa') { this.minAt = this.maxAt = n; return 0; }
+    this.minAt = n + this.t.tailMs; this.maxAt = n + Math.max(this.t.tailMs, this.t.tailMaxMs || 0);
+    return this.maxAt - n;
+  };
+  Tail.prototype.over = function () {
+    var n = now();
+    return !!this.minAt && n >= this.minAt && (n >= this.maxAt || n - this.lastSpeech >= this.t.phrasePauseMs);
   };
 
   // ---------- o porteiro ----------
@@ -810,6 +831,33 @@
     }).then(function (j) { return j || { resultado: 'falhou' }; }, function () { return { resultado: 'falhou' }; });
     return Promise.race([call, deadline]).then(function (j) { clearTimeout(timer); return j; });
   }
+  // F9-8: texto longo passa do prazo de 3 s da central (158 palavras, 18 e 20/Dez/2026). Ele vai em partes de até
+  // tidyPartWords palavras, todas ao mesmo tempo (no máximo tidyMaxParts; texto maior: partes maiores), cortadas no fim de
+  // frase mais perto do tamanho ideal sem passar do limite; frase maior que o limite é cortada num espaço.
+  function splitForTidy(texto) {
+    var t = config.tempos, words = String(texto || '').trim().split(/\s+/).filter(Boolean), W = words.length, i;
+    if (W <= t.tidyPartWords) return [words.join(' ')];
+    var ends = [];
+    for (i = 0; i < W - 1; i++) if (/[.!?…;:]["'”’)\]]*$/.test(words[i])) ends.push(i + 1);   // corte depois desta palavra
+    function cutsFor(cap) {
+      var cuts = [], prev = 0;
+      while (W - prev > cap) {
+        var left = W - prev, ideal = prev + left / Math.ceil(left / cap), best = -1, dist = Infinity;
+        for (i = 0; i < ends.length; i++) {
+          if (ends[i] <= prev || ends[i] > prev + cap) continue;
+          if (Math.abs(ends[i] - ideal) < dist) { best = ends[i]; dist = Math.abs(ends[i] - ideal); }
+        }
+        if (best < 0) best = prev + cap;   // frase maior que o limite: corta num espaço
+        cuts.push(best); prev = best;
+      }
+      return cuts;
+    }
+    var cap = Math.max(t.tidyPartWords, Math.ceil(W / t.tidyMaxParts)), cuts = cutsFor(cap);
+    while (cuts.length + 1 > t.tidyMaxParts) { cap = Math.ceil(cap * 1.1); cuts = cutsFor(cap); }
+    var parts = [], from = 0;
+    cuts.concat([W]).forEach(function (c) { parts.push(words.slice(from, c).join(' ')); from = c; });
+    return parts;
+  }
   function dictateTidy(opts) {
     var idioma = lang(opts.idioma), started = 0;
     var onState = opts.aoEstado || function () {}, onFinal = opts.aoFinal || function () {};
@@ -829,12 +877,20 @@
       if (countWords(texto) < config.tempos.tidyMinWords) { r.arrumacao = 'curto'; return Promise.resolve(release(r)); }
       tidying = true; started = Date.now();
       emit('arrumando');
-      return tidyRequest(texto, idioma).then(function (j) {
-        var res = j && TIDY_RESULTS[j.resultado] ? j.resultado : 'falhou';
-        if (res === 'ok' && !(typeof j.texto === 'string' && j.texto.trim())) res = 'falhou';
+      var parts = splitForTidy(texto);
+      return Promise.all(parts.map(function (p) { return tidyRequest(p, idioma); })).then(function (js) {
+        var outs = [], results = [], oks = 0;
+        js.forEach(function (j, i) {
+          var res = j && TIDY_RESULTS[j.resultado] ? j.resultado : 'falhou';
+          if (res === 'ok' && !(typeof j.texto === 'string' && j.texto.trim())) res = 'falhou';
+          results.push(res);
+          if (res === 'ok') { oks++; outs.push(j.texto.trim()); } else outs.push(parts[i]);
+        });
+        // todas arrumadas: ok; algumas: parcial (a que falhou fica como foi falada); nenhuma: o motivo da primeira
+        var res = oks === parts.length ? 'ok' : oks ? 'parcial' : results[0];
         r.arrumacao = res;
-        if (res === 'ok') r.texto = j.texto.trim();
-        log('arrumar', { resultado: res, ms: Date.now() - started });
+        if (oks) r.texto = parts.length === 1 ? outs[0] : outs.join(' ');
+        log('arrumar', { resultado: res, partes: parts.length, ms: Date.now() - started });
         return release(r);
       });
     }
@@ -878,7 +934,7 @@
     // houver, senão o frase a frase do porteiro. A pessoa não escolhe serviço.
     if (opts.automatico) opts = Object.assign({}, opts, { aoVivo: true, provedor: undefined });
     if (opts.aoVivo) return dictateLive(opts);
-    var t = config.tempos;
+    var t = config.tempos, tail = new Tail(config.tempos);   // F9-3
     var idioma = lang(opts.idioma);
     var maxMs = (opts.maxSegundos || t.maxSeconds) * 1000;
     var onState = opts.aoEstado || function () {};
@@ -907,7 +963,7 @@
       cancelar: cancel,
       tentarDeNovo: function () {
         if (!finished || cancelled) return Promise.resolve(null);
-        setState('transcrevendo');
+        if (handle.estado !== 'transcrevendo') setState('transcrevendo');
         return queue.retryFailed().then(deliver);
       },
       // o último ditado, para ouvir de volta (F1-16): só na memória, enquanto a página está aberta
@@ -960,8 +1016,8 @@
       }
       var s = resampler.push(chunk);
       recorded.push(s); recordedLen += s.length;   // nada que já chegou é descartado (P2)
-      cutter.push(s);
-      if (stopping && stopAt && now() >= stopAt) endCapture();
+      cutter.push(s); tail.hear(s);
+      if (stopping && tail.over()) endCapture();
     }
 
     function finish(why) {
@@ -973,11 +1029,12 @@
         return Promise.resolve(deliverEmpty());
       }
       stopping = true;
-      // grava mais um pouco (P2) e fecha no máximo em tailMs + 300 ms, mesmo se o áudio parar de chegar
-      stopAt = now() + (why === 'pausa' ? 0 : t.tailMs);
+      // grava mais um pouco (P2, F9-3) e fecha no máximo em tailMaxMs + 300 ms, mesmo se o áudio parar de chegar
+      var wait = tail.start(why);
+      setState('transcrevendo');   // F9-3/F9-5: o OK responde na hora, mesmo gravando o fim da fala
       return new Promise(function (resolve) {
         handle._resolve = resolve;
-        setTimeout(endCapture, (why === 'pausa' ? 0 : t.tailMs) + 300);
+        setTimeout(endCapture, wait + 300);
       });
     }
 
@@ -986,7 +1043,7 @@
       finished = true;
       stopCapture();
       cutter.close('fim');
-      setState('transcrevendo');
+      if (handle.estado !== 'transcrevendo') setState('transcrevendo');
       queue.done().then(deliver).then(function (r) { if (handle._resolve) handle._resolve(r); });
     }
 
@@ -1067,7 +1124,7 @@
   function joinText(a, b) { return a && b ? (a + ' ' + b).replace(/\s+/g, ' ').trim() : (a || b || ''); }
 
   function dictateLive(opts) {
-    var t = config.tempos;
+    var t = config.tempos, tail = new Tail(config.tempos);   // F9-3
     var idioma = lang(opts.idioma);
     var maxMs = Math.min(opts.maxSegundos || t.liveMaxSeconds, t.liveMaxSeconds) * 1000;
     var onState = opts.aoEstado || function () {};
@@ -1090,6 +1147,8 @@
     var quietFallback = false;   // F4-5: o porteiro disse que este app é frase a frase
     // F2e-10: o servidor da central vive no máximo 150 s e é dividido entre conexões; se ele some no meio, reabre
     var readyAt = 0, dropAt = 0, reopens = 0, reopening = false, reopenTimer = null, closeAfterReplay = false;
+    // F9-4: em 18 e 20/Dez/2026 a central recusou metade das aberturas, ao acaso; uma segunda tentativa costuma abrir
+    var firstRetries = 0, retrying = false, retryTimer = null;
 
     var handle = {
       estado: 'preparando', aoVivo: true,
@@ -1155,6 +1214,7 @@
         quotaNotice(m, idioma, function (n) { try { onState(handle.estado, n); } catch (e) { /* idem */ } });
         for (var i = 0; i < queued.length; i++) sendAudio(queued[i]);
         queued = []; queuedMs = 0;
+        if (retrying) { retrying = false; clearTimeout(retryTimer); retryTimer = null; if (closeAfterReplay) { closeAfterReplay = false; askClose(); } }
       } else if (m.tipo === 'parcial') { provisional = String(m.texto || ''); notify(); }
       else if (m.tipo === 'final') {
         confirmed = joinText(confirmed, String(m.texto || '').trim()); provisional = ''; notify();
@@ -1176,10 +1236,44 @@
       // comparando serviços (semReserva), não troca de modo: o resultado tem de ser do serviço pedido (F2c-4)
       // F2e-2: com modelo no aparelho, qualquer falha do serviço (cota, login, queda) segue por ele, sem perder nada
       if (reopening) { reopenFailed(); return; }
+      // F9-4: recusado na abertura (sem erro dito pela central): mais uma tentativa depois de 1 s, com o áudio guardado
+      if (!ready && !retrying && t.liveFirstRetryMs > 0 && firstRetries < 1 && !cancelled && (!finished || stopping) && !quietFallback &&
+          (!fatal || fatal.codigo === 'ao-vivo-indisponivel')) {
+        firstRetries++; retrying = true; fatal = null; endReason = null;   // a recusa dita pela central não pode valer para a conexão nova
+        log('ao-vivo-tentar-de-novo', { ms: now() - t0 });
+        retryTimer = setTimeout(function () {
+          retryTimer = null;
+          if (cancelled || phrases || delivered) return;
+          var sock = connect();
+          if (!sock) { onRetryFailed(); return; }
+          ws = sock; wsClosed = false;
+          // abriu e não ficou pronta: espera no máximo o mesmo que a reabertura, depois frase a frase
+          retryTimer = setTimeout(function () {
+            retryTimer = null;
+            if (!retrying || sock !== ws) return;
+            try { sock.onclose = null; sock.close(); } catch (e) { /* já fechado */ }
+            onRetryFailed();
+          }, t.liveReopenWaitMs);
+        }, t.liveFirstRetryMs);
+        return;
+      }
+      if (retrying) { onRetryFailed(); return; }
       if (!ready && !finished && !opts.semReserva && (reserve || !fatal || fatal.codigo === 'ao-vivo-indisponivel')) { fallBack(); return; }
       if (ready && canReopen()) { reopen(); return; }
       if (ready && reserveMidway()) { fallBack(true); return; }
       if (!endReason && !fatal && !cancelled) fatal = makeError(ready ? 'ao-vivo-caiu' : 'ao-vivo-indisponivel', idioma);
+      if (!finished) { finished = true; stopCapture(); }
+      deliver();
+    }
+    // F9-4: a segunda abertura também falhou: o caminho de antes (frase a frase com o aviso, ou o erro)
+    function onRetryFailed() {
+      retrying = false; wsClosed = true;
+      if (!opts.semReserva && (reserve || !fatal || fatal.codigo === 'ao-vivo-indisponivel')) {
+        closeAfterReplay = false;
+        fallBack();   // já parou (OK durante a espera): fallBack fecha e entrega
+        return;
+      }
+      if (!fatal && !cancelled) fatal = makeError('ao-vivo-indisponivel', idioma);
       if (!finished) { finished = true; stopCapture(); }
       deliver();
     }
@@ -1284,8 +1378,8 @@
         }
       }
       var s = resampler.push(chunk);
-      recorded.push(s); recordedLen += s.length;
-      if (phrases) { phrases.cutter.push(s); if (stopping && stopAt && now() >= stopAt) endCapture(); return; }
+      recorded.push(s); recordedLen += s.length; tail.hear(s);
+      if (phrases) { phrases.cutter.push(s); if (stopping && tail.over()) endCapture(); return; }
       var level = rms(s, 0, s.length);
       if (level >= t.liveStallLevel) lastVoiceAt = now();
       if (++frameCount % 2 === 0) { try { onVolume(levelOf(level)); } catch (e) { /* idem */ } }
@@ -1294,7 +1388,7 @@
       if (finished || phrases) return;
       // erro de verdade (login, plano…) para a gravação; "indisponível" antes de começar vira frase a frase (fallBack)
       if (fatal && !stopping && !reserve && (ready || opts.semReserva || fatal.codigo !== 'ao-vivo-indisponivel')) { finished = true; stopCapture(); closeSocket(); }
-      if (stopping && stopAt && now() >= stopAt) endCapture();
+      if (stopping && tail.over()) endCapture();
     }
 
     function finish(why) {
@@ -1307,10 +1401,11 @@
         return Promise.resolve(r0);
       }
       stopping = true;
-      stopAt = now() + (why === 'pausa' ? 0 : t.tailMs);
+      var wait = tail.start(why);
+      setState('transcrevendo');   // F9-3/F9-5: o OK responde na hora, mesmo gravando o fim da fala
       return new Promise(function (resolve) {
         resolveStop = resolve;
-        setTimeout(endCapture, (why === 'pausa' ? 0 : t.tailMs) + 300);
+        setTimeout(endCapture, wait + 300);
       });
     }
     function fallBack(midway) {
@@ -1346,7 +1441,7 @@
       stopCapture();
       if (phrases) {
         phrases.cutter.close('fim');
-        setState('transcrevendo');
+        if (handle.estado !== 'transcrevendo') setState('transcrevendo');
         phrases.queue.done().then(function () {
           if (delivered || cancelled) return;
           delivered = true;
@@ -1362,8 +1457,8 @@
         return;
       }
       pushPcm(new Float32Array(0), true);
-      setState('transcrevendo');
-      if (reopening) { closeAfterReplay = true; return; }   // F2e-10: fecha depois que a conexão nova receber o áudio
+      if (handle.estado !== 'transcrevendo') setState('transcrevendo');
+      if (reopening || retrying) { closeAfterReplay = true; return; }   // F2e-10, F9-4: fecha depois que a conexão nova receber o áudio
       askClose();
     }
     function askClose() {
@@ -1415,7 +1510,7 @@
         try { onState('confirmar-cancelar', makeError('confirmar-cancelar', idioma)); } catch (e) { /* idem */ }
         return false;
       }
-      clearTimeout(cancelTimer); clearTimeout(maxTimer); clearTimeout(noSignalTimer); clearTimeout(endTimer); clearTimeout(reopenTimer);
+      clearTimeout(cancelTimer); clearTimeout(maxTimer); clearTimeout(noSignalTimer); clearTimeout(endTimer); clearTimeout(reopenTimer); clearTimeout(retryTimer);
       cancelled = true; finished = true;
       stopCapture(); closeSocket();
       recorded = []; recordedLen = 0; confirmed = ''; provisional = '';
@@ -1433,7 +1528,7 @@
   // está aberta, o modelo relê o áudio dela a cada pouco e o texto provisório vai crescendo. Um cálculo por vez: aparelho
   // lento só relê menos vezes, nunca acumula fila.
   function dictateLocal(opts) {
-    var t = config.tempos;
+    var t = config.tempos, tail = new Tail(config.tempos);   // F9-3
     var idioma = lang(opts.idioma);
     var maxMs = (opts.maxSegundos || t.maxSeconds) * 1000;
     var model = opts.local;
@@ -1506,8 +1601,9 @@
       }
       var s = resampler.push(chunk);
       recorded.push(s); recordedLen += s.length; seen += s.length;
-      cutter.push(s);
+      cutter.push(s); tail.hear(s);
       pump();
+      if (stopping && tail.over()) endCapture();
     }
 
     // um cálculo por vez: primeiro as frases fechadas (texto firme), depois a releitura da frase aberta
@@ -1575,9 +1671,11 @@
         return Promise.resolve(r0);
       }
       stopping = true;
+      var wait = tail.start(why);
+      setState('transcrevendo');   // F9-3/F9-5: o OK responde na hora, mesmo gravando o fim da fala
       return new Promise(function (resolve) {
         resolveStop = resolve;
-        setTimeout(endCapture, why === 'pausa' ? 0 : t.tailMs);
+        setTimeout(endCapture, wait + 300);
       });
     }
     function endCapture() {
@@ -1585,7 +1683,7 @@
       finished = true;
       stopCapture();
       cutter.close('fim');
-      setState('transcrevendo');
+      if (handle.estado !== 'transcrevendo') setState('transcrevendo');
       after();
     }
     function deliver() {
@@ -1749,17 +1847,23 @@
           ouvindo: 'Ouvindo', finalizando: 'Finalizando a transcrição', descartado: 'Descartado.',
           entrarTitulo: 'Para ditar, entre com a conta da plataforma.', entrar: 'Entrar com Google',
           aviso: 'O áudio pode ser processado fora do Brasil e não fica guardado.', entendi: 'Entendi',
-          arrumando: 'Arrumando o texto…', comoFalei: '↩ Como eu falei', semArrumacao: 'Texto sem arrumação' },
+          arrumando: 'Arrumando o texto…', comoFalei: '↩ Como eu falei', semArrumacao: 'Texto sem arrumação',
+          sem_prazo: 'Texto sem arrumação: a IA demorou.', sem_falhou: 'Texto sem arrumação: a IA não respondeu.',
+          sem_fiscal: 'Texto sem arrumação: a arrumação mudaria o sentido.' },
     en: { ditar: 'Dictate by voice', ok: 'Finish dictation', cancelar: 'Discard dictation', abrindo: 'Opening the microphone…',
           ouvindo: 'Listening', finalizando: 'Finishing the transcription', descartado: 'Discarded.',
           entrarTitulo: 'To dictate, sign in with the platform account.', entrar: 'Sign in with Google',
           aviso: 'Audio may be processed outside Brazil and is not stored.', entendi: 'Got it',
-          arrumando: 'Tidying up the text…', comoFalei: '↩ As I said it', semArrumacao: 'Text not tidied up' },
+          arrumando: 'Tidying up the text…', comoFalei: '↩ As I said it', semArrumacao: 'Text not tidied up',
+          sem_prazo: 'Text not tidied up: the AI took too long.', sem_falhou: 'Text not tidied up: the AI did not answer.',
+          sem_fiscal: 'Text not tidied up: tidying would change the meaning.' },
     es: { ditar: 'Dictar por voz', ok: 'Terminar el dictado', cancelar: 'Descartar el dictado', abrindo: 'Abriendo el micrófono…',
           ouvindo: 'Escuchando', finalizando: 'Terminando la transcripción', descartado: 'Descartado.',
           entrarTitulo: 'Para dictar, entra con la cuenta de la plataforma.', entrar: 'Entrar con Google',
           aviso: 'El audio puede procesarse fuera de Brasil y no se guarda.', entendi: 'Entendido',
-          arrumando: 'Ordenando el texto…', comoFalei: '↩ Como lo dije', semArrumacao: 'Texto sin ordenar' }
+          arrumando: 'Ordenando el texto…', comoFalei: '↩ Como lo dije', semArrumacao: 'Texto sin ordenar',
+          sem_prazo: 'Texto sin ordenar: la IA tardó.', sem_falhou: 'Texto sin ordenar: la IA no respondió.',
+          sem_fiscal: 'Texto sin ordenar: ordenarlo cambiaría el sentido.' }
   };
   var PRIVACY_KEY = 'motor-audio:aviso-uso';
   var activeButton = null;   // um ditado por vez na página: tocar outro 🎤 termina o primeiro
@@ -1770,7 +1874,7 @@
   // O estilo do botão padrão. motor-audio.css é a cópia deste texto, para apps cuja política de segurança barra
   // <style> criado pelo script (configurar({ estilo: false })); o teste confere que os dois são iguais.
   var STYLE_CSS =
-    '.ma-barra{display:flex;align-items:center;gap:8px;margin:4px 0;min-height:40px;font:14px/1.3 system-ui,sans-serif}' +
+    '.ma-barra{display:flex;flex-wrap:wrap;row-gap:0;align-items:center;gap:8px;margin:4px 0;min-height:40px;font:14px/1.3 system-ui,sans-serif}' +
     '.ma-b{width:40px;height:40px;flex:0 0 40px;border-radius:50%;border:1px solid #9aa7b8;background:transparent;color:inherit;cursor:pointer;line-height:1;padding:0;display:inline-flex;align-items:center;justify-content:center}' +
     '.ma-b svg{width:var(--ma-icone,20px);height:var(--ma-icone,20px);display:block}' +
     '.ma-b.ma-ativo{background:#2563eb;color:#fff;border-color:#2563eb}' +
@@ -1781,7 +1885,11 @@
     '.ma-pontos i:nth-child(2){animation-delay:.2s}.ma-pontos i:nth-child(3){animation-delay:.4s}' +
     '@keyframes ma-ponto{0%,100%{opacity:.2}50%{opacity:1}}' +
     '@media (prefers-reduced-motion:reduce){.ma-pontos i{animation:none;opacity:.6}}' +
-    '.ma-cinza{color:#64748b}';
+    '.ma-cinza{color:#64748b}' +
+    '.ma-b:disabled{cursor:default;opacity:.7}.ma-b .ma-pontos i{margin:0 1px}' +
+    '.ma-aviso{flex:1 1 100%;order:3;font-size:12px;font-weight:400;color:#b42318}.ma-aviso:empty{display:none}.ma-aviso.ma-leve{color:#64748b}' +
+    '.ma-ondas{display:inline-flex;align-items:center;gap:2px;height:18px;margin-right:6px;vertical-align:middle}' +
+    '.ma-ondas i{display:block;width:3px;height:3px;border-radius:2px;background:currentColor}';
 
   // F4-12 (dono, 09/Dez/2026): microfone em cápsula, de traço fino, na cor do texto; ditando, um quadrado cheio de
   // parar (muda a forma, não só a cor). Desenhados aqui, sem biblioteca. aria-hidden: o nome do botão vem do aria-label.
@@ -1818,14 +1926,17 @@
     var mic = document.createElement('button'); mic.type = 'button'; mic.className = 'ma-b';
     var x = document.createElement('button'); x.type = 'button'; x.className = 'ma-b ma-x'; x.innerHTML = ICONS.close;
     var line = document.createElement('span'); line.className = 'ma-linha'; line.setAttribute('aria-live', 'polite');
-    bar.appendChild(mic); bar.appendChild(x); bar.appendChild(line);
+    // F9-2: o aviso do motor numa linha própria, abaixo dos botões (o CSS a põe na largura toda)
+    var aviso = document.createElement('span'); aviso.className = 'ma-aviso'; aviso.setAttribute('aria-live', 'polite');
+    var avisoLeve = document.createElement('span'); avisoLeve.className = 'ma-aviso ma-leve'; avisoLeve.setAttribute('aria-live', 'polite');
+    bar.appendChild(mic); bar.appendChild(x); bar.appendChild(line); bar.appendChild(aviso); bar.appendChild(avisoLeve);
     var anchor = opts.depois || field;
     anchor.parentNode.insertBefore(bar, anchor.nextSibling);
 
     var h = null, state = 'parado', notice = null, pending = false, restore = null, discarded = false;
     // F3-10: o campo pede a arrumação pelo atributo data-ditado-arrumar (ou o app passa { arrumar: true })
     var tidyOn = opts.arrumar != null ? !!opts.arrumar : field.hasAttribute('data-ditado-arrumar');
-    var undo = null, undoTimer = null, tidyNote = false;   // F3-8: "↩ Como eu falei"; F3-6: "Texto sem arrumação"
+    var undo = null, undoTimer = null, tidyNote = false;   // F3-8: "↩ Como eu falei"; F3-6/F9-7: "Texto sem arrumação" e o motivo
     function dropUndo() { undo = null; clearTimeout(undoTimer); }
     // onde estava o cursor no campo: tocar no 🎤 tira o foco do campo, então guardamos antes
     var lastSel = null;
@@ -1835,7 +1946,30 @@
     function onType(e) { if (e.isTrusted && (undo || tidyNote)) { dropUndo(); tidyNote = false; if (!h) render(); } }
     field.addEventListener('input', onType);
     mic.addEventListener('mousedown', function (e) { if (document.activeElement === field) e.preventDefault(); });
+    // F9-1: ondas que seguem o volume da voz; com "reduzir movimento" ficam paradas
+    var waves = null, lastWave = 0, BAR_SHAPE = [0.55, 0.8, 1, 0.8, 0.55];
+    var reduced = false; try { reduced = !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { reduced = false; }
+    function wavesEl() {
+      if (!waves) {
+        waves = document.createElement('span'); waves.className = 'ma-ondas'; waves.setAttribute('aria-hidden', 'true');
+        for (var i = 0; i < 5; i++) { var b = document.createElement('i'); b.style.height = reduced ? '8px' : '3px'; waves.appendChild(b); }
+      }
+      return waves;
+    }
+    function onVol(v) {
+      if (opts.aoVolume) { try { opts.aoVolume(v); } catch (e) { /* erro do app não derruba o motor */ } }
+      if (reduced || !waves || state !== 'ouvindo') return;
+      var t1 = Date.now(); if (t1 - lastWave < 50) return; lastWave = t1;
+      for (var i = 0; i < waves.children.length; i++) waves.children[i].style.height = (3 + 15 * Math.max(0, Math.min(1, v)) * BAR_SHAPE[i]).toFixed(1) + 'px';
+    }
+    // F9-5: do OK até o texto final, o botão mostra que está terminando e não aceita outro toque
+    function busy() {
+      mic.disabled = true; mic.setAttribute('data-estado', 'parando');
+      mic.innerHTML = '<span class="ma-pontos" aria-hidden="true"><i></i><i></i><i></i></span>';
+      mic.title = ui('finalizando'); mic.setAttribute('aria-label', ui('finalizando'));
+    }
     function idle() {
+      mic.disabled = false;
       mic.innerHTML = config.icone || ICONS.mic; mic.setAttribute('data-estado', 'parado'); mic.title = ui('ditar'); mic.setAttribute('aria-label', ui('ditar'));
       x.title = ui('cancelar'); x.setAttribute('aria-label', ui('cancelar'));
       mic.classList.remove('ma-ativo'); bar.classList.remove('ma-ligado');
@@ -1845,18 +1979,19 @@
       if (dots) { var d = document.createElement('span'); d.className = 'ma-pontos'; d.innerHTML = '<i></i><i></i><i></i>'; line.appendChild(d); }
       if (action) { var b = document.createElement('button'); b.type = 'button'; b.textContent = action.rotulo; b.onclick = action.fazer; line.appendChild(b); }
     }
-    function showGrey(txt) { line.textContent = ''; var g = document.createElement('span'); g.className = 'ma-cinza'; g.textContent = txt; line.appendChild(g); }
+    function setAviso(txt) { aviso.textContent = txt || ''; }
     function render() {
       var n = notice ? notice.motivo + ' ' + notice.oQueFazer : '';
+      setAviso(n);
       if (state === 'preparando') showLine(ui('abrindo'));
-      else if (state === 'ouvindo') showLine(n || ui('ouvindo'), pending);
+      else if (state === 'ouvindo') { showLine(ui('ouvindo'), pending); line.insertBefore(wavesEl(), line.firstChild); }
       else if (state === 'transcrevendo') showLine(ui('finalizando'), true);
       else if (state === 'arrumando') showLine(ui('arrumando'), true);
       else if (state === 'cancelado') showLine(ui('descartado'));
-      else if (state === 'erro') showLine(n);
-      else if (!n && undo) showLine('', false, { rotulo: ui('comoFalei'), fazer: undo });
-      else if (!n && tidyNote) showGrey(ui('semArrumacao'));
-      else showLine(n);
+      else if (undo) showLine('', false, { rotulo: ui('comoFalei'), fazer: undo });   // F9-2: o aviso tem linha própria
+      else showLine('');
+      // F9-7: o motivo da falta de arrumação tem linha própria, também quando há aviso vermelho (frase a frase, muito longo)
+      avisoLeve.textContent = tidyNote && !undo && !/^(preparando|ouvindo|transcrevendo|arrumando|cancelado)$/.test(state) ? (ui('sem_' + tidyNote) || ui('semArrumacao')) : '';
     }
 
     function start() {
@@ -1903,11 +2038,14 @@
             setTimeout(function () { if (notice === extra) { notice = null; render(); } }, config.tempos.cancelArmMs);
             return;
           }
+          if (opts.aoEstado) { try { opts.aoEstado(s, extra); } catch (e) { /* erro do app não derruba o motor */ } }
           if (s !== state) { state = s; if (s !== 'ouvindo') notice = null; }
           if (extra) notice = extra;
+          if (s === 'transcrevendo' || s === 'arrumando') busy();
           if (s === 'erro' && extra && extra.codigo === 'entrar') session.sair();
           render();
         },
+        aoVolume: function (v) { if (!discarded) onVol(v); },
         aoTrecho: function (txt, info) {
           if (discarded) return;
           var prov = info && info.provisorio ? info.provisorio : '';
@@ -1921,11 +2059,11 @@
           h = null; if (activeButton === api) activeButton = null;
           idle();
           if (r && r.erro) { state = 'erro'; notice = r.erro; }
-          else if (r && r.arrumacao === 'ok' && r.textoFalado) {
+          else if (r && (r.arrumacao === 'ok' || r.arrumacao === 'parcial') && r.textoFalado) {
             var spoken = r.textoFalado;
             undo = function () { dropUndo(); put(spoken); render(); };
             undoTimer = setTimeout(function () { undo = null; if (!h) render(); }, config.tempos.undoMs);
-          } else if (r && (r.arrumacao === 'prazo' || r.arrumacao === 'falhou' || r.arrumacao === 'fiscal')) tidyNote = true;
+          } else if (r && (r.arrumacao === 'prazo' || r.arrumacao === 'falhou' || r.arrumacao === 'fiscal')) tidyNote = r.arrumacao;
           render();
           if (opts.aoFinal) { try { opts.aoFinal(txt, r); } catch (e) { /* erro do app não derruba o motor */ } }
         }
@@ -1964,7 +2102,7 @@
 
   // F4-17: um só vigia para a página. Campo ligado que saiu da página perde o 🎤; com ligarCampos({ vigiar: true }),
   // campo novo com data-ditado ganha o 🎤 sozinho. Só olha a lista dos ligados e procura campos marcados: barato.
-  var bound = [], watchRoots = [], watcher = null;
+  var bound = [], watchRoots = [], watchPasses = [], watcher = null;
   function watch() {
     if (watcher || typeof global.MutationObserver !== 'function' || !global.document) return;
     watcher = new global.MutationObserver(function (list) {
@@ -1972,7 +2110,7 @@
       for (var i = 0; i < list.length && !removed; i++) removed = !!(list[i].removedNodes && list[i].removedNodes.length);
       if (removed) {
         for (var j = bound.length - 1; j >= 0; j--) if (!bound[j].field.isConnected) bound.splice(j, 1)[0].desligar();
-        watchRoots = watchRoots.filter(function (r) { return r === document || r.isConnected; });
+        for (var w = watchRoots.length - 1; w >= 0; w--) if (watchRoots[w] !== document && !watchRoots[w].isConnected) { watchRoots.splice(w, 1); watchPasses.splice(w, 1); }
       }
       if (!watchRoots.length) return;
       // só olha o que entrou (nunca a página toda): o próprio elemento ou o que ele traz dentro
@@ -1981,8 +2119,8 @@
         for (var n = 0; n < nodes.length; n++) {
           var el = nodes[n];
           if (!el || el.nodeType !== 1 || !insideWatched(el)) continue;
-          if (el.matches && el.matches(FIELD_SELECTOR)) botao(el);
-          else if (el.querySelector && el.querySelector(FIELD_SELECTOR)) bindAll(el);
+          if (el.matches && el.matches(FIELD_SELECTOR)) botao(el, passFor(el));
+          else if (el.querySelector && el.querySelector(FIELD_SELECTOR)) bindAll(el, passFor(el));
         }
       }
     });
@@ -1994,10 +2132,26 @@
     for (var i = 0; i < watchRoots.length; i++) if (watchRoots[i] === document || watchRoots[i].contains(el)) return true;
     return false;
   }
-  function bindAll(root) {
+  // as funções da área vigiada mais de dentro que contém o elemento (cada área tem as suas)
+  function passFor(el) {
+    var best = -1;
+    for (var i = 0; i < watchRoots.length; i++) {
+      var r = watchRoots[i];
+      if (r !== document && !r.contains(el)) continue;
+      if (best < 0 || watchRoots[best] === document || (r !== document && watchRoots[best].contains(r))) best = i;
+    }
+    return best < 0 ? null : watchPasses[best];
+  }
+  function bindAll(root, pass) {
     var list = root.querySelectorAll(FIELD_SELECTOR), n = 0;
-    for (var i = 0; i < list.length; i++) if (botao(list[i])) n++;
+    for (var i = 0; i < list.length; i++) if (botao(list[i], pass)) n++;
     return n;
+  }
+  // F9-6: o app passa aoFinal, aoEstado e aoVolume pelo ligarCampos; valem também para os campos que o vigia ligar
+  function passOf(opts) {
+    var p = {}, any = false;
+    ['aoFinal', 'aoEstado', 'aoVolume'].forEach(function (k) { if (typeof opts[k] === 'function') { p[k] = opts[k]; any = true; } });
+    return any ? p : null;
   }
   // ligarCampos(), ligarCampos(raiz), ligarCampos({ vigiar: true }) ou ligarCampos(raiz, { vigiar: true })
   function ligarCampos(root, opts) {
@@ -2006,8 +2160,12 @@
     opts = opts || {};
     if (typeof config.recurso === 'function') { var on = false; try { on = !!config.recurso('ditado'); } catch (e) { on = false; } if (!on) return 0; }
     root = root || document;
-    if (opts.vigiar && watchRoots.indexOf(root) < 0) { watchRoots.push(root); watch(); }
-    return bindAll(root);
+    var pass = passOf(opts);
+    if (opts.vigiar) {
+      var at = watchRoots.indexOf(root);
+      if (at < 0) { watchRoots.push(root); watchPasses.push(pass); watch(); } else if (pass) watchPasses[at] = pass;
+    }
+    return bindAll(root, pass);
   }
 
   var MotorAudio = {
