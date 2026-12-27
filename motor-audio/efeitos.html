@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>SonarONE · sons do corte de cabelo</title>
+<!-- Página para ouvir os efeitos curtos (motor-audio/docs/specs/f6-efeitos-curtos.md, F6-12). MASTER no repositório
+     motor-audio; a cópia publicada é FeatureTesting/motor-audio/efeitos.html. Sem conta, sem servidor. -->
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--txt:#1b1d22;--muted:#5d6470;--border:#d9dde3;--accent:#2f6fde;--warn:#b7791f}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#1a1d24;--txt:#e8eaee;--muted:#9aa2ae;--border:#2c313b;--accent:#6ea0ff;--warn:#f0b35a}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+main{max-width:640px;margin:0 auto;padding:16px}
+.topo{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:1.25rem;margin:0}
+h2{font-size:1rem;margin:22px 0 4px}
+p{margin:4px 0 10px;color:var(--muted);font-size:.95rem;line-height:1.4}
+.idiomas{display:flex;gap:6px;margin:12px 0}
+.idiomas button{background:none;border:1px solid var(--border);color:var(--txt);border-radius:18px;padding:8px 12px;font:inherit;font-size:.85rem;cursor:pointer}
+.idiomas button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);font-weight:600}
+.grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+[data-som]{min-height:64px;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--txt);font:inherit;font-weight:600;cursor:pointer;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+[data-som].seguro{touch-action:none}
+[data-som].ativo{border-color:var(--accent);background:var(--accent);color:#fff}
+[data-som]:disabled{opacity:.5}
+.aviso{border-left:4px solid var(--warn);padding:8px 12px;background:var(--card);border-radius:6px;color:var(--txt)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="topo"><h1 data-t="titulo"></h1><div id="mudo"></div></div>
+  <div class="idiomas" role="group" aria-label="Idioma">
+    <button type="button" data-l="pt">🇧🇷 PT</button><button type="button" data-l="en">🇺🇸 EN</button><button type="button" data-l="es">🇪🇸 ES</button>
+  </div>
+  <p data-t="silencioso"></p>
+  <p class="aviso" id="estado" role="status" hidden></p>
+  <h2 data-t="toque"></h2><p data-t="toqueComo"></p>
+  <div class="grade" id="toques"></div>
+  <h2 data-t="segure"></h2><p data-t="segureComo"></p>
+  <div class="grade" id="lacos"></div>
+</main>
+<script src="motor-audio-efeitos.js"></script>
+<script>
+(function () {
+  'use strict';
+  var T = {
+    pt: { titulo: 'Sons do corte de cabelo', silencioso: 'Aumente o volume. No iPhone, desligue o modo silencioso.', toque: 'Toque', toqueComo: 'Um som a cada toque. A tesoura tem três sons e troca sozinha.', segure: 'Segure o dedo', segureComo: 'O som continua enquanto o dedo está no botão. Dá para tocar outro junto.',
+      mudo: 'O som está desligado. Toque no alto-falante lá em cima para ligar.', falha: 'Alguns sons não carregaram. Confira a internet e abra a página de novo.', semAudio: 'Este navegador não toca sons de jogo. Tente no Chrome ou no Safari.' },
+    en: { titulo: 'Haircut sounds', silencioso: 'Turn the volume up. On iPhone, turn silent mode off.', toque: 'Tap', toqueComo: 'One sound per tap. The scissors have three sounds and switch between them.', segure: 'Press and hold', segureComo: 'The sound keeps going while your finger is on the button. You can play another one along with it.',
+      mudo: 'Sound is off. Tap the speaker at the top to turn it on.', falha: 'Some sounds did not load. Check your connection and open the page again.', semAudio: 'This browser cannot play game sounds. Try Chrome or Safari.' },
+    es: { titulo: 'Sonidos del corte de pelo', silencioso: 'Sube el volumen. En iPhone, desactiva el modo silencio.', toque: 'Toca', toqueComo: 'Un sonido con cada toque. La tijera tiene tres sonidos y cambia sola.', segure: 'Mantén el dedo', segureComo: 'El sonido sigue mientras el dedo está en el botón. Puedes tocar otro a la vez.',
+      mudo: 'El sonido está apagado. Toca el altavoz de arriba para encenderlo.', falha: 'Algunos sonidos no se cargaron. Revisa la conexión y abre la página de nuevo.', semAudio: 'Este navegador no reproduce sonidos de juego. Prueba con Chrome o Safari.' }
+  };
+  var TAP = [['scissors', 'Tesoura', 'Scissors', 'Tijera'], ['thinning-scissors', 'Tesoura de desbaste', 'Thinning scissors', 'Tijera de entresacar'], ['razor', 'Navalha', 'Razor', 'Navaja'],
+    ['water-spray', 'Borrifador', 'Water spray', 'Rociador'], ['cream-plop', 'Creme', 'Cream', 'Crema'], ['undo', 'Desfazer', 'Undo', 'Deshacer'], ['hair-fall', 'Pontas caindo', 'Falling hair', 'Puntas cayendo'],
+    ['grow-tonic', 'Tônico', 'Tonic', 'Tónico'], ['celebration', 'Comemoração', 'Celebration', 'Celebración'], ['finished-tune', 'Cabelo pronto', 'Hair ready', 'Peinado listo']];
+  var HOLD = [['clipper', 'Máquina', 'Clipper', 'Máquina'], ['dryer', 'Secador', 'Hair dryer', 'Secador'], ['flat-iron', 'Chapinha', 'Flat iron', 'Plancha'], ['comb-brush', 'Pente', 'Comb', 'Peine']];
+  var LANGS = ['pt', 'en', 'es'], $ = function (id) { return document.getElementById(id); };
+  var lang = String(navigator.language || 'pt').slice(0, 2); if (LANGS.indexOf(lang) < 0) lang = 'pt';
+  var problem = null;
+  var sons = window.__sons = MotorAudioEfeitos.criar({ app: 'teste-efeitos', base: 'sons/peluqueria/', aoMudo: paint });
+
+  function make(item, place, hold) {
+    var b = document.createElement('button'), id = item[0];
+    b.type = 'button'; b.setAttribute('data-som', id); b.disabled = true; b.names = item; if (hold) b.className = 'seguro';
+    function on() { b.classList.add('ativo'); if (hold) sons.ligar(id); else sons.tocar(id); }
+    function off() { b.classList.remove('ativo'); if (hold) sons.desligar(id); }
+    // pointerdown e não click: o click só vem quando o dedo levanta
+    if (window.PointerEvent) {
+      b.addEventListener('pointerdown', function (e) { if (e.button) return; if (hold && b.setPointerCapture) b.setPointerCapture(e.pointerId); on(); });
+      ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'].forEach(function (n) { b.addEventListener(n, off); });
+    } else {   // iPad antigo (antes do iOS 13)
+      b.addEventListener('touchstart', function (e) { e.preventDefault(); on(); });
+      ['touchend', 'touchcancel'].forEach(function (n) { b.addEventListener(n, off); });
+    }
+    b.addEventListener('keydown', function (e) { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); on(); } });
+    b.addEventListener('keyup', off); b.addEventListener('blur', off);
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    place.appendChild(b);
+  }
+  TAP.forEach(function (i) { make(i, $('toques'), false); });
+  HOLD.forEach(function (i) { make(i, $('lacos'), true); });
+
+  function each(sel, f) { Array.prototype.forEach.call(document.querySelectorAll(sel), f); }
+  function paint() {
+    var msg = problem || (sons && sons.mudo() ? 'mudo' : null);
+    $('estado').hidden = !msg; $('estado').textContent = msg ? T[lang][msg] : '';
+  }
+  function language(l) {
+    lang = l; document.documentElement.lang = l === 'pt' ? 'pt-BR' : l;
+    each('[data-t]', function (e) { e.textContent = T[l][e.getAttribute('data-t')]; });
+    each('[data-som]', function (b) { b.textContent = b.names[1 + LANGS.indexOf(l)]; });
+    each('[data-l]', function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-l') === l)); });
+    document.title = 'SonarONE · ' + T[l].titulo;
+    $('mudo').textContent = ''; sons.botaoMudo($('mudo'), { idioma: l }); paint();
+  }
+  each('[data-l]', function (b) { b.addEventListener('click', function () { language(b.getAttribute('data-l')); }); });
+  language(lang);
+
+  if (!MotorAudioEfeitos.pode()) { problem = 'semAudio'; paint(); return; }
+  sons.carregar().then(function (r) {
+    if (r.falhas.length) { problem = 'falha'; paint(); }
+    each('[data-som]', function (b) { b.disabled = r.prontos.indexOf(b.getAttribute('data-som')) < 0; });
+  });
+})();
+</script>
+</body>
+</html>
