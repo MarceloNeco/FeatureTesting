@@ -1,0 +1,20 @@
+{
+  "contract": "sound-effects/1",
+  "app": "peluqueria",
+  "sons": {
+    "scissors": { "arquivos": ["scissors-1.wav", "scissors-2.wav", "scissors-3.wav"] },
+    "thinning-scissors": { "arquivos": ["thinning-scissors.wav"] },
+    "razor": { "arquivos": ["razor.wav"] },
+    "water-spray": { "arquivos": ["water-spray.wav"] },
+    "cream-plop": { "arquivos": ["cream-plop.wav"] },
+    "undo": { "arquivos": ["undo-whoosh.wav"] },
+    "hair-fall": { "arquivos": ["hair-fall.wav"] },
+    "grow-tonic": { "arquivos": ["grow-tonic.mp3"] },
+    "celebration": { "arquivos": ["celebration.mp3"] },
+    "finished-tune": { "arquivos": ["finished-tune.mp3"] },
+    "clipper": { "arquivos": ["clipper-loop.wav"], "laco": true },
+    "dryer": { "arquivos": ["dryer-loop.wav"], "laco": true },
+    "flat-iron": { "arquivos": ["flat-iron-loop.wav"], "laco": true },
+    "comb-brush": { "arquivos": ["comb-brush-loop.wav"], "laco": true }
+  }
+}
