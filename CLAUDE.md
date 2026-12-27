@@ -74,13 +74,78 @@ Antes de qualquer alteração neste repositório, leia e siga **inteira** a dire
 Resumo do que nunca pode ser esquecido (o detalhe está na diretriz):
 
 - **Regra zero**: antes de implementar no app um requisito da diretriz que ainda não existe aqui, liste o que
-  falta e confirme com o dono. Não crie repositórios nem publique (push/Pages) sem permissão explícita.
+  falta e confirme com o dono. Não crie repositórios sem permissão explícita.
+  **Publicar é sempre autorizado** (dono, 02/Nov/2026): ao terminar e testar, faça o pull request e o merge sem
+  perguntar e conte o que mudou.
 - **Segurança**: nenhuma senha, chave de API, token ou segredo entra no código, no repositório, no chat ou em
   arquivo. Chaves de IA ficam só no cofre do navegador da pessoa. Se uma chave aparecer no chat, peça para revogar.
-- **Idioma**: textos para o usuário em PT e EN; instruções para o dono em português, passo a passo, como para
-  iniciante (ele não é desenvolvedor).
+- **Idioma** (dono, 14/Nov/2026): textos para o usuário em **PT (Brasil), EN (EUA) e ES (Espanha)**, tradução
+  humanizada; **um seletor só em todo lugar**, bandeira + sigla (🇧🇷 PT · 🇺🇸 EN · 🇪🇸 ES), componente do módulo comum,
+  nunca toggle ou dropdown próprio; ES só aparece num app quando ele está 100 % traduzido (até lá, PT|EN). Detalhe na
+  diretriz, "Idioma e datas". Instruções para o dono em português, passo a passo, como para iniciante (ele não é
+  desenvolvedor).
 - **Entrega**: um `.zip` por app, nome `<NOME APP> <VERSAO> <dd-Mmm-aaaa> <HHhMMm>.zip`, arquivos soltos na
   raiz; atualizar `versoes.json`, a versão no código, o `sw.js` e `ARQUITETURA.md`/`PENDENCIAS.md`.
 - **Trabalho demorado** (foto, OCR, IA, importação, áudio) roda no módulo `Fundo`: nunca morre ao sair da tela,
   Wake Lock, aviso antes de fechar, pílula de andamento, resultado entregue onde a pessoa estiver.
 - **Feedback dos usuários**: pergunta do dia, 💬 em toda tela e no AssistONE, tudo estruturado no RootifyONE.
+
+## Jogos do Bolinho de Chuva: mudaram para o repositório `kids`
+
+Desde 02/Nov/2026 a Bagunçolândia, a Peluqueria, o Vruuum!, a Purpurina, a Rabiscolândia, a Dança na Sala e os atalhos
+de TV LG moram no repositório **kids** (solverone.com.br/kids/), com o histórico. Aqui ficaram só páginas que levam ao
+endereço novo. **Não crie nem altere jogo aqui** — abra a conversa no repositório kids.
+
+## Aviso do dono (13/Nov/2026) — Definition of done da plataforma (vale até sair a diretriz nova; quando sair, siga-a)
+
+A DoD da SolverONE passa a ter 12 pontos: manual e orientações, AssistONE, Novidades da versão, termos, comunicações e
+e-mails, RootifyONE, ArchONE, EaglePlanONE (roadmap), retrocompatibilidade, segurança e LGPD, qualidade verificável e
+registro. Vai nascer uma teia de integrações entre os apps, o RootifyONE, o ArchONE e o EaglePlanONE (eventos e comandos
+com aprovação).
+
+- **Aplicabilidade**: cada ponto vale quando se aplica ao estágio do app (com ou sem banco, só no GitHub, site aberto sem
+  login). **Não** criar login, migrar para banco nem criar integração por causa deste aviso. O que não se aplica hoje:
+  dizer "não aplicável hoje" e o motivo em uma linha. Quando o app ganhar login, banco ou integração nova, já nasce
+  cumprindo os pontos que passaram a valer.
+- **Em cada entrega**, dizer no resumo o que o RootifyONE, o ArchONE ou o EaglePlanONE precisariam saber (integração
+  nova ou removida, recurso novo, item do roadmap concluído).
+- **Nada de integração nova sem a regra zero.**
+
+## Aviso do dono (13/Nov/2026) — Definition of done com 12 pontos
+
+A Definition of done da plataforma passa a ter 12 pontos: manual e orientações, AssistONE, Novidades da
+versão, termos, comunicações e e-mails, RootifyONE, ArchONE, EaglePlanONE (roadmap), retrocompatibilidade,
+segurança e LGPD, qualidade verificável e registro. Vai nascer uma teia de integrações entre os apps, o
+RootifyONE, o ArchONE e o EaglePlanONE (eventos e comandos com aprovação). A diretriz nova está sendo
+desenhada; quando sair, siga-a.
+
+Aplicabilidade: cada ponto vale quando for aplicável ao estágio atual deste app (sem banco de dados, só no
+GitHub, site aberto sem login). NÃO criar login, não migrar para banco e não criar integração por causa deste
+aviso. O que não se aplica hoje, dizer "não aplicável hoje" e o motivo em uma linha. Quando este app ganhar
+login, banco ou integração nova, ele já nasce cumprindo os pontos que passaram a valer.
+
+Até a diretriz nova: (1) este aviso vale em todas as conversas deste app; (2) em cada entrega, dizer no resumo o
+que o RootifyONE, o ArchONE ou o EaglePlanONE precisariam saber (integração nova ou removida, recurso novo,
+item do roadmap concluído); (3) nada de integração nova sem a regra zero.
+
+## AssistONE: quem cuida (decisão do dono, 26/Nov/2026)
+
+- O **AssistONE** (personagem, balão, tour, busca, passo a passo e "Perguntar ao assistente") é desenvolvido, melhorado e
+  controlado pela **conta nova do Claude, conversa ASSISTONE**. Registrado na `01-PONTE-GERAL`
+  (Drive "0-Orchestration": índice, "Quem escreve onde" e "Pedidos e conflitos").
+- O **master** mora no repositório privado **`MarceloNeco/assist-one`**: `balao/assistone.js` (o balão), `balao/visual/` (o
+  visual novo: personagem, menu, conversa, cores, fontes), `servidor/` (cópia sem segredos do leitor da fila e do Hermes da
+  VPS) e os testes. O **visual novo**, aprovado no Claude Design em 26/Nov/2026, é o padrão para todos os apps; a
+  especificação está em `assist-one/docs/desenho-pacote/ESPECIFICACAO.md`.
+- São da conversa ASSISTONE, além do master: as cópias nos apps (`assistone.js` e a pasta `assistone/`, sempre idênticas ao
+  master; **nunca editar a cópia**); no MoneyTRIO, o objeto `AssistOne` do `index.html` e `modulos/assist-hermes.js`; no
+  `solverone-app`, a fila e as funções `assist_*` e `admin_assist_*` (SQL 2026-11-26b a 26g) e o medidor de uso de IA
+  (`ia_consumo` / `admin_ia_uso`); no RootifyONE, a tela Atendimento → AssistONE (`rootify-assistone-adm.js`); na VPS, o
+  leitor da fila e o Hermes (com a conversa HOSTINGER).
+- **Qualquer sessão desta conta que precise mexer num desses itens pede antes na Ponte**, em "Pedidos e conflitos", para a
+  ASSISTONE, e **não mexe sozinha**.
+- Continua igual: os interruptores e as regras por app, plano, conta e família ficam no **RootifyONE**, e o AssistONE obedece a
+  eles; a **diretriz master** continua com a conversa de diretrizes (conta antiga).
+- **Toda IA da plataforma mede tokens e custo no porteiro `solverone-ia`** (decisão D-A17, 26/Nov/2026); nenhum app fala
+  direto com provedor de IA.
+- **Conhecimento do app no `assistone.json` da raiz (contrato 1, `assist-one/docs/specs/pacote-assistone-v1.md`); Base de conhecimento no EaglePlanONE** (decisão do dono, 01/Dez/2026): o AssistONE não guarda conteúdo de app; a Definição de pronto, ponto 2, exige o `assistone.json` passando no validador do AssistONE (`assist-one/teste/pacote.js`); até o EaglePlanONE estar no ar, a Base continua em `solverone-dados/ajuda.json`. Detalhe na diretriz master, seção "AssistONE".

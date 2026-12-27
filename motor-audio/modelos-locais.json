@@ -1,0 +1,43 @@
+{
+  "contrato": 1,
+  "nota": "Modelos que rodam no próprio aparelho (F2d, docs/specs/f2d-no-aparelho.md). Dados, não código: trocar um modelo é trocar esta linha. Tamanhos em MB são estimativas para avisar antes de baixar; a página mostra o tamanho real enquanto baixa.",
+  "modelos": {
+    "f": {
+      "para": "computador",
+      "familia": "tdt",
+      "bibliotecas": ["https://esm.sh/parakeet.js@1.4.4", "https://cdn.jsdelivr.net/npm/parakeet.js@1.4.4/+esm"],
+      "modelo": "parakeet-tdt-0.6b-v3",
+      "mb": { "webgpu": 1320, "wasm": 622 },
+      "erra": 5.0,
+      "pedacos": {
+        "nota": "F2d-14: baixa em pedaços, vários de cada vez, e guarda onde a biblioteca procura (mesmo banco, gaveta e nome).",
+        "origem": "https://huggingface.co",
+        "repositorio": "ysdede/parakeet-tdt-0.6b-v3-onnx",
+        "banco": "parakeet-cache-db",
+        "gaveta": "file-store",
+        "chave": "hf-{repositorio}-main--{arquivo}",
+        "pedacoMb": 16,
+        "arquivos": {
+          "placa": ["encoder-model.fp16.onnx", "decoder_joint-model.int8.onnx", "vocab.txt"],
+          "processador": ["encoder-model.int8.onnx", "decoder_joint-model.int8.onnx", "vocab.txt"]
+        }
+      }
+    },
+    "g": {
+      "para": "celular",
+      "familia": "whisper",
+      "bibliotecas": ["https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2"],
+      "modelo": "onnx-community/whisper-small",
+      "mb": { "webgpu": 330, "wasm": 250 },
+      "erra": 7.7
+    },
+    "h": {
+      "para": "leve",
+      "familia": "whisper",
+      "bibliotecas": ["https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2"],
+      "modelo": "onnx-community/whisper-base",
+      "mb": { "webgpu": 110, "wasm": 80 },
+      "erra": 13.9
+    }
+  }
+}

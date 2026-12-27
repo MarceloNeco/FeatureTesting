@@ -1,0 +1,85 @@
+{
+  "contrato": "vozes-teste/1",
+  "nota": "Lista da aba Vozes da página de testes de áudio (ficha F5b). As amostras do Kokoro são geradas pelo lote da voz própria (voz-propria/) e ficam em amostras-voz/. As vozes pagas só têm o nosso id: o código da voz no fornecedor fica no banco (serviço vozes-teste).",
+  "frases": [
+    {
+      "id": "f1",
+      "pt": "Oi! Eu sou a voz do SonarONE. Vamos brincar?"
+    },
+    {
+      "id": "f2",
+      "pt": "A reunião de quinta foi para segunda, às 14h."
+    },
+    {
+      "id": "f3",
+      "pt": "O orçamento ficou em R$ 6.000, e a entrega continua dia 22/10."
+    },
+    {
+      "id": "f4",
+      "pt": "Era uma vez um bolinho de chuva que queria conhecer o mar."
+    },
+    {
+      "id": "f5",
+      "pt": "Muito bem! Você acertou três de cinco. Quer tentar de novo?"
+    },
+    {
+      "id": "f6",
+      "pt": "Naquela manhã, a raposa acordou cedo, olhou pela janela e viu que a floresta inteira estava coberta de neve. Ela calçou as botas, pegou o cachecol vermelho e saiu devagar, deixando pegadas pequenas pelo caminho. Lá longe, perto do rio, alguém cantava baixinho."
+    }
+  ],
+  "velocidades": [
+    0.8,
+    1,
+    1.2
+  ],
+  "arquivo": "amostras-voz/{voz}-{frase}-{vel}.mp3",
+  "kokoro": [
+    {
+      "id": "dora",
+      "nome": "Dora"
+    },
+    {
+      "id": "alex",
+      "nome": "Alex"
+    },
+    {
+      "id": "santa",
+      "nome": "Santa"
+    },
+    {
+      "id": "dora-aguda",
+      "nome": "Dora aguda (voz do KIDS)"
+    }
+  ],
+  "pagas": {
+    "servico": "vozes-teste",
+    "limite_dia_caracteres": 5000,
+    "por_pedido_max": 500,
+    "vozes": [
+      {
+        "id": "keren",
+        "nome": "Keren (jovem, narração)"
+      },
+      {
+        "id": "carla",
+        "nome": "Carla (histórias infantis)"
+      },
+      {
+        "id": "amanda",
+        "nome": "Amanda (doce, jovem)"
+      },
+      {
+        "id": "yasmin",
+        "nome": "Yasmin (suave, infantil)"
+      },
+      {
+        "id": "will",
+        "nome": "Will (masculina, histórias)"
+      },
+      {
+        "id": "lucas",
+        "nome": "Lucas (masculina grave)"
+      }
+    ]
+  }
+}
