@@ -2,14 +2,14 @@
    Página de teste. Limites de gesto tirados das medições do motor-camtv (rodadas 4 e 5).
    A imagem da câmera não é gravada nem enviada; os relatórios têm só números. */
 
-const VERSAO = '0.1.0';
+const VERSAO = '0.1.1';
 const $ = (id) => document.getElementById(id);
 const nv = navigator;
 
 // ---------- limites (o que a medição serve para afinar) ----------
 const LIM = {
-  folga: 5,          // graus de tronco que ainda contam como "em pé"
-  cheio: 22,         // graus para direção total
+  folga: 3,          // graus de tronco que ainda contam como "em pé" (no celular real o balanço parado foi 0,8°)
+  cheio: 13,         // graus para direção total (inclinação confortável medida: 13° e 18°)
   suave: 0.08,       // s, suavização do ângulo
   pulo: 0.12,        // troncos que o quadril sobe
   puloPe: 0.08,      // troncos que os tornozelos sobem (quando aparecem)
@@ -27,6 +27,7 @@ let fluxo = null, leitor = null, trava = null, lendo = false;
 const INFO = { versao: VERSAO, modelo: null, onde: null, camera: null, aparelho: nv.userAgent, tela: [screen.width, screen.height, devicePixelRatio] };
 const corpo = { visto: false, valido: false, pes: false, ang: 0, ang0: 0, dir: 0, pulando: false, agachado: false, subida: 0, t: 0, ultimoVisto: 0, pontos: null, motivo: 'sem corpo' };
 let quadril0 = null, pe0 = null, Tref = null, angSuave = null, tAnt = 0;
+const troncos = [];
 const leituras = [];        // tempos das leituras (para leituras por segundo)
 const eventos = { pulo: 0, agacho: 0 };
 let aoLer = null;           // quem quer saber de cada leitura (medição)
@@ -91,7 +92,8 @@ function ler(res) {
     else if (om.y >= q.y || Math.abs(ang) > 60) corpo.motivo = 'leitura estranha';
     else {
       corpo.valido = true; corpo.motivo = ''; corpo.ultimoVisto = t;
-      Tref = Tref == null ? T : Math.max(Tref * (1 - 0.01 * dt), T);       // régua: o maior tronco recente
+      troncos.push([t, T]); while (t - troncos[0][0] > 3) troncos.shift();
+      Tref = Math.max(...troncos.map((v) => v[1]));                       // régua: o maior tronco dos últimos 3 s
       const k = 1 - Math.exp(-dt / LIM.suave);
       angSuave = angSuave == null ? ang : angSuave + (ang - angSuave) * k;
       corpo.ang = angSuave; corpo.angCru = ang;
@@ -119,7 +121,7 @@ function ler(res) {
   if (aoLer) aoLer(t);
 }
 const porSegundo = () => (leituras.length > 1 ? (leituras.length - 1) / (leituras[leituras.length - 1] - leituras[0]) : 0);
-function zerarGestos() { quadril0 = null; pe0 = null; corpo.pulando = false; corpo.agachado = false; }
+function zerarGestos() { quadril0 = null; pe0 = null; Tref = null; troncos.length = 0; corpo.pulando = false; corpo.agachado = false; }   // a régua recomeça: antes a pessoa estava perto, tocando no botão
 
 // ---------- som (sem arquivo: apitos) ----------
 let audio = null;
@@ -294,7 +296,8 @@ async function medir() {
   mostrar(''); palco.classList.add('on'); $('sair').classList.add('on');
   let titulo = '', sub = '', alvo = null, fim = 0;
   const amostras = [];
-  aoLer = (t) => { if (corpo.valido) amostras.push({ t, a: corpo.angCru - corpo.ang0, s: corpo.ang - corpo.ang0, d: corpo.dir }); };
+  let lidas = 0;
+  aoLer = (t) => { lidas++; if (corpo.valido) amostras.push({ t, a: corpo.angCru - corpo.ang0, s: corpo.ang - corpo.ang0, d: corpo.dir, h: corpo.subida }); };
   const desenha = () => {
     if (!medindo) return;
     const cv = palco, x = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
@@ -315,10 +318,10 @@ async function medir() {
   desenha();
   const etapa = async (tit, s, seg, a) => {
     titulo = tit; sub = s; alvo = a == null ? null : a; apito(660, 0.12);
-    const ini = performance.now() / 1000; fim = ini + seg; amostras.length = 0;
+    const ini = performance.now() / 1000; fim = ini + seg; amostras.length = 0; lidas = 0;
     await new Promise((ok) => { const e = () => { if (!medindo || performance.now() / 1000 >= fim) ok(); else setTimeout(e, 50); }; e(); });
     if (!medindo) throw new Error('cancelado');
-    return { ini, dados: amostras.slice() };
+    return { ini, dados: amostras.slice(), validoPct: Math.round(100 * amostras.length / Math.max(1, lidas)) };
   };
   // 1. parado: quanto a leitura balança sozinha
   let e = await etapa('Fique parado', 'em pé, braços soltos', 6);
@@ -337,8 +340,9 @@ async function medir() {
   }
   REL.alvo = { chegouEm: tempos.length + ' de ' + alvos.length, tempoMediano: tempos.length ? Math.round(med(tempos) * 100) / 100 : null, erroMediano: erros.length ? Math.round(med(erros) * 100) / 100 : null };
   // 5 e 6. pulo e agachamento: quantos o leitor contou
-  eventos.pulo = 0; await etapa('Pule 5 vezes', corpo.pes ? 'no seu ritmo' : 'não vejo seus pés: pode falhar', 9); REL.pulo = { pedidos: 5, contados: eventos.pulo, viaOsPes: corpo.pes };
-  eventos.agacho = 0; await etapa('Agache 3 vezes', 'bem fundo, devagar', 9); REL.agacho = { pedidos: 3, contados: eventos.agacho };
+  const r2 = (n) => Math.round(n * 100) / 100;
+  eventos.pulo = 0; e = await etapa('Pule 5 vezes', corpo.pes ? 'no seu ritmo' : 'não vejo seus pés: pode falhar', 9); REL.pulo = { pedidos: 5, contados: eventos.pulo, viaOsPes: corpo.pes, subidaMaxima: r2(Math.max(0, ...e.dados.map((d) => d.h))), vistoPct: e.validoPct };
+  eventos.agacho = 0; e = await etapa('Agache 3 vezes', 'bem fundo, devagar', 9); REL.agacho = { pedidos: 3, contados: eventos.agacho, descidaMaxima: r2(Math.max(0, ...e.dados.map((d) => -d.h))), vistoPct: e.validoPct };
   medindo = false; aoLer = null; palco.classList.remove('on'); $('sair').classList.remove('on');
   apito(1047, 0.3);
   mostrarRelatorio();
@@ -348,8 +352,8 @@ function mostrarRelatorio() {
   const bom = (ok) => (ok ? 'ok' : 'ruim');
   const linhas = [
     ['Leituras por segundo', rel.leiturasPorSegundo, rel.leiturasPorSegundo >= 15],
-    ['Balanço parado (meta: até 5°)', REL.parado.balancoP95 + '°', REL.parado.balancoP95 <= LIM.folga],
-    ['Inclinação confortável', REL.esquerda.mediana + '° / ' + REL.direita.mediana + '°', Math.min(-REL.esquerda.mediana, REL.direita.mediana) >= 12],
+    ['Balanço parado (meta: até 3°)', REL.parado.balancoP95 + '°', REL.parado.balancoP95 <= LIM.folga],
+    ['Inclinação confortável', REL.esquerda.mediana + '° / ' + REL.direita.mediana + '°', Math.min(-REL.esquerda.mediana, REL.direita.mediana) >= LIM.cheio],
     ['Chegou no alvo', REL.alvo.chegouEm, REL.alvo.chegouEm[0] >= '5'],
     ['Tempo até o alvo', REL.alvo.tempoMediano == null ? '—' : REL.alvo.tempoMediano + ' s', REL.alvo.tempoMediano != null && REL.alvo.tempoMediano < 1.2],
     ['Pulos contados', REL.pulo.contados + ' de 5', Math.abs(REL.pulo.contados - 5) <= 1],
@@ -375,7 +379,7 @@ async function irMedir() { $('erroInicio').textContent = ''; try { await prepara
 $('versao').textContent = VERSAO;
 $('btCorpo').onclick = jogarComCorpo; $('btMedir').onclick = irMedir; $('btFimMedir').onclick = irMedir;
 $('btDedo').onclick = () => { $('erroInicio').textContent = ''; comecarJogo('dedo'); };
-$('btDeNovo').onclick = () => { if (J.modo === 'corpo') { if (lendo) { zerarGestos(); comecarJogo('corpo'); } else jogarComCorpo(); } else comecarJogo('dedo'); };
+$('btDeNovo').onclick = () => { if (J.modo === 'corpo') jogarComCorpo(); else comecarJogo('dedo'); };   // com o corpo, calibra de novo: a pessoa veio até o aparelho tocar no botão
 $('btFimInicio').onclick = $('btRelInicio').onclick = () => { desligarCamera(); mostrar('inicio'); };
 $('btCancelar').onclick = () => { cancelado = true; };
 $('sair').onclick = sairDoJogo;

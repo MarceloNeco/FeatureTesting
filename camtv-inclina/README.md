@@ -31,7 +31,8 @@ têm só números. O recorde do dia fica só neste aparelho e não tem nome.
 
 ## Limites conhecidos
 
-- Testado só em laboratório, com câmera de mentira. **Ainda não foi testado num celular de verdade.**
+- Uma medição num celular Android (28/Dez/2026): inclinação boa; pulo e agachamento ainda sem confirmação.
 - Só português (página de teste).
 - Uma pessoa por vez. Quem passa atrás pode confundir.
+- Versão 0.1.1 (28/Dez/2026): direção afinada com a primeira medição num celular (folga 3°, cheio 13°) e régua do corpo consertada (pulo e agachamento contavam zero).
 - Os limites de pulo e agachamento são um ponto de partida; a medição serve para afinar.
