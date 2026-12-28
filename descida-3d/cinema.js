@@ -16,19 +16,19 @@ export function neveViva(THREE, mapa, uso) {
     Object.assign(s.uniforms, uso);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOnde; uniform float uDist;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOnde = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vOnde; uniform float uDist, uLarg; ${RUIDO}
+      varying vec3 vOnde; uniform float uDist, uLarg, uFino; ${RUIDO}
       vec2 chaoEm(){ return vec2(vOnde.x, vOnde.z); }
       float relevo(vec2 p){ float fora = smoothstep(uLarg*.47, uLarg*.56, abs(p.x)); vec2 q = p + vec2(r2(p*.5), r2(p*.5+7.))*1.6;
         float ondas = r2(q*vec2(1.1,2.9))*.075 + r2(q*vec2(2.6,6.3)+3.)*.03, bolos = r2(p*.42+11.)*.16;
         float pente = (.5+.5*sin(p.x*62.8))*.007*(.35+.65*r2(p*vec2(.7,.25))), pisado = r2(p*vec2(1.5,.55)+5.)*.05 + r2(p*vec2(5.,3.)+9.)*.016;
         return mix(pente + pisado, ondas + bolos, fora) + r2(p*23.)*.0035; }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      vec2 cp = chaoEm(); float longe = length(vViewPosition), e = .012 + longe*.0022, forca = 1. - smoothstep(26., 75., longe);
+      vec2 cp = chaoEm(); if (uFino > .5) { float longe = length(vViewPosition), e = .012 + longe*.0022, forca = 1. - smoothstep(26., 75., longe);
       float r0 = relevo(cp); vec3 gx = (relevo(cp+vec2(e,0.))-r0)/e * vec3(1,0,0), gz = (relevo(cp+vec2(0.,e))-r0)/e * vec3(0,0,1);
-      normal = normalize(normal - (viewMatrix * vec4(gx+gz, 0.)).xyz * forca * 1.15);`)
+      normal = normalize(normal - (viewMatrix * vec4(gx+gz, 0.)).xyz * forca * 1.15); }`)
       .replace('#include <opaque_fragment>', `
-      vec2 gr = cp*vec2(46.,46.); vec2 id = floor(gr); float sorte = h2(id+3.); vec3 face = normalize(vec3(h2(id)-.5, .55, h2(id+17.)-.5)); vec3 olho = normalize(vViewPosition);
-      float acende = pow(max(dot(normalize((viewMatrix*vec4(face,0.)).xyz), normalize(olho + normalize((viewMatrix*vec4(-.62,.6,-.5,0.)).xyz))), 0.), 90.) * step(.72, sorte) * smoothstep(.5,.1,length(fract(gr)-.5)) * (1.-smoothstep(7.,24.,longe));
+      float acende = 0., longe = length(vViewPosition); if (uFino > .5 && longe < 24.) { vec2 gr = cp*vec2(46.,46.); vec2 id = floor(gr); float sorte = h2(id+3.); vec3 face = normalize(vec3(h2(id)-.5, .55, h2(id+17.)-.5)); vec3 olho = normalize(vViewPosition);
+      acende = pow(max(dot(normalize((viewMatrix*vec4(face,0.)).xyz), normalize(olho + normalize((viewMatrix*vec4(-.62,.6,-.5,0.)).xyz))), 0.), 90.) * step(.72, sorte) * smoothstep(.5,.1,length(fract(gr)-.5)) * (1.-smoothstep(7.,24.,longe)); }
       float sombraDaNeve = 1. - smoothstep(.25, 1.1, dot(outgoingLight, vec3(.333)));
       outgoingLight = mix(outgoingLight, outgoingLight*vec3(.80,.95,1.2), sombraDaNeve*.75) + vec3(1.,.97,.9)*acende*7.*(1.-sombraDaNeve);
       #include <opaque_fragment>`);
@@ -43,7 +43,7 @@ export function cinema({ THREE, renderer, scene, camera }) {
   const borra = passe('uniform sampler2D t; uniform vec2 d; void main(){ vec3 c=texture2D(t,u).rgb*.227; c+=(texture2D(t,u+d*1.385).rgb+texture2D(t,u-d*1.385).rgb)*.316; c+=(texture2D(t,u+d*3.23).rgb+texture2D(t,u-d*3.23).rgb)*.0703; gl_FragColor=vec4(c,1.); }', { t: foto(), d: { value: new THREE.Vector2() } });
   const junta = passe(`uniform sampler2D t, g, g2; uniform float vel; uniform float forca;
     vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
-    void main(){ vec2 c=u-vec2(.5,.56); float r=dot(c,c); vec3 k=texture2D(t,u).rgb; float b=vel*smoothstep(.14,.5,r)*.011; if(b>.0005){ for(int i=1;i<6;i++) k+=texture2D(t,u-c*b*float(i)).rgb; k/=6.; }
+    void main(){ vec2 c=u-vec2(.5,.56); float r=dot(c,c); vec3 k=texture2D(t,u).rgb; float b=vel*smoothstep(.14,.5,r)*.007; if(b>.0005){ for(int i=1;i<6;i++) k+=texture2D(t,u-c*b*float(i)).rgb; k/=6.; }
       k+=(texture2D(g,u).rgb*.5+texture2D(g2,u).rgb*.6)*forca; k=aces(k*.64); float l=dot(k,vec3(.2126,.7152,.0722));
       k=mix(vec3(l),k,1.16); k+=mix(vec3(-.012,.0,.026),vec3(.02,.008,-.016),smoothstep(.15,.85,l)); k*=1.-r*.42; gl_FragColor=vec4(pow(max(k,0.),vec3(1./2.2)),1.); }`, { t: foto(), g: foto(), g2: foto(), vel: { value: 0 }, forca: { value: 0.55 } });
   const tela = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), junta), cena = new THREE.Scene(), olho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), tam = new THREE.Vector2(), desenha = renderer.render.bind(renderer); tela.frustumCulled = false; cena.add(tela);
@@ -57,7 +57,7 @@ export function cinema({ THREE, renderer, scene, camera }) {
     junta.uniforms.t.value = cheio.texture; junta.uniforms.g.value = a.texture; junta.uniforms.g2.value = a2.texture; passar(junta, null); info.autoReset = auto; info.render.calls = n[0]; info.render.triangles = n[1];
   };
   // sem o tratamento, a conta de cor é a do próprio three.js
-  return { get ligado() { return ligado; }, ligar(v) { ligado = v; renderer.toneMapping = v ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.62; }, velocidade(v) { junta.uniforms.vel.value += (v - junta.uniforms.vel.value) * 0.1; }, destruir() { for (const x of [cheio, a, b, a2, b2, claro, borra, junta, tela.geometry]) x.dispose(); } };
+  return { get ligado() { return ligado; }, ligar(v) { ligado = v; renderer.toneMapping = v ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.76; }, velocidade(v) { junta.uniforms.vel.value += (v - junta.uniforms.vel.value) * 0.1; }, destruir() { for (const x of [cheio, a, b, a2, b2, claro, borra, junta, tela.geometry]) x.dispose(); } };
 }
 
 /** A menina: a cor, o relevo e o quanto cada parte é lisa vêm da escultura fina (estudio/esquiadora.py), guardados em duas imagens. */

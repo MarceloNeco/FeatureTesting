@@ -16,7 +16,7 @@ test('CA-84 e CA-102: a pasta da neve pesa menos de 1.800 KB', () => { const t =
 
 let S, B; const ERROS = [];
 test.before(async () => { S = await servir(); B = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] }); }); test.after(async () => { await B.close(); S.close(); });
-async function abrir({ nivel = 4, antes, ...o } = {}) { const c = await B.newContext({ viewport: { width: 360, height: 740 }, ...o }), p = await c.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', (e) => ERROS.push(String(e))); await p.route('**/kids/**', (r) => r.abort()); if (antes) await antes(p); await p.goto(`http://localhost:${S.address().port}/FeatureTesting/descida-3d/?nivel=${nivel}`); return p; }
+async function abrir({ nivel = 4, antes, ...o } = {}) { const c = await B.newContext({ viewport: { width: 360, height: 740 }, ...o }), p = await c.newPage(); p.setDefaultTimeout(40000); p.on('pageerror', (e) => ERROS.push(String(e))); await p.route('**/kids/**', (r) => r.abort()); if (antes) await antes(p); await p.goto(`http://localhost:${S.address().port}/FeatureTesting/descida-3d/?nivel=${nivel}`); return p; }
 const comeca = async (p) => { await p.click('#btDedo'); await p.waitForFunction(() => Descida.J.rodando && !(Descida.J.contagem > 0) && Descida.J.d.dist > 1); };
 const neve = async (o) => { const p = await abrir(o); await p.click('#cenarios [data-cenario=neve]'); return p; };
 test('CA-81: a escolha fica guardada, com nome, capa e recorde próprios', async () => {

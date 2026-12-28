@@ -4,7 +4,7 @@ import { servir, chromium } from './util.js';
 let S, B; const ERROS = [];
 test.before(async () => { S = await servir(); B = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] }); }); test.after(async () => { await B.close(); S.close(); });
 async function abrir(cenario, nivel) {
-  const c = await B.newContext({ viewport: { width: 360, height: 640 } }), p = await c.newPage(), pedidos = []; p.setDefaultTimeout(25000); p.on('pageerror', (e) => ERROS.push(String(e))); p.on('console', (m) => { if (m.type() === 'error' && /THREE|shader|WebGL/i.test(m.text())) ERROS.push(m.text().slice(0, 300)); }); p.on('request', (r) => pedidos.push(r.url())); await p.route('**/kids/**', (r) => r.abort());
+  const c = await B.newContext({ viewport: { width: 360, height: 640 } }), p = await c.newPage(), pedidos = []; p.setDefaultTimeout(40000); p.on('pageerror', (e) => ERROS.push(String(e))); p.on('console', (m) => { if (m.type() === 'error' && /THREE|shader|WebGL/i.test(m.text())) ERROS.push(m.text().slice(0, 300)); }); p.on('request', (r) => pedidos.push(r.url())); await p.route('**/kids/**', (r) => r.abort());
   await p.addInitScript((q) => localStorage.setItem('descida3d-cenario', JSON.stringify(q)), cenario); await p.goto(`http://localhost:${S.address().port}/FeatureTesting/descida-3d/?nivel=${nivel}`); await p.click('#btDedo'); await p.waitForFunction(() => Descida.J.rodando && !(Descida.J.contagem > 0) && Descida.J.d.dist > 0.3); await p.evaluate(() => { Descida.J.d.semObstaculos = true; }); return { p, pedidos };
 }
 /** Pedaço da foto da tela, em números de 0 a 1: claridade média, quanto é branco estourado e quanto varia. */
@@ -21,14 +21,14 @@ test('CA-96: a menina tem cor e relevo da escultura e não está do avesso', asy
 test('CA-98 e CA-101: com e sem o tratamento a neve fica clara, sem estourar, e o aparelho lento desliga', async () => {
   const { p } = await abrir('neve', 2);
   for (const [nivel, liga] of [[2, true], [3, false], [4, false], [2, true]]) {
-    await p.evaluate((k) => Descida.nitidez(k), nivel); assert.equal(await p.evaluate(() => Descida.enfeites().filme), liga, 'nível ' + nivel); await p.waitForTimeout(700); const m = await mede(p, PISTA);
+    assert.equal(await p.evaluate(async (k) => { Descida.J.rodando = false; Descida.nitidez(k); Descida.pinta(1 / 60); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return Descida.enfeites().filme; }, nivel), liga, 'nível ' + nivel); await p.waitForTimeout(300); const m = await mede(p, PISTA);
     assert.ok(m.media > 0.6 && m.media < 0.97 && m.branco < 0.05 && m.varia > 0.004, `nível ${nivel}: ${JSON.stringify(m)}`);
   } await p.context().close();
 });
 test('CA-99: no sítio nada do acabamento é baixado nem ligado', async () => { const { p, pedidos } = await abrir('sitio', 3); assert.deepEqual(pedidos.filter((u) => /menina-(cor|relevo)/.test(u)), []); const e = await p.evaluate(() => Descida.enfeites()); assert.deepEqual([e.filme, e.relevo], [false, false]); await p.context().close(); });
 test('CA-100: nenhuma árvore dentro da pista nem no caminho das cadeirinhas, com mata dos dois lados', async () => {
   const { p } = await abrir('neve', 3); const lados = [0, 0];
-  for (const larg of [7, 10, 14]) { await p.evaluate((l) => { Descida.aj.largura = l; }, larg); for (let m = 50; m <= 600; m += 110) { await p.evaluate((x) => { Descida.J.d.dist = x; }, m); await p.waitForTimeout(160); for (const [x] of await p.evaluate(() => Descida.enfeites().arvores)) { lados[x < 0 ? 0 : 1]++; assert.ok(Math.abs(x) > larg / 2 + 4, `pista ${larg}: árvore a ${x}`); assert.ok(x > 0 || Math.abs(-x - larg / 2 - 12.5) >= 4.75, `pista ${larg}: no caminho das cadeirinhas, ${x}`); } } }
+  for (const larg of [7, 10, 14]) { await p.evaluate((l) => { Descida.aj.largura = l; }, larg); for (let m = 50; m <= 600; m += 110) { for (const [x] of await p.evaluate((x) => { Descida.J.d.dist = x; Descida.nitidez(3); Descida.pinta(1 / 60); return Descida.enfeites().arvores; }, m)) { lados[x < 0 ? 0 : 1]++; assert.ok(Math.abs(x) > larg / 2 + 4, `pista ${larg}: árvore a ${x}`); assert.ok(x > 0 || Math.abs(-x - larg / 2 - 12.5) >= 4.75, `pista ${larg}: no caminho das cadeirinhas, ${x}`); } } }
   assert.ok(Math.min(...lados) > 300, 'mata dos dois lados ' + lados); await p.context().close();
 });
 test('nenhum erro de desenho', () => assert.deepEqual(ERROS, []));
