@@ -1,9 +1,11 @@
 /* Descida 3D: o jogo. Regra em regras.js, cenário em cena.js. Um aparelho só: lê o corpo e desenha. Fichas: FICHA.md, FICHA-CAMADA-2.md e FICHA-CAMADA-3.md.
    A imagem da câmera não é gravada nem enviada; o relatório tem só números. */
 import * as L from './leitura.js';
-import { PADRAO, FAIXAS, PARTIDA, criarDescida, passo, fileira, proximoGesto, multiplicador, valeRecorde, medidor, escolherModo } from './regras.js';
+import { PADRAO, FAIXAS, PARTIDA, criarDescida, passo, fileira, primeiraDesde, proximoGesto, multiplicador, valeRecorde, medidor, escolherModo } from './regras.js';
 import { usarModo, modoAtual, contagem, contar, ficarSoCom, leitoresAbertos, resumoLeitura, zerarLeituras } from './modos.js';
 import { criarMundo, preparar } from './cena.js';
+import { MUSICAS } from './musicas.js';
+import { musica, efeitos, estado as som, escuta } from './som.js';
 
 const $ = (id) => document.getElementById(id);
 const GUARDA = 'descida3d-ajustes', GUARDA_MODO = 'descida3d-leitura', GUARDA_RECORDE = 'descida3d-recorde';
@@ -32,8 +34,8 @@ $('btAjustes').onclick = () => { J.ajustando = true; mostrarAjustes(); $('ajuste
 $('btFecharAjustes').onclick = () => { J.ajustando = false; $('ajustes').classList.remove('on'); };
 
 // ---------- a descida ----------
-const J = { rodando: false, modo: 'dedo', d: null, dir: 0, dedo: 0, teclas: { ArrowLeft: false, ArrowRight: false, ArrowDown: false }, ponteiro: null, puloAte: 0, agachaAte: 0, pulava: false, ajustando: false, medindo: false, contagem: 0, tempo: 0, semValido: 0, quadrosJogo: 0, semente: 1, ant: 0, olhou: 0, vez: 0 };
-const M = medidor(), CONTAGEM = 3;
+const J = { rodando: false, modo: 'dedo', d: null, dir: 0, dedo: 0, teclas: { ArrowLeft: false, ArrowRight: false, ArrowDown: false }, ponteiro: null, puloAte: 0, agachaAte: 0, pulava: false, ajustando: false, medindo: false, contagem: 0, tempo: 0, semValido: 0, quadrosJogo: 0, colar: 0, ultimaEstrela: -9, canto: 3, semente: 1, ant: 0, olhou: 0, vez: 0 };
+const M = medidor(), CONTAGEM = 3, TECNICO = new URLSearchParams(location.search).has('medir');   // números na tela só com ?medir no endereço
 let nivelBom = Math.min(4, +new URLSearchParams(location.search).get('nivel') || 1);                                                         // o que este aparelho aguentou na última partida
 let mundo = null, saiDoLaco = null, API = null;
 function mostrar(id) { for (const t of document.querySelectorAll('.tela')) t.classList.toggle('on', t.id === id); }
@@ -48,18 +50,18 @@ async function abrirMundo(modo, vale, partida) {
   const m = await criarMundo(nova);
   try { vale(); } catch (e) { m.destruir(); throw e; }
   mundo = m; m.nitidez(nivelBom); J.semente = Math.floor(Math.random() * 1e9);
-  Object.assign(J, { rodando: true, modo, d: criarDescida(aj, J.semente, partida), contagem: partida ? CONTAGEM : 0, dir: 0, dedo: 0, ponteiro: null, puloAte: 0, agachaAte: 0, pulava: false, ajustando: false, medindo: false, tempo: 0, semValido: 0, quadrosJogo: 0, ant: 0, olhou: 0 });
+  Object.assign(J, { rodando: true, modo, d: criarDescida(aj, J.semente, partida), contagem: partida ? CONTAGEM : 0, dir: 0, dedo: 0, ponteiro: null, puloAte: 0, agachaAte: 0, pulava: false, ajustando: false, medindo: false, tempo: 0, semValido: 0, quadrosJogo: 0, colar: 0, ultimaEstrela: -9, canto: 3, ant: 0, olhou: 0 });
   M.zerar(); zerarLeituras(); $('barra').classList.add('on'); $('placa').classList.add('on'); $('btAjustes').hidden = false; $('hud').classList.toggle('on', partida);
   saiDoLaco = mundo.aCadaQuadro(quadro);
 }
 function fecharMundo() {
-  J.vez++; J.rodando = false; J.medindo = false; L.cancelar();
+  J.vez++; J.rodando = false; J.medindo = false; L.cancelar(); efeitos.chao(null);
   if (saiDoLaco) { saiDoLaco(); saiDoLaco = null; } if (mundo) { mundo.destruir(); mundo = null; }
   for (const id of ['mundo', 'barra', 'placa', 'aviso', 'ajustes', 'hud', 'contagem', 'dica']) $(id).classList.remove('on');
   document.body.classList.remove('bateu');
 }
 /** Para tudo e volta ao início, com ou sem recado. */
-function pararTudo(recado) { fecharMundo(); L.soltarCamera(); $('erroInicio').textContent = recado || ''; mostrar('inicio'); }
+function pararTudo(recado) { fecharMundo(); L.soltarCamera(); musica.parar(); $('erroInicio').textContent = recado || ''; mostrar('inicio'); }
 function direcao(t) {
   if (J.medindo) return Math.sin(t * 1.1);                                  // na medição o boneco vai sozinho
   const tecla = (J.teclas.ArrowRight ? 1 : 0) - (J.teclas.ArrowLeft ? 1 : 0);
@@ -80,30 +82,37 @@ function quadro() {
     M.quadro(ms); J.tempo += passou; J.quadrosJogo++; if (J.modo === 'corpo' && !L.corpo.valido) J.semValido++;
     J.dir = direcao(ms / 1000);
     let ev = []; const g = gesto(ms);
-    if (J.contagem > 0) { const n = Math.ceil(J.contagem); J.contagem -= dt; const m = Math.ceil(J.contagem); if (m !== n) L.apito(m > 0 ? 440 : 880, 0.15); } else ev = passo(J.d, aj, J.dir, dt, g);
-    if (ev.includes('pulou')) { J.puloAte = 0; L.apito(523, 0.12); }
-    if (ev.includes('rampa')) L.apito(659, 0.35, 'triangle');
-    if (ev.includes('estrela')) L.apito(1175, 0.12);
-    if (ev.includes('limpa') && J.d.sequencia % 5 === 0 && J.d.sequencia <= 15) L.apito(784, 0.2, 'triangle');   // o multiplicador subiu
+    if (J.contagem > 0) { const n = Math.ceil(J.contagem); J.contagem -= dt; const m = Math.ceil(J.contagem); if (m !== n) efeitos.tocar(m > 0 ? 'conta' : 'vai'); } else { const voava = J.d.noAr, caindo = J.d.vy; ev = passo(J.d, aj, J.dir, dt, g); if (voava && !J.d.noAr) efeitos.tocar('pouso', Math.min(1, 0.4 - caindo / 12)); }
+    if (ev.includes('pulou')) { J.puloAte = 0; efeitos.tocar('pulo'); }
+    if (ev.includes('rampa')) efeitos.tocar('rampa');
+    if (ev.includes('estrela')) { J.colar = J.tempo - J.ultimaEstrela < 4 ? Math.min(6, J.colar + 1) : 1; J.ultimaEstrela = J.tempo; efeitos.tocar('estrela' + J.colar); }   // estrelas seguidas sobem de nota
+    if (ev.includes('limpa') && J.d.sequencia % 5 === 0 && J.d.sequencia <= 15) efeitos.tocar('sobe');   // o multiplicador subiu
     if (ev.includes('fim')) { terminar(); return; }
-    if (ev.includes('bateu')) { L.apito(140, 0.3, 'sawtooth'); document.body.classList.add('bateu'); setTimeout(() => document.body.classList.remove('bateu'), 250); }
+    if (ev.includes('bateu')) { efeitos.tocar(noQueBateu()); J.ultimaEstrela = -9; document.body.classList.add('bateu'); setTimeout(() => document.body.classList.remove('bateu'), 250); }
   }
-  mundo.atualizar(J.d, aj, J.dir, dt);
+  efeitos.chao(parado || J.medindo || J.contagem > 0 ? null : J.d.noAr ? 'vento' : 'grama');
+  if (mundo.atualizar(J.d, aj, J.dir, dt)) efeitos.tocar('revoada');
+  if (!parado && (J.canto -= dt) < 0) { J.canto = 4 + Math.random() * 6; efeitos.tocar('passaro', 0.5 + Math.random() * 0.5); }
   if (J.d.partida) placar();
   if (!J.medindo) aviso(semPessoa ? 'Volte para a frente da câmera' : '');
   if (ms - J.olhou > 1000) {                                                // uma vez por segundo: a placa e a nitidez
     J.olhou = ms;
     if (J.modo === 'corpo' && !L.cameraLigada()) { pararTudo('A câmera parou. Toque para começar de novo, ou jogue com o dedo.'); return; }
     const r = M.resumo(60), novo = M.recentes();
-    $('placa').textContent = r.quadros.toFixed(0) + ' quadros/s' + (J.modo === 'corpo' ? ' · ' + L.porSegundo().toFixed(0) + ' leituras/s' + (L.corpo.valido || J.medindo ? '' : ' · não te vejo bem: ' + L.corpo.motivo) : '');
+    const cega = J.modo === 'corpo' && !L.corpo.valido && !J.medindo;
+    escrever('placa', [TECNICO && r.quadros.toFixed(0) + ' quadros/s', TECNICO && J.modo === 'corpo' && L.porSegundo().toFixed(0) + ' leituras/s', cega ? 'não te vejo bem: ' + L.corpo.motivo : ms < letreiro.ate && letreiro.nome].filter(Boolean).join(' · '));
     if (!J.medindo && !parado && J.tempo > 3 && novo && novo.quadros < 28 && mundo.nivel < 4) { mundo.nitidez(mundo.nivel + 1); nivelBom = mundo.nivel; M.marcar(); }
   }
 }
+/** Palha ou terra soa fofo; tronco e galho, madeira. */
+function noQueBateu() { let perto = null; for (let i = primeiraDesde(J.d, aj, J.d.dist - 3); ; i++) { const f = fileira(J.d, aj, i); if (f.z > J.d.dist + 3) break; if (!perto || Math.abs(f.z - J.d.dist) < Math.abs(perto.z - J.d.dist)) perto = f; } return perto && (perto.tipo === 'tronco' || perto.tipo === 'galho') ? 'madeira' : 'palha'; }
+const letreiro = { nome: '', ate: 0 };
+musica.aoTrocar((m) => { const nome = '♪ ' + m.nome + ' · ' + m.autor; if (nome !== letreiro.nome) { letreiro.nome = nome; letreiro.ate = performance.now() + 6000; J.olhou = 0; } botoesDeSom(); });
 const escrever = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; }, milhar = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
 function placar() {
   escrever('hudTempo', Math.ceil(Math.max(0, PARTIDA - J.d.t)) + 's'); escrever('hudPontos', milhar(J.d.pontos)); escrever('hudVezes', 'x' + multiplicador(J.d.sequencia));
   const g = proximoGesto(J.d, aj), t = g && g.avisar ? (g.tipo === 'tronco' ? '⬆ PULE!' : '⬇ AGACHE!') : '';
-  if (t && !$('dica').classList.contains('on')) L.apito(g.tipo === 'tronco' ? 700 : 350, 0.12, 'square', 0.05);
+  if (t && !$('dica').classList.contains('on')) efeitos.tocar(g.tipo === 'tronco' ? 'pule' : 'agache');
   if (t) escrever('dica', t); $('dica').classList.toggle('on', !!t);
   escrever('contagem', J.contagem > 0 ? String(Math.ceil(J.contagem)) : ''); $('contagem').classList.toggle('on', J.contagem > 0);
 }
@@ -114,7 +123,7 @@ const NOME_MODO = { desenho: 'Só o desenho', junto: 'Leitura junto', junto15: '
 let resultado = null;
 const jeito = () => { const m = ler(GUARDA_MODO); return m in NOME_MODO && m !== 'desenho' ? m : 'separadaCPU'; };
 async function jogar(modo) {
-  const vale = sessao(); $('erroInicio').textContent = ''; resultado = null;
+  const vale = sessao(); $('erroInicio').textContent = ''; resultado = null; letreiro.ate = Math.max(letreiro.ate, performance.now() + 6000); musica.comecar();
   try {
     if (modo === 'corpo') {
       L.video.classList.remove('ver'); mostrar('posicao'); $('posTitulo').textContent = 'Carregando…'; $('posTexto').textContent = 'Permita o uso da câmera. Na primeira vez demora alguns segundos.';
@@ -147,7 +156,7 @@ function recordes() { const r = ler(GUARDA_RECORDE) || {}, ok = {}; for (const k
 function mostrarRecordes() { const r = recordes(); $('recordes').textContent = [r.corpo && '🤸 ' + milhar(r.corpo), r.dedo && '👆 ' + milhar(r.dedo)].filter(Boolean).join(' · '); $('recordes').hidden = !r.corpo && !r.dedo; }
 function terminar() {
   const d = J.d, modo = J.modo, r = recordes(), antes = r[modo] || 0, vale = valeRecorde(aj), novo = vale && d.pontos > antes;
-  guardarNumeros(); fecharMundo(); L.soltarCamera(); L.apito(novo ? 1319 : 988, 0.5);
+  guardarNumeros(); fecharMundo(); L.soltarCamera(); efeitos.tocar(novo ? 'recorde' : 'fim');
   if (novo) guardar(GUARDA_RECORDE, { ...r, [modo]: d.pontos });
   mostrarRecordes();
   $('fimPontos').textContent = milhar(d.pontos);
@@ -158,7 +167,8 @@ function terminar() {
 function sair() {
   if (!J.rodando) return;
   if (J.medindo) { pararTudo(); ficarSoCom(jeito()); return; }
-  guardarNumeros(); fecharMundo(); L.soltarCamera(); relatorio();
+  if (!TECNICO) { pararTudo(); return; }
+  guardarNumeros(); fecharMundo(); L.soltarCamera(); musica.parar(); relatorio();
 }
 function guardarNumeros() {
   resultado = { descida: { modo: J.modo, leitura: J.modo === 'corpo' ? modoAtual() : null, segundos: Math.round(J.d.t), metros: Math.round(J.d.dist), pontos: J.d.pontos, estrelas: J.d.estrelas, limpas: J.d.limpas, melhorSequencia: J.d.melhorSequencia, batidas: J.d.batidas, gestos: J.d.gestos, terminou: J.d.acabou, ...M.resumo(), ...(J.modo === 'corpo' ? resumoLeitura(J.tempo) : {}), semTeVerPct: Math.round(100 * J.semValido / Math.max(1, J.quadrosJogo)), nitidez: mundo.nivel } };
@@ -188,10 +198,10 @@ function falhou(e, vale) {
 
 // ---------- botões, dedo e teclado ----------
 $('versao').textContent = L.VERSAO;
-$('btCorpo').onclick = () => jogar('corpo'); $('btDedo').onclick = () => jogar('dedo'); $('btMedir').onclick = medir; $('btMedir').hidden = !new URLSearchParams(location.search).has('medir');   // teste técnico, fora da vista de quem joga
+$('btCorpo').onclick = () => jogar('corpo'); $('btDedo').onclick = () => jogar('dedo'); $('btMedir').onclick = medir; $('btMedir').hidden = $('btFimNumeros').hidden = !TECNICO;
 $('sair').onclick = sair;
 $('btCancelar').onclick = () => pararTudo();
-$('btRelInicio').onclick = $('btFimInicio').onclick = () => mostrar('inicio');
+$('btRelInicio').onclick = $('btFimInicio').onclick = () => { musica.parar(); mostrar('inicio'); };
 $('btFimNumeros').onclick = relatorio; mostrarRecordes();
 $('btCopiar').onclick = async () => { const t = $('relTexto'); try { await navigator.clipboard.writeText(t.value); } catch (e) { t.select(); document.execCommand('copy'); } $('btCopiar').textContent = '✔ Copiado'; setTimeout(() => { $('btCopiar').textContent = '📋 Copiar os números'; }, 2000); };
 const dedoEm = (ev) => { const m = innerWidth * 0.15; J.dedo = Math.max(-1, Math.min(1, ((ev.clientX - m) / (innerWidth - 2 * m)) * 2 - 1)); };
@@ -231,5 +241,8 @@ document.addEventListener('visibilitychange', () => {
   M.parar(); J.ant = 0; if (document.hidden) contar(false);
   if (document.hidden && J.medindo) { pararTudo('A medição parou porque a tela apagou ou você saiu da página. Meça de novo, sem trocar de app.'); ficarSoCom(jeito()); }
 });
+function botoesDeSom() { $('btMusica').textContent = musica.ligada() ? '🎵 Música: ligada' : '🎵 Música: desligada'; $('btEfeitos').textContent = efeitos.ligados() ? '🔔 Efeitos: ligados' : '🔕 Efeitos: desligados'; $('btOutra').hidden = !musica.ligada(); }
+$('btMusica').onclick = () => { musica.ligada(!musica.ligada()); botoesDeSom(); }; $('btEfeitos').onclick = () => { efeitos.ligados(!efeitos.ligados()); botoesDeSom(); }; $('btOutra').onclick = () => musica.outra(); botoesDeSom();
+$('creditos').textContent = 'Músicas da Bolinho FM: ' + [...new Set(MUSICAS.map((m) => m.autor))].map((a) => { const s = MUSICAS.filter((m) => m.autor === a); return a + ' (' + (s[0].licenca === 'own work' ? 'nossas' : s[0].licenca) + '): ' + s.map((m) => m.nome).join(', '); }).join('. ') + '.';
 preparar().catch(() => { /* a partida tenta de novo e avisa */ });
-API = window.Descida = { J, L, aj, SEG_MEDIDA: 7, naTela: () => mundo.naTela(), leitoresAbertos, fileira: (i) => fileira(J.d, aj, i), desenhos: () => mundo.desenhos(), triangulos: () => mundo.triangulos(), enfeites: () => mundo.enfeites(), nitidez: (n) => mundo.nitidez(n), assento: () => mundo.assento() };
+API = window.Descida = { J, L, aj, SEG_MEDIDA: 7, naTela: () => mundo.naTela(), leitoresAbertos, fileira: (i) => fileira(J.d, aj, i), desenhos: () => mundo.desenhos(), triangulos: () => mundo.triangulos(), enfeites: () => mundo.enfeites(), nitidez: (n) => mundo.nitidez(n), assento: () => mundo.assento(), camadas: (x, dist, seg) => mundo.camadas(x, dist, seg), revoada: (k, em) => mundo.revoada(k, em), som, escuta };

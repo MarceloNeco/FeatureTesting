@@ -73,6 +73,7 @@ button.sec{background:#2c5e2a} #barra button.sec{background:rgba(20,54,29,.85)}
 <div id="barra"><button id="sair" class="peq sec" type="button">✕ Sair</button><button id="btAjustes" class="peq sec" type="button">⚙ Ajustes</button></div>
 <div id="ajustes">
   <div id="sliders"></div>
+  <div class="dupla"><button id="btMusica" class="peq sec" type="button"></button><button id="btEfeitos" class="peq sec" type="button"></button><button id="btOutra" class="peq sec" type="button">⏭ Outra música</button></div>
   <div class="dupla"><button id="btPadrao" class="peq sec" type="button">Voltar ao padrão</button><button id="btFecharAjustes" class="peq" type="button">✔ Pronto</button></div>
 </div>
 
@@ -86,6 +87,7 @@ button.sec{background:#2c5e2a} #barra button.sec{background:rgba(20,54,29,.85)}
   <details class="nota"><summary>Como jogar e privacidade</summary>
   <p class="nota">Com o corpo: celular em pé, a uns 2 metros, aparecendo da cabeça aos pés. Com o dedo: arraste para virar, deslize para cima ou para baixo (ou use as setas).</p>
   <p class="nota">A câmera é usada só na hora, dentro do aparelho: a imagem não é gravada nem enviada. O recorde fica neste aparelho.</p>
+  <p class="nota" id="creditos"></p>
   </details>
   <p class="nota">Protótipo · versão <span id="versao"></span></p>
   <p id="erroInicio" class="ruim" role="alert"></p>
@@ -112,6 +114,7 @@ button.sec{background:#2c5e2a} #barra button.sec{background:rgba(20,54,29,.85)}
   <button id="btCopiar" type="button">📋 Copiar os números</button>
   <button id="btRelInicio" type="button" class="sec">Início</button>
 </div>
+<script src="../motor-audio/motor-audio-efeitos.js"></script>
 <script type="module" src="jogo.js"></script>
 </body>
 </html>

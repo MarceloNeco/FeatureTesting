@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { servir, chromium } from './util.js'; import { MUSICAS } from '../som.js';
+import { servir, chromium } from './util.js'; import { MUSICAS } from '../musicas.js';
 const aqui = (n) => new URL('../' + n, import.meta.url).pathname;
 test('CA-60: toda música está no catálogo do kids, com o mesmo nome, autor e licença', () => {
   const j = JSON.parse(readFileSync(new URL('../../../kids/musicas/catalogo.json', import.meta.url))), lista = Array.isArray(j) ? j : Object.values(j).find(Array.isArray); assert.ok(MUSICAS.length >= 10);
@@ -54,3 +54,11 @@ test('CA-65: sem ?medir não há número técnico na tela, e Sair volta ao iníc
   await p.click('#btDeNovo'); await p.waitForFunction(() => Descida.J.rodando); await p.click('#sair'); assert.ok(await p.isVisible('#inicio')); assert.equal(await p.isVisible('#relatorio'), false); await p.context().close();
 });
 test('nenhum erro de página', () => { assert.deepEqual(ERROS, []); });
+
+test('CA-66: ao abrir os Ajustes, o botão Pronto e os da música já estão à vista, em qualquer tamanho', async () => {
+  for (const [width, height] of [[320, 568], [360, 740], [740, 360]]) {
+    const p = await abrir(); await p.setViewportSize({ width, height }); await comeca(p); await p.click('#btAjustes'); await p.waitForTimeout(200);
+    const fora = await p.evaluate(() => ['btFecharAjustes', 'btMusica', 'btEfeitos'].filter((id) => { const r = document.getElementById(id).getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.bottom > innerHeight || r.top < 0 || !t || t.id !== id; }));
+    assert.deepEqual(fora, [], width + 'x' + height); await p.context().close();
+  }
+});

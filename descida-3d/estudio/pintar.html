@@ -1,8 +1,8 @@
 <!doctype html><meta charset=utf-8><canvas id=c></canvas><script type=module>
-// Pinta, uma vez só e no computador, o fundo do sítio (130 graus em volta de quem desce) e a textura da grama.
+// Pinta, uma vez só e no computador, as camadas do fundo do sítio (130 graus em volta de quem desce), as nuvens e a textura da grama.
 import * as THREE from '../../../motor-pixel/1.0/libs/three.module.js'; import { abrirModelos } from '../modelos.js'; import { semente } from './sdf.mjs';
 const TIRAS = 64, L = 64, GRAUS = 130, ALT = 22, meio = GRAUS / TIRAS / 2 * Math.PI / 180, H = Math.round(L * Math.tan(ALT * Math.PI / 180) / Math.tan(meio));
-const r = new THREE.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true }); r.setSize(L, H); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+const r = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(L, H); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
 const s = new THREE.Scene(); s.fog = new THREE.FogExp2('#dfe3c8', 0.00165); s.add(new THREE.HemisphereLight('#dfefff', '#8a9a55', 1.3));
 const sol = new THREE.DirectionalLight('#ffdca6', 3.4); sol.position.set(-160, 110, -120); sol.target.position.set(0, -20, -260); sol.castShadow = true; sol.shadow.mapSize.set(4096, 4096); sol.shadow.normalBias = 0.6; Object.assign(sol.shadow.camera, { left: -260, right: 260, top: 200, bottom: -200, near: 1, far: 700 }); s.add(sol, sol.target);
 const suave = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -18,19 +18,26 @@ for (const [x, z, e] of [[58, -198, 2.6], [12, -222, 2.8], [66, -222, 2.4], [-20
 planta(G.mangueira, mata); planta(G.jacaranda, roxas);
 const casa = new THREE.Mesh(F.casa, mat); casa.scale.setScalar(2.1); casa.position.set(CASA[0], chao(...CASA) + 0.4, CASA[1]); casa.rotation.y = -0.35; casa.castShadow = casa.receiveShadow = true; s.add(casa);
 const lances = []; for (let i = 0; i < 90; i++) lances.push([-110 + i * 2.5 * 1.45 * 0.97, -176 - 5 * Math.sin(i * 0.07), 1.45, Math.PI / 2 + 0.03]); planta(G.cerca, lances);
-// céu de fim de tarde, com nuvens de verdade iluminadas pelo lado do sol
-const ceu = new THREE.Mesh(new THREE.SphereGeometry(1200, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 v; void main(){ v=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `varying vec3 v;
-float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
-float f(vec2 p){ float a=.5,s=0.; for(int i=0;i<6;i++){ s+=a*n(p); p=p*2.03+7.1; a*=.5; } return s; }
-float nuvem(vec2 p){ float base=smoothstep(.02,.07,p.y)*smoothstep(.36,.16,p.y); float m=f(vec2(p.x*3.2+3.,p.y*7.)); return smoothstep(.5,.64,m*(.62+.5*base))*base; }
-void main(){ vec3 d=normalize(v); float az=atan(d.x,-d.z), el=asin(d.y); vec3 c=mix(vec3(.98,.86,.62),vec3(.50,.76,.93),smoothstep(-.02,.17,el)); c=mix(c,vec3(.26,.57,.88),smoothstep(.12,.42,el));
- float brilho=exp(-pow(length(vec2(az+.95,el-.12))*1.7,2.)); c=mix(c,vec3(1.,.9,.66),brilho*.75);
- vec2 p=vec2(az,el); float q=nuvem(p), luz=clamp(.5+(q-nuvem(p+vec2(-.03,.02)))*1.1+(el-.1)*1.6,0.,1.); vec3 nu=mix(vec3(.78,.74,.76),vec3(1.,.97,.9),luz); c=mix(c,nu,q*.92); gl_FragColor=vec4(c,1.);
- #include <colorspace_fragment>
- gl_FragColor=vec4(c,1.); }` })); s.add(ceu);
-const cam = new THREE.PerspectiveCamera(ALT * 2, L / H, 1, 1500), W = TIRAS * L, saida = document.createElement('canvas'); saida.width = W / 2; saida.height = H / 2; const x2 = saida.getContext('2d'); x2.imageSmoothingQuality = 'high';
-for (let i = 0; i < TIRAS; i++) { const a = (-GRAUS / 2 + (i + 0.5) * GRAUS / TIRAS) * Math.PI / 180; cam.lookAt(Math.sin(a), 0, -Math.cos(a)); r.render(s, cam); x2.drawImage(c, i * L / 2, 0, L / 2, H / 2); sol.shadow.autoUpdate = false; }
-window.FUNDO = saida.toDataURL('image/png');
+// duas camadas: a mata de perto (com a casa) e os morros de longe. Elas se sobrepõem, para uma poder andar mais que a outra sem abrir buraco.
+r.setClearColor(0, 0); const cam = new THREE.PerspectiveCamera(ALT * 2, L / H, 1, 1500), W = TIRAS * L;
+function camada(perto, longe) {
+  cam.near = perto; cam.far = longe; cam.updateProjectionMatrix(); const saida = document.createElement('canvas'); saida.width = W / 2; saida.height = H / 2; const x2 = saida.getContext('2d'); x2.imageSmoothingQuality = 'high';
+  for (let i = 0; i < TIRAS; i++) { const a = (-GRAUS / 2 + (i + 0.5) * GRAUS / TIRAS) * Math.PI / 180; cam.lookAt(Math.sin(a), 0, -Math.cos(a)); r.render(s, cam); x2.drawImage(c, i * L / 2, 0, L / 2, H / 2); sol.shadow.autoUpdate = false; }
+  return saida.toDataURL('image/png');
+}
+window.MATA = camada(1, 330); window.MORROS = camada(235, 1500);
+// nuvens: uma faixa que emenda com ela mesma, iluminada pelo lado do sol
+{ const q = new THREE.WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: true, premultipliedAlpha: false }); q.setSize(2048, 512); const e = new THREE.Scene(), o = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  e.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, blending: THREE.NoBlending, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: `varying vec2 v;
+float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); } float n(vec2 p,float w){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); float a=mod(i.x,w),b=mod(i.x+1.,w); return mix(mix(h(vec2(a,i.y)),h(vec2(b,i.y)),f.x),mix(h(vec2(a,i.y+1.)),h(vec2(b,i.y+1.)),f.x),f.y); }
+float f(vec2 p){ float a=.5,s=0.,w=9.; for(int i=0;i<6;i++){ s+=a*n(p,w); p=p*2.+vec2(0.,7.3); w*=2.; a*=.5; } return s; }
+// cada nuvem é um monte de bolas de fundo reto; a luz vem da bola que está na frente
+void main(){ vec2 p=vec2(v.x*4.,v.y); vec2 t=vec2(f(vec2(v.x*36.,v.y*9.)*1.)-.5,f(vec2(v.x*36.+9.,v.y*9.+4.))-.5); p+=t*.075; float cheio=0.,peso=0.; vec3 cor=vec3(0.);
+ for(int c=0;c<7;c++){ float C=float(c),g=.45+.75*h(vec2(C,1.)); vec2 o=vec2(C/7.*4.+.3+.25*h(vec2(C,2.)),.12+.34*h(vec2(C,3.))); float larg=.34*g;
+  for(int i=0;i<16;i++){ float I=float(i),u=h(vec2(C*17.+I,5.))*2.-1.,r=(.16*(1.-.55*u*u)+.03)*g*(.6+.6*h(vec2(C*17.+I,6.))); vec2 q=o+vec2(u*larg,(1.-u*u)*.2*g*h(vec2(C*17.+I,7.))+r*.55); vec2 d=p-q; d.x-=4.*floor(d.x/4.+.5);
+   float m=length(d)/r; float base=smoothstep(o.y-.012,o.y+.05,p.y); float e=smoothstep(1.,.8,m)*base; cheio=max(cheio,e); float z=sqrt(max(0.,1.-m*m))*r+h(vec2(C*17.+I,8.))*.03; if(m<1.15){ vec3 k=vec3(d/r,sqrt(max(0.,1.-m*m))); float l=clamp(dot(k,normalize(vec3(-.55,.72,.42)))*.62+.42+(p.y-o.y)*.5/g,0.,1.); l+=(f(p*vec2(16.,16.)+C)-.5)*.16; float w=exp(z*75.)*smoothstep(1.15,.75,m); peso+=w; cor+=w*mix(vec3(.72,.74,.85),vec3(1.,.98,.925),clamp(l,0.,1.)); } } }
+ gl_FragColor=vec4(cor/max(peso,1e-4),cheio*.96); }` })));
+  q.render(e, o); window.NUVENS = q.domElement.toDataURL('image/png'); }
 // grama vista de cima: milhares de fios, e a figura emenda com ela mesma
 const N = 1024, t = document.createElement('canvas'); t.width = t.height = N; const y = t.getContext('2d'), q = semente(5); y.fillStyle = '#5d8a2c'; y.fillRect(0, 0, N, N); y.lineCap = 'round';
 for (let i = 0; i < 26000; i++) { const px = q() * N, py = q() * N, a = -Math.PI / 2 + (q() - 0.5) * 2.2, l = 12 + q() * 26, k = i / 26000, lum = 24 + k * 22 + q() * 9, hue = 74 + q() * 16; y.strokeStyle = `hsl(${hue} ${52 + q() * 14}% ${lum}%)`; y.lineWidth = 2 + q() * 2.2; for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) { if (px + dx < -60 || px + dx > N + 60 || py + dy < -60 || py + dy > N + 60) continue; y.beginPath(); y.moveTo(px + dx, py + dy); y.quadraticCurveTo(px + dx + Math.cos(a) * l * 0.5, py + dy + Math.sin(a) * l * 0.5, px + dx + Math.cos(a + 0.5) * l, py + dy + Math.sin(a + 0.5) * l); y.stroke(); } }

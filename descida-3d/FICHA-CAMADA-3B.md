@@ -29,6 +29,7 @@ elementos sem pesar; música do acervo da Bolinho FM; efeitos sonoros melhores (
 - **CA-64** Dados os arquivos de som, então nenhum estoura nem está mudo, e os laços emendam sem estalo.
 - **CA-65** Dado o jogo sem `?medir`, então não aparecem quadros por segundo nem "Ver os números", e Sair volta ao início.
 - Beleza do som: sem teste automático e sem ouvido de máquina; quem julga é o dono.
+- **CA-66** Dados os Ajustes abertos em 320x568, 360x740 ou 740x360, então Pronto, Música e Efeitos já estão à vista, sem rolar.
 
 ## Fora desta versão
 Voz da menina, mugido, música que muda com o jogo, música guardada para tocar sem internet.
