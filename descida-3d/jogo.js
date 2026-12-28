@@ -204,10 +204,12 @@ function relatorio() {
 function falhou(e, vale) {
   try { vale(); } catch (x) { return; }                                     // sessão cancelada: quem cancelou já arrumou a tela
   const nome = e && e.name;
-  if (TV) { falhaTV = NAO_ABRIU; pararTudo(); escrever('salaTexto', falhaTV); return; }
-  pararTudo(nome === 'NotAllowedError' ? 'A câmera foi negada. Dá para jogar com o dedo, ou liberar a câmera nas configurações do navegador.'
+  const texto = nome === 'NotAllowedError' ? 'A câmera foi negada. Dá para jogar com o dedo, ou liberar a câmera nas configurações do navegador.'
     : nome === 'NotFoundError' ? 'Não achei câmera neste aparelho. Dá para jogar com o dedo.'
-    : 'Não consegui abrir (' + String(e && e.message || e).slice(0, 80) + '). Tente de novo, ou jogue com o dedo.');
+    : 'Não consegui abrir (' + String(e && e.message || e).slice(0, 80) + '). Tente de novo, ou jogue com o dedo.';
+  if (sala && sala.ligada) { fecharMundo(); L.soltarCamera(); musica.parar(); mostrarPronto(); $('duplaFalha').textContent = texto; return; }   // a dupla continua ligada
+  if (TV) { falhaTV = NAO_ABRIU; pararTudo(); escrever('salaTexto', falhaTV); return; }
+  pararTudo(texto);
 }
 
 // ---------- botões, dedo e teclado ----------
@@ -307,7 +309,7 @@ for (const b of document.querySelectorAll('#cenariosTV button')) b.onclick = () 
 $('btSairTV').onclick = () => pararTudo();
 addEventListener('pagehide', () => { if (cel) pararTudo(); });              // saiu ou recarregou: a TV fica livre na hora
 // ---------- jogar de dois, cada um no seu aparelho (FICHA-CAMADA-7.md) ----------
-const doLink = (new URLSearchParams(location.search).get('dupla') || '').toUpperCase(); let recado = '', recadoAte = 0, saiuNoMeio = false, aceitouRede = false, modoDeDois = 'dedo';
+const doLink = (new URLSearchParams(location.search).get('dupla') || '').toUpperCase(); let recado = '', recadoAte = 0, saiuNoMeio = false, aceitouRede = false, conferindo = false;
 function largarSala() { if (sala) { const s = sala; sala = null; s.sair(); } }
 const recadoDeDois = (t) => { recado = t; recadoAte = performance.now() + 1300; };
 /** Pista nova, igual nos dois: nasce da semente que veio na largada. */
@@ -317,6 +319,7 @@ function abrirSala(codigo) {
   largarSala(); aceitouRede = false; $('duplaErro').textContent = '';
   const s = sala = criarSala({ codigo, versao: L.VERSAO, cenario }, (o) => {
     if (s !== sala) return;
+    if (o === 'demora') erroDeDois('Ainda não achei. Confira as 4 letras e peça para quem convidou voltar para o jogo. Continuo procurando…');
     if (o === 'nao') { sala = null; erroDeDois('Não achei ninguém com essas letras. Confira as 4 letras, e se os dois estão com internet.'); }
     if (o === 'cheia') { sala = null; erroDeDois('Essa pessoa já está com outra pessoa. Peça letras novas.'); }
     if (o === 'versao') { sala = null; erroDeDois('Um dos dois está com a versão antiga do jogo. Recarreguem a página nos dois e tentem de novo.'); }
@@ -337,14 +340,14 @@ $('btEntrarDupla').onclick = () => { const c = $('duplaLetras').value.trim().toU
 $('duplaLetras').onkeydown = (ev) => { if (ev.key === 'Enter') $('btEntrarDupla').click(); };
 $('btRedeSim').onclick = () => { aceitouRede = true; };
 function mostrarPronto() {
-  const s = sala; mostrar('duplaPronto');
+  const s = sala; $('duplaFalha').textContent = ''; mostrar('duplaPronto');
   (function olha() {
     if (s !== sala || !$('duplaPronto').classList.contains('on')) return; const r = s.rede, pergunta = r === 'lenta' && !aceitouRede, espera = r === 'testando' && !aceitouRede;
     escrever('duplaRede', espera ? 'Testando a rede…' : pergunta ? 'A gente testou a rede e ela não está muito rápida. Quer ir mesmo assim?' : r === 'lenta' ? 'Rede lenta: o outro pode andar meio fora do lugar.' : 'Rede boa!');
     $('btRedeSim').hidden = !pergunta; for (const id of ['btProntoCorpo', 'btProntoDedo']) { $(id).hidden = pergunta; $(id).disabled = espera; } escrever('duplaOutro', s.outroPronto ? '✅ A outra pessoa já está pronta!' : ''); setTimeout(olha, 200);
   })();
 }
-const ficarPronto = (modo) => { modoDeDois = modo; jogar(modo).then(() => { if (sala && naDupla) sala.pronto(true); }); };
+const ficarPronto = (modo) => { jogar(modo).then(() => { if (sala && naDupla) sala.pronto(true); }); };
 $('btProntoCorpo').onclick = () => ficarPronto('corpo'); $('btProntoDedo').onclick = () => ficarPronto('dedo'); $('btSairDupla').onclick = $('btDuplaSair').onclick = () => pararTudo();
 /** Um quadro da descida de dois. A hora é a do relógio comum, e não a soma dos quadros: assim os dois acabam juntos. */
 function passoDeDois(g, dt) {
@@ -364,13 +367,12 @@ function avisoDeDois(semPessoa) {
 }
 function terminarDeDois() {
   const d = J.d, saiu = saiuNoMeio; fecharMundo(); L.soltarCamera(); efeitos.tocar('fim'); if (sala) sala.acabei(d.dist, d.pontos);
-  $('duplaNumeros').textContent = 'Você: ' + Math.round(d.dist) + ' m · ' + milhar(d.pontos) + ' pontos'; $('duplaVeredito').textContent = 'Conferindo com o outro…'; $('btDuplaDeNovo').hidden = false; mostrar('duplaFim'); if (saiu) { veredito(true); return; }
-  const s = sala, de = performance.now(); (function olha() { if (s !== sala || !$('duplaFim').classList.contains('on')) return; if (s.fimDele) veredito(false); else if (performance.now() - de > 6000) veredito(true); else setTimeout(olha, 100); })();
+  $('duplaNumeros').textContent = 'Você: ' + Math.round(d.dist) + ' m · ' + milhar(d.pontos) + ' pontos'; $('duplaVeredito').textContent = 'Conferindo com o outro…'; $('btDuplaDeNovo').hidden = conferindo = true; mostrar('duplaFim'); if (saiu) { veredito(true); return; }
+  (function olha() { if (!conferindo || !$('duplaFim').classList.contains('on')) return; if (sala && sala.fimDele) veredito(false); else setTimeout(olha, 100); })();   // se ele cair, quem avisa é a sala
 }
 function veredito(saiu) {
-  if (saiu && !/Conferindo/.test($('duplaVeredito').textContent)) { $('btDuplaDeNovo').hidden = true; $('duplaNumeros').textContent += '\nA outra pessoa saiu.'; return; }   // o resultado já estava na tela
-  if (saiu) { $('duplaVeredito').textContent = 'A outra pessoa saiu'; $('btDuplaDeNovo').hidden = true; return; }
-  const v = decide(sala.meuFim, sala.fimDele); $('duplaVeredito').textContent = v === 'ganhou' ? '🏆 Você ganhou!' : v === 'perdeu' ? 'O outro desceu mais!' : '🤝 Empate!'; efeitos.tocar(v === 'ganhou' ? 'recorde' : 'fim');
+  if (saiu) { $('btDuplaDeNovo').hidden = true; if (conferindo) $('duplaVeredito').textContent = 'A outra pessoa saiu'; else $('duplaNumeros').textContent += '\nA outra pessoa saiu.'; conferindo = false; return; }
+  conferindo = $('btDuplaDeNovo').hidden = false; const v = decide(sala.meuFim, sala.fimDele); $('duplaVeredito').textContent = v === 'ganhou' ? '🏆 Você ganhou!' : v === 'perdeu' ? 'O outro desceu mais!' : '🤝 Empate!'; efeitos.tocar(v === 'ganhou' ? 'recorde' : 'fim');
   $('duplaNumeros').textContent += '\nO outro: ' + Math.round(sala.fimDele[0]) + ' m · ' + milhar(sala.fimDele[1]) + ' pontos';
 }
 $('btDuplaDeNovo').onclick = () => mostrarPronto();

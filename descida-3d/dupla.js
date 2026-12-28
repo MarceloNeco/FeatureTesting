@@ -1,7 +1,7 @@
 /* Descida 3D: o jogo de dois, cada um no seu aparelho (FICHA-CAMADA-7.md). Aqui moram a sala, o relógio comum e o movimento do outro entre um recado e outro.
    Só números passam por aqui, pelo mesmo cano da TV (canal.js), e só depois do toque em "Jogar de dois". */
 import { abrirCanal, codigoNovo, apelido } from './canal.js';
-const RITMO = 125, SUMIU = 5000, ACHA = 5000, ESPERA = 600000, LENTA = 300, LARGADA = 3600, G = 8 / 0.81;   // ms: entre dois "estou aqui"; o outro caiu; desiste de achar; sala esquecida fecha; rede lenta; até o "vai"
+const RITMO = 125, SUMIU = 5000, SALA = 30000, DEMORA = 5000, ACHA = 60000, ESPERA = 600000, LENTA = 300, LARGADA = 3600, G = 8 / 0.81;   // ms: entre dois "estou aqui"; o outro caiu, na descida e na sala; avisa que não achou; desiste de achar; sala esquecida fecha; rede lenta; até o "vai"
 const num = (v, a, b) => typeof v === 'number' && v >= a && v <= b, int = (v, a, b) => num(v, a, b) && Number.isInteger(v), bit = (v) => v === 0 || v === 1;
 const valeR = (m) => int(m.n, 0, 1e9) && num(m.h, 0, 1e13) && num(m.e, -1, 1e13) && num(m.d, 0, 1e7) && int(m.k, 0, 1e6) && int(m.q, 0, 1e6) && num(m.em, 0, 1e13) && int(m.g, 0, 1e9) && num(m.fd, -1, 1e5) && int(m.fp, -1, 1e7);
 const valeA = (m) => int(m.n, 0, 1e9) && int(m.q, 1, 1e6) && num(m.h, 0, 61) && num(m.z, 0, 1e4) && num(m.x, -8, 8) && num(m.y, 0, 9) && num(m.v, 0, 60) && num(m.u, -30, 30) && num(m.w, -30, 30) && bit(m.g) && bit(m.c) && bit(m.o) && int(m.p, 0, 1e7) && int(m.l, 0, 999) && int(m.b, 0, 999)
@@ -34,11 +34,11 @@ export function seguidor() {
 /** Quem ganhou, pelos números que os dois mandaram: [metros, pontos]. Até 1 m, decidem os pontos. */
 export function decide(meu, dele) { const m = meu[0] - dele[0], p = meu[1] - dele[1], v = Math.abs(m) > 1 ? m : p; return v > 0 ? 'ganhou' : v < 0 ? 'perdeu' : 'empate'; }
 
-/** Uma sala de dois. Sem código: convida. aoSaber: 'achou', 'nao', 'cheia', 'versao', 'largada', 'saiu', 'esquecida'. */
+/** Uma sala de dois. Sem código: convida. aoSaber: 'achou', 'demora', 'nao', 'cheia', 'versao', 'largada', 'saiu', 'esquecida'. */
 export function criarSala({ codigo, versao, cenario }, aoSaber) {
   const dono = !codigo, de = apelido(), agora = () => performance.now(), R = relogio(); codigo = codigo || codigoNovo();
   let fase = 'procura', dele = null, inicio = agora(), ultimo = 0, oi = 0, n = 0, nA = 0, mandouR = 0, mandouA = 0, contas = '', eco = null, ligouEm = 0, recebidos = 0, primeiro = -1, maior = 0;
-  let meuK = 0, deleK = 0, q = 0, largada = 0, salto = 0, semente = 0, seg = null, lances = 0, novos = [], fim = null, fimDele = null, qDoFim = 0, mexeu = agora();
+  let meuK = 0, deleK = 0, q = 0, largada = 0, salto = 0, semente = 0, seg = null, lances = 0, novos = [], fim = null, fimDele = null, mexeu = agora(), bateu = agora(), demorou = false;
   const canal = abrirCanal('dupla-' + codigo, (m) => {
     if (typeof m.de !== 'string' || m.de.length > 16 || m.de === de) return;
     if (dono && m.t === 'oi') {
@@ -62,8 +62,9 @@ export function criarSala({ codigo, versao, cenario }, aoSaber) {
   function mandaR() { const t = agora(); mandouR = t; canal.mandar({ t: 'r', de, n: n++, h: Math.round(t), e: eco ? eco.h : -1, d: eco ? Math.round(t - eco.em) : 0, k: meuK, q, em: dono ? Math.round(largada) : 0, g: semente, fd: fim ? fim[0] : -1, fp: fim ? fim[1] : -1 }); }
   const bate = setInterval(() => {
     const t = agora();
-    if (fase === 'procura') { if (dono) { if (t - inicio > ESPERA) { fechar(); aoSaber('esquecida'); } } else if (t - inicio > ACHA) { fechar(); aoSaber('nao'); } else if (t - oi > 700 && canal.pronto) { oi = t; canal.mandar({ t: 'oi', de, v: versao }); } return; }
-    if (t - ultimo > SUMIU) { foi(); return; } if (!S.correndo && t - mexeu > ESPERA) { fechar(true); aoSaber('esquecida'); return; }
+    if (fase === 'procura') { if (dono) { if (t - inicio > ESPERA) { fechar(); aoSaber('esquecida'); } } else if (t - inicio > ACHA) { fechar(); aoSaber('nao'); return; } else { if (!demorou && t - inicio > DEMORA) { demorou = true; aoSaber('demora'); } } if (!dono && t - oi > 700 && canal.pronto) { oi = t; canal.mandar({ t: 'oi', de, v: versao }); } return; }
+    if (t - bateu > 2000) ultimo = t; bateu = t;                          // este aparelho é que estava parado: dá tempo de os recados voltarem
+    if (t - ultimo > (S.correndo ? SUMIU : SALA)) { foi(); return; } if (!S.correndo && t - mexeu > ESPERA) { fechar(true); aoSaber('esquecida'); return; }
     if (t - mandouR >= (S.correndo ? 990 : 240)) mandaR();
   }, 60);
   function fechar(avisa) { if (avisa && canal.pronto) canal.mandar({ t: 'tchau', de }); fase = 'fim'; clearInterval(bate); canal.fechar(); }
