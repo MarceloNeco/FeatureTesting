@@ -1,5 +1,9 @@
 # Créditos da Descida 3D
 
+## Músicas feitas para este jogo
+
+"Ladeira Abaixo" (papelão na grama) e "Avalanche" (esqui na neve): instrumentais da SolverONE, geradas no ElevenLabs em 28/Dez/2026, em `musicas/`.
+
 ## Músicas (acervo da Bolinho FM, repositório `kids`; tocam do endereço de lá, sem alteração)
 
 | Música | Autor | Licença |

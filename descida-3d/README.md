@@ -25,8 +25,10 @@ Medição dos jeitos de ler o corpo (técnica, fora da tela de quem joga): `?med
 | `modos.js` | Os jeitos de ler: junto do desenho, até 15 por segundo, em fila separada, em fila separada no processador |
 | `cena.js` | O sítio: menina, ladeira, grama, obstáculos, câmera e níveis de nitidez, sobre o módulo `cena3d` do Motor PIXEL (`/motor-pixel/1.0/`, Three.js sem CDN) |
 | `temas.js`, `esqui.js` | O que muda de um cenário para o outro (cores, sons, o que se joga); a pose de esqui, as marcas no chão e o teleférico |
+| `canal.js`, `tv.js` | O cano de recados pela internet e o "Jogar na TV" (`FICHA-CAMADA-6.md`) |
+| `dupla.js`, `duelo.js`, `roupa.js` | O jogo de dois (`FICHA-CAMADA-7.md`): sala, relógio comum e movimento do outro; esbarrão e arremesso no outro; a roupa dele |
 | `vida.js` | O que se mexe sem ser obstáculo: garças, passarinhos da cerca, borboletas, pipas, balão e pétalas |
-| `som.js`, `musicas.js`, `sons/` | Música da Bolinho FM (toca do endereço de lá, em `/kids/`; créditos em `CREDITOS.md`) e efeitos nossos, tocados pelo motor do SonarONE (`../motor-audio/motor-audio-efeitos.js`) |
+| `som.js`, `musicas.js`, `sons/` | A música própria de cada cenário (`musicas/`), depois as da Bolinho FM (toca do endereço de lá, em `/kids/`; créditos em `CREDITOS.md`) e efeitos nossos, tocados pelo motor do SonarONE (`../motor-audio/motor-audio-efeitos.js`) |
 | `jogo.js`, `index.html` | Telas, ajustes, dedo, teclado, medição e relatório |
 | `modelos.js`, `sitio/`, `neve/` | Abre os modelos e as imagens prontos (menos de 1.200 KB cada cenário; só o escolhido é baixado) |
 | `estudio/` | Faz o que está em `sitio/`, só no computador: `node estudio/gerar.mjs` (modelos), `pintar.mjs` (nuvens, morros, mata e grama), `capa.mjs` (tela inicial); para `neve/`: `gerar-neve.mjs estudio/chale.bin`, `pintar.mjs neve` e `capa.mjs neve`; e o que está em `sons/`: `python3 estudio/sons.py` |
@@ -34,8 +36,8 @@ Medição dos jeitos de ler o corpo (técnica, fora da tela de quem joga): `?med
 
 ## Privacidade
 
-A imagem da câmera é usada só na hora, dentro do aparelho: não é gravada nem enviada. A página barra qualquer conexão para
-fora do site, inclusive na fila separada. O relatório tem só números. Os ajustes, o recorde e a escolha de som ficam guardados neste aparelho.
+A imagem da câmera é usada só na hora, dentro do aparelho: não é gravada nem enviada. Só em "Jogar na TV" e "Jogar de dois" a página troca números com o outro aparelho, pelo serviço de salas. A página barra qualquer conexão para
+fora disso, inclusive na fila separada. O relatório tem só números. Os ajustes, o recorde e a escolha de som ficam guardados neste aparelho.
 
 ## Medido em laboratório (28/Dez/2026, computador sem placa de vídeo, pessoa simulada numa câmera falsa)
 

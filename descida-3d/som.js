@@ -1,5 +1,5 @@
 /* Música e efeitos da Descida 3D. Ficha: FICHA-CAMADA-3B.md (RN-29 a RN-31).
-   As músicas são as do acervo da Bolinho FM e tocam do endereço delas, em /kids/ (nenhuma cópia aqui). Os efeitos moram em sons/ e quem toca
+   Cada cenário abre com a sua música (musicas/); as outras são do acervo da Bolinho FM e tocam do endereço delas, em /kids/ (nenhuma cópia aqui). Os efeitos moram em sons/ e quem toca
    é o motor de efeitos do SonarONE (../motor-audio/motor-audio-efeitos.js, carregado no index.html). Sem som, o jogo segue. */
 import { MUSICAS } from './musicas.js';
 const KIDS = '../../kids/', GUARDA = 'descida3d-musica', ALTURA = -21;    // todas as músicas soam nesta altura (LUFS), abaixo dos efeitos
@@ -10,8 +10,9 @@ let muda = false; try { muda = localStorage.getItem(GUARDA) === 'desligada'; } c
 const altura = () => (agora ? Math.min(1, 10 ** ((ALTURA - agora.lufs) / 20)) : 0);
 function proxima() {
   if (!fila.length) { fila = MUSICAS.filter((x) => x !== agora); for (let i = fila.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [fila[i], fila[j]] = [fila[j], fila[i]]; } }
-  agora = fila.pop(); tocador.src = KIDS + agora.arquivo; volume(altura()); toca();
+  por(fila.pop());
 }
+function por(m) { agora = m; tocador.src = (m.nossa ? 'musicas/' : KIDS) + m.arquivo; volume(altura()); toca(); }
 /** O iPhone não deixa a página mudar o volume do tocador: lá a altura passa por um botão de ganho do próprio navegador. */
 function volume(v) { if (ganho) ganho.gain.value = v; else tocador.volume = v; }
 function toca() { if (ganho && ganho.context.state !== 'running') ganho.context.resume().catch(() => { /* o próximo toque tenta de novo */ });
@@ -26,7 +27,7 @@ function abrirTocador() {
 }
 export const musica = {
   /** Chamar dentro do toque da pessoa: é o que libera o som no celular. */
-  comecar() { clearInterval(desce); quer = true; if (muda) return; abrirTocador(); if (agora && !tocador.error) { volume(altura()); toca(); } else { falhas = 0; proxima(); } },
+  comecar(cenario) { clearInterval(desce); quer = true; if (muda) return; abrirTocador(); const sua = MUSICAS.find((x) => x.nossa === cenario); if (sua) { falhas = 0; fila = fila.filter((x) => x !== sua); por(sua); } else if (agora && !tocador.error) { volume(altura()); toca(); } else { falhas = 0; proxima(); } },
   /** Some aos poucos e para. */
   parar() { quer = false; if (!tocador || tocador.paused) return; clearInterval(desce); const v = altura(); let n = 12; desce = setInterval(() => { if (--n > 0) volume(v * n / 12); else { clearInterval(desce); tocador.pause(); } }, 40); },
   outra() { if (tocador && !muda) { falhas = 0; proxima(); } },

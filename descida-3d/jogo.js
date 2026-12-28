@@ -4,6 +4,8 @@ import * as L from './leitura.js';
 import { PADRAO, FAIXAS, PARTIDA, TIROS, criarDescida, passo, fileira, primeiraDesde, proximoGesto, multiplicador, valeRecorde, medidor, escolherModo } from './regras.js';
 import { comandos, usarFonte, leitorDeCorpo, zerarComandos } from './comandos.js';
 import { ladoTV, ladoCelular } from './tv.js';
+import { criarSala, decide } from './dupla.js';
+import { entrarEmDupla, duelar, receberLance } from './duelo.js';
 import { usarModo, modoAtual, contagem, contar, ficarSoCom, leitoresAbertos, resumoLeitura, zerarLeituras } from './modos.js';
 import { criarMundo, preparar } from './cena.js';
 import { TEMAS } from './temas.js';
@@ -16,7 +18,7 @@ const ler = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (
 const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem armazenamento */ } };
 
 // ---------- ajustes ----------
-const aj = { ...PADRAO }, salvos = ler(GUARDA) || {};
+const aj = { ...PADRAO }; let ajuste = aj; const salvos = ler(GUARDA) || {};
 for (const k in FAIXAS) if (typeof salvos[k] === 'number' && salvos[k] >= FAIXAS[k][0] && salvos[k] <= FAIXAS[k][1]) aj[k] = salvos[k];
 const NOMES = { vel: ['Velocidade', (v) => Math.round(v * 3.6) + ' km/h'], largura: ['Largura da pista', (v) => v + ' m'], espaco: ['Espaço entre obstáculos', (v) => v + ' m'], camera: ['Distância da câmera', (v) => v + ' m'], lateral: ['Força da inclinação', (v) => v] };
 for (const k in NOMES) {
@@ -49,7 +51,7 @@ const J = { rodando: false, modo: 'dedo', d: null, dir: 0, dedo: 0, teclas: { Ar
 const M = medidor(), CONTAGEM = 3, TECNICO = new URLSearchParams(location.search).has('medir');   // números na tela só com ?medir no endereço
 const NA_TV = new URLSearchParams(location.search).has('tv');                // esta página é a TV: desenha com os comandos que vêm do celular
 let nivelBom = Math.min(4, +new URLSearchParams(location.search).get('nivel') || (NA_TV ? 3 : 1));                                                         // o que este aparelho aguentou na última partida
-let mundo = null, saiDoLaco = null, API = null, TV = null, cel = null;
+let mundo = null, saiDoLaco = null, API = null, TV = null, cel = null, sala = null, naDupla = false;   // sala: a ligação com o outro jogador; naDupla: esta descida é a de dois
 function mostrar(id) { for (const t of document.querySelectorAll('.tela')) t.classList.toggle('on', t.id === id); }
 
 /** Começa uma sessão: a anterior deixa de valer. Devolve a conferência que lança erro quando esta já foi cancelada. */
@@ -63,46 +65,48 @@ async function abrirMundo(modo, vale, partida) {
   try { vale(); } catch (e) { m.destruir(); throw e; }
   mundo = m; m.nitidez(nivelBom); J.semente = Math.floor(Math.random() * 1e9);
   Object.assign(J, { rodando: true, modo, d: criarDescida(aj, J.semente, partida), contagem: partida ? CONTAGEM : 0, dir: 0, dedo: 0, ponteiro: null, puloAte: 0, agachaAte: 0, joga: false, ajustando: false, medindo: false, tempo: 0, semValido: 0, quadrosJogo: 0, colar: 0, ultimaEstrela: -9, canto: 3, ant: 0, olhou: 0 });
+  naDupla = !!sala && partida; ajuste = naDupla ? { ...PADRAO, camera: aj.camera } : aj; $('placarOutro').classList.toggle('on', naDupla); if (naDupla) novaDescida(0);
   if (modo === 'corpo') usarFonte(TV ? TV.fonte : leitorDeCorpo(L.corpo, L.LIM)); zerarComandos(); $('btJoga').classList.toggle('on', partida);
-  M.zerar(); zerarLeituras(); $('barra').classList.add('on'); $('placa').classList.add('on'); $('btAjustes').hidden = false; $('hud').classList.toggle('on', partida);
+  M.zerar(); zerarLeituras(); $('barra').classList.add('on'); $('placa').classList.add('on'); $('btAjustes').hidden = naDupla; $('hud').classList.toggle('on', partida);
   saiDoLaco = mundo.aCadaQuadro(quadro);
 }
 function fecharMundo() {
   J.vez++; J.rodando = false; J.medindo = false; L.cancelar(); efeitos.chao(null);
   if (saiDoLaco) { saiDoLaco(); saiDoLaco = null; } if (mundo) { mundo.destruir(); mundo = null; }
   for (const id of ['mundo', 'btJoga', 'barra', 'placa', 'aviso', 'ajustes', 'hud', 'contagem', 'dica']) $(id).classList.remove('on');
-  document.body.classList.remove('bateu');
+  naDupla = false; $('placarOutro').classList.remove('on'); document.body.classList.remove('bateu');
 }
 /** Para tudo e volta ao início, com ou sem recado. */
-function pararTudo(recado) { fecharMundo(); L.soltarCamera(); musica.parar(); largarTV(); $('erroInicio').textContent = recado || ''; mostrar(TV ? 'sala' : 'inicio'); }
+function pararTudo(recado) { fecharMundo(); L.soltarCamera(); musica.parar(); largarTV(); largarSala(); $('erroInicio').textContent = recado || ''; mostrar(TV ? 'sala' : 'inicio'); }
 const NAO_ABRIU = 'Não consegui abrir o cenário. Veja a internet da TV e levante um braço (ou aperte OK) para tentar de novo';
 let falhaTV = '';
 function quadro() {
   if (!J.rodando) return;
   const ms = performance.now(), passou = J.ant ? (ms - J.ant) / 1000 : 0, dt = J.ant ? Math.min(0.05, passou) : 0.016; J.ant = ms;
-  const g = comandos(J, ms), semCelular = !!TV && TV.sumiu(), semPessoa = !J.medindo && g.sumiu > L.LIM.semCorpo;
-  const parado = J.ajustando || semPessoa || semCelular;
+  const g = comandos(J, ms), semCelular = !!TV && TV.sumiu(), dois = naDupla, semPessoa = !J.medindo && g.sumiu > L.LIM.semCorpo;
+  const parado = !dois && (J.ajustando || semPessoa || semCelular);
   contar(!parado);
   if (parado) M.parar(); else {
     M.quadro(ms); J.tempo += passou; J.quadrosJogo++; if (!g.vendo) J.semValido++;
     J.dir = J.medindo ? Math.sin(ms / 1000 * 1.1) : g.dir;                    // na medição o boneco vai sozinho
     let ev = [];
-    if (J.contagem > 0) { const n = J.contagem === CONTAGEM ? 0 : Math.ceil(J.contagem); J.contagem -= dt; const m = Math.ceil(J.contagem); if (m !== n) efeitos.tocar(m > 0 ? 'conta' : 'vai'); } else { const voava = J.d.noAr, caindo = J.d.vy; ev = passo(J.d, aj, J.dir, dt, g); if (voava && !J.d.noAr) efeitos.tocar('pouso', Math.min(1, 0.4 - caindo / 12)); }
+    if (dois) ev = passoDeDois(g, dt); else if (J.contagem > 0) { const n = J.contagem === CONTAGEM ? 0 : Math.ceil(J.contagem); J.contagem -= dt; const m = Math.ceil(J.contagem); if (m !== n) efeitos.tocar(m > 0 ? 'conta' : 'vai'); } else { const voava = J.d.noAr, caindo = J.d.vy; ev = passo(J.d, aj, J.dir, dt, g); if (voava && !J.d.noAr) efeitos.tocar('pouso', Math.min(1, 0.4 - caindo / 12)); }
+    if (ev.includes('levou')) { efeitos.tocar('quebra'); efeitos.tocar(tema.macio); } if (ev.includes('esbarrou')) efeitos.tocar(tema.macio); if (ev.includes('acertou')) { efeitos.tocar('quebra'); efeitos.tocar('estrela6'); recadoDeDois('🎯 ACERTOU! +30'); }
     if (ev.includes('pulou')) { J.puloAte = 0; efeitos.tocar('pulo'); }
     if (ev.includes('jogou')) efeitos.tocar('joga');
     if (ev.includes('quebrou')) { efeitos.tocar('quebra'); const t = J.d.quebras[J.d.quebras.length - 1].tipo; efeitos.tocar(t === 'tronco' || t === 'galho' ? 'madeira' : tema.macio, 0.45); }
     if (ev.includes('rampa')) efeitos.tocar('rampa');
     if (ev.includes('estrela')) { J.colar = J.tempo - J.ultimaEstrela < 4 ? Math.min(6, J.colar + 1) : 1; J.ultimaEstrela = J.tempo; efeitos.tocar('estrela' + J.colar); }   // estrelas seguidas sobem de nota
     if (ev.includes('limpa') && J.d.sequencia % 5 === 0 && J.d.sequencia <= 15) efeitos.tocar('sobe');   // o multiplicador subiu
-    if (ev.includes('fim')) { terminar(); return; }
+    if (ev.includes('fim')) { if (dois) terminarDeDois(); else terminar(); return; }
     if (ev.includes('bateu')) { efeitos.tocar(noQueBateu()); J.ultimaEstrela = -9; document.body.classList.add('bateu'); setTimeout(() => document.body.classList.remove('bateu'), 250); }
   }
   efeitos.chao(parado || J.medindo || J.contagem > 0 ? null : J.d.noAr ? 'vento' : tema.chao);
-  if (mundo.atualizar(J.d, aj, J.dir, dt)) efeitos.tocar('revoada');
+  if (mundo.atualizar(J.d, ajuste, J.dir, dt)) efeitos.tocar('revoada');
   if (!parado && (J.canto -= dt) < 0) { J.canto = 4 + Math.random() * 6; efeitos.tocar('passaro', 0.5 + Math.random() * 0.5); }
   if (J.d.partida) placar();
-  if (!J.medindo) aviso(semCelular ? 'O celular parou de responder. Veja se ele está com a tela acesa e com internet' : semPessoa ? 'Volte para a frente da câmera' : J.d.partida && J.d.municao === TIROS && J.d.t < 4 ? (J.modo === 'dedo' ? `TOQUE NO ${tema.coisa}: QUEBRA!` : `✋ LEVANTE O BRAÇO: ${tema.coisa}`) : '');
-  $('aviso').classList.toggle('alto', !semPessoa && !semCelular && !J.medindo);
+  if (!J.medindo) aviso(dois ? avisoDeDois(semPessoa) : semCelular ? 'O celular parou de responder. Veja se ele está com a tela acesa e com internet' : semPessoa ? 'Volte para a frente da câmera' : J.d.partida && J.d.municao === TIROS && J.d.t < 4 ? (J.modo === 'dedo' ? `TOQUE NO ${tema.coisa}: QUEBRA!` : `✋ LEVANTE O BRAÇO: ${tema.coisa}`) : '');
+  $('aviso').classList.toggle('alto', dois ? J.contagem <= 0 : !semPessoa && !semCelular && !J.medindo);
   if (ms - J.olhou > 1000) {                                                // uma vez por segundo: a placa e a nitidez
     J.olhou = ms;
     if (J.modo === 'corpo' && !TV && !L.cameraLigada()) { pararTudo('A câmera parou. Toque para começar de novo, ou jogue com o dedo.'); return; }
@@ -113,16 +117,16 @@ function quadro() {
   }
 }
 /** Palha ou terra soa fofo; tronco e galho, madeira. */
-function noQueBateu() { let perto = null; for (let i = primeiraDesde(J.d, aj, J.d.dist - 3); ; i++) { const f = fileira(J.d, aj, i); if (f.z > J.d.dist + 3) break; if (!perto || Math.abs(f.z - J.d.dist) < Math.abs(perto.z - J.d.dist)) perto = f; } return perto && (perto.tipo === 'tronco' || perto.tipo === 'galho') ? 'madeira' : tema.macio; }
+function noQueBateu() { let perto = null; for (let i = primeiraDesde(J.d, ajuste, J.d.dist - 3); ; i++) { const f = fileira(J.d, ajuste, i); if (f.z > J.d.dist + 3) break; if (!perto || Math.abs(f.z - J.d.dist) < Math.abs(perto.z - J.d.dist)) perto = f; } return perto && (perto.tipo === 'tronco' || perto.tipo === 'galho') ? 'madeira' : tema.macio; }
 const letreiro = { nome: '', ate: 0 };
 musica.aoTrocar((m) => { const nome = '♪ ' + m.nome + ' · ' + m.autor; if (nome !== letreiro.nome) { letreiro.nome = nome; letreiro.ate = performance.now() + 6000; J.olhou = 0; } botoesDeSom(); });
 const escrever = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; }, milhar = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
 function placar() {
   escrever('hudTempo', Math.ceil(Math.max(0, PARTIDA - J.d.t)) + 's'); escrever('hudPontos', milhar(J.d.pontos)); escrever('hudVezes', 'x' + multiplicador(J.d.sequencia)); escrever('btJoga', tema.coisa + ' ' + J.d.municao); $('btJoga').classList.toggle('vazio', !J.d.municao);
-  const g = proximoGesto(J.d, aj), t = g && g.avisar ? (g.tipo === 'tronco' ? '⬆ PULE!' : '⬇ AGACHE!') : '';
+  const g = proximoGesto(J.d, ajuste), t = g && g.avisar ? (g.tipo === 'tronco' ? '⬆ PULE!' : '⬇ AGACHE!') : '';
   if (t && !$('dica').classList.contains('on')) efeitos.tocar(g.tipo === 'tronco' ? 'pule' : 'agache');
   if (t) escrever('dica', t); $('dica').classList.toggle('on', !!t);
-  escrever('contagem', J.contagem > 0 ? String(Math.ceil(J.contagem)) : ''); $('contagem').classList.toggle('on', J.contagem > 0);
+  escrever('contagem', J.contagem > 0 ? String(Math.ceil(J.contagem)) : ''); $('contagem').classList.toggle('on', J.contagem > 0 && !(naDupla && sala && sala.faltam() === null));
 }
 function aviso(t) { if ($('aviso').textContent !== t) $('aviso').textContent = t; $('aviso').classList.toggle('on', !!t); }
 
@@ -131,7 +135,7 @@ const NOME_MODO = { desenho: 'Só o desenho', junto: 'Leitura junto', junto15: '
 let resultado = null;
 const jeito = () => { const m = ler(GUARDA_MODO); return m in NOME_MODO && m !== 'desenho' ? m : 'separadaCPU'; };
 async function jogar(modo) {
-  const vale = sessao(); $('erroInicio').textContent = ''; resultado = null; letreiro.ate = musica.ligada() ? performance.now() + 6000 : 0; musica.comecar();
+  const vale = sessao(); $('erroInicio').textContent = ''; resultado = null; letreiro.ate = musica.ligada() ? performance.now() + 6000 : 0; musica.comecar(cenario);
   try {
     if (modo === 'corpo' && !TV) {
       L.video.classList.remove('ver'); mostrar('posicao'); $('posTitulo').textContent = 'Carregando…'; $('posTexto').textContent = 'Permita o uso da câmera. Na primeira vez demora alguns segundos.';
@@ -175,7 +179,7 @@ function terminar() {
 }
 function sair() {
   if (!J.rodando) return;
-  if (J.medindo) { pararTudo(); ficarSoCom(jeito()); return; }
+  if (J.medindo) { pararTudo(); ficarSoCom(jeito()); return; } if (naDupla) { pararTudo(); return; }
   if (!TECNICO) { pararTudo(); return; }
   guardarNumeros(); fecharMundo(); L.soltarCamera(); musica.parar(); relatorio();
 }
@@ -200,10 +204,12 @@ function relatorio() {
 function falhou(e, vale) {
   try { vale(); } catch (x) { return; }                                     // sessão cancelada: quem cancelou já arrumou a tela
   const nome = e && e.name;
-  if (TV) { falhaTV = NAO_ABRIU; pararTudo(); escrever('salaTexto', falhaTV); return; }
-  pararTudo(nome === 'NotAllowedError' ? 'A câmera foi negada. Dá para jogar com o dedo, ou liberar a câmera nas configurações do navegador.'
+  const texto = nome === 'NotAllowedError' ? 'A câmera foi negada. Dá para jogar com o dedo, ou liberar a câmera nas configurações do navegador.'
     : nome === 'NotFoundError' ? 'Não achei câmera neste aparelho. Dá para jogar com o dedo.'
-    : 'Não consegui abrir (' + String(e && e.message || e).slice(0, 80) + '). Tente de novo, ou jogue com o dedo.');
+    : 'Não consegui abrir (' + String(e && e.message || e).slice(0, 80) + '). Tente de novo, ou jogue com o dedo.';
+  if (sala && sala.ligada) { fecharMundo(); L.soltarCamera(); musica.parar(); mostrarPronto(); $('duplaFalha').textContent = texto; return; }   // a dupla continua ligada
+  if (TV) { falhaTV = NAO_ABRIU; pararTudo(); escrever('salaTexto', falhaTV); return; }
+  pararTudo(texto);
 }
 
 // ---------- botões, dedo e teclado ----------
@@ -257,7 +263,7 @@ document.addEventListener('visibilitychange', () => {
 });
 function botoesDeSom() { $('btMusica').textContent = musica.ligada() ? '🎵 Música ligada' : '🎵 Música desligada'; $('btEfeitos').textContent = efeitos.ligados() ? '🔔 Efeitos ligados' : '🔕 Efeitos desligados'; $('btOutra').hidden = !musica.ligada(); }
 $('btMusica').onclick = () => { if (!musica.ligada(!musica.ligada())) letreiro.ate = 0; botoesDeSom(); }; $('btEfeitos').onclick = () => { efeitos.ligados(!efeitos.ligados()); botoesDeSom(); }; $('btOutra').onclick = () => musica.outra(); botoesDeSom();
-$('creditos').textContent = 'Músicas da Bolinho FM: ' + [...new Set(MUSICAS.map((m) => m.autor))].map((a) => { const s = MUSICAS.filter((m) => m.autor === a); return a + ' (' + (s[0].licenca === 'own work' ? 'nossas' : s[0].licenca) + '): ' + s.map((m) => m.nome).join(', '); }).join('. ') + '.';
+$('creditos').textContent = 'Músicas: ' + [...new Set(MUSICAS.map((m) => m.autor))].map((a) => { const s = MUSICAS.filter((m) => m.autor === a); return a + ' (' + (s[0].licenca === 'own work' ? 'nossas' : s[0].licenca) + '): ' + s.map((m) => m.nome).join(', '); }).join('. ') + '.';
 for (const b of document.querySelectorAll('#cenarios button')) b.onclick = () => { escolher(b.dataset.cenario); guardar(GUARDA_CENARIO, cenario); };
 escolher(ler(GUARDA_CENARIO));
 
@@ -302,4 +308,74 @@ function mostrarCenarioTV() { if (cel) cel.cenario(cenario); for (const b of doc
 for (const b of document.querySelectorAll('#cenariosTV button')) b.onclick = () => { escolher(b.dataset.cenario); guardar(GUARDA_CENARIO, cenario); mostrarCenarioTV(); };
 $('btSairTV').onclick = () => pararTudo();
 addEventListener('pagehide', () => { if (cel) pararTudo(); });              // saiu ou recarregou: a TV fica livre na hora
-API = window.Descida = { J, L, aj, SEG_MEDIDA: 7, naTela: () => mundo.naTela(), leitoresAbertos, fileira: (i) => fileira(J.d, aj, i), desenhos: () => mundo.desenhos(), triangulos: () => mundo.triangulos(), enfeites: () => mundo.enfeites(), nitidez: (n) => mundo.nitidez(n), assento: () => mundo.assento(), camadas: (x, dist, seg) => mundo.camadas(x, dist, seg), revoada: (k, em) => mundo.revoada(k, em), som, escuta, usarFonte, pinta: (dt) => mundo.atualizar(J.d, aj, J.dir, dt) };
+// ---------- jogar de dois, cada um no seu aparelho (FICHA-CAMADA-7.md) ----------
+const doLink = (new URLSearchParams(location.search).get('dupla') || '').toUpperCase(); let recado = '', recadoAte = 0, saiuNoMeio = false, aceitouRede = false, conferindo = false;
+function largarSala() { if (sala) { const s = sala; sala = null; s.sair(); } }
+const recadoDeDois = (t) => { recado = t; recadoAte = performance.now() + 1300; };
+/** Pista nova, igual nos dois: nasce da semente que veio na largada. */
+function novaDescida(semente) { J.semente = semente; J.d = criarDescida(ajuste, semente, true); entrarEmDupla(J.d, sala.dono); saiuNoMeio = false; }
+const erroDeDois = (t) => { $('duplaErro').textContent = t; $('btEntrarDupla').disabled = $('btConvidar').disabled = false; };
+function abrirSala(codigo) {
+  largarSala(); aceitouRede = false; $('duplaErro').textContent = '';
+  const s = sala = criarSala({ codigo, versao: L.VERSAO, cenario }, (o) => {
+    if (s !== sala) return;
+    if (o === 'demora') erroDeDois('Ainda não achei. Confira as 4 letras e peça para quem convidou voltar para o jogo. Continuo procurando…');
+    if (o === 'nao') { sala = null; erroDeDois('Não achei ninguém com essas letras. Confira as 4 letras, e se os dois estão com internet.'); }
+    if (o === 'cheia') { sala = null; erroDeDois('Essa pessoa já está com outra pessoa. Peça letras novas.'); }
+    if (o === 'versao') { sala = null; erroDeDois('Um dos dois está com a versão antiga do jogo. Recarreguem a página nos dois e tentem de novo.'); }
+    if (o === 'esquecida') pararTudo('A sala ficou parada muito tempo e fechou.');
+    if (o === 'achou') { if (s.cenario !== cenario) escolher(s.cenario); mostrarPronto(); }
+    if (o === 'largada') { novaDescida(s.semente); efeitos.tocar('conta'); }
+    if (o === 'saiu') { if (J.rodando && s.faltam() !== null) saiuNoMeio = true; else if ($('duplaFim').classList.contains('on')) veredito(true); else pararTudo('A outra pessoa saiu do jogo de dois.'); }
+  });
+}
+$('btDupla').onclick = () => { erroDeDois(''); $('duplaConvite').hidden = true; $('duplaEntrada').hidden = false; $('duplaLetras').value = /^[A-Z]{4}$/.test(doLink) ? doLink : ''; mostrar('dupla'); };
+$('btVoltarDupla').onclick = () => { largarSala(); mostrar('inicio'); };
+$('btConvidar').onclick = () => { abrirSala(null); $('duplaCodigo').textContent = sala.codigo; $('duplaEntrada').hidden = true; $('duplaConvite').hidden = false; $('btMandarConvite').textContent = '📤 Mandar o convite'; };
+$('btMandarConvite').onclick = async () => {
+  const url = location.origin + location.pathname + '?dupla=' + sala.codigo, texto = 'Vem descer a ladeira comigo na Descida 3D! Toque no link e entre. As letras são ' + sala.codigo + '.';
+  try { if (navigator.share) { await navigator.share({ title: 'Descida 3D', text: texto, url }); return; } await navigator.clipboard.writeText(texto + ' ' + url); $('btMandarConvite').textContent = '✔ Convite copiado: cole na conversa'; } catch (e) { /* a pessoa fechou, ou o aparelho não deixa: as letras estão na tela */ }
+};
+$('btEntrarDupla').onclick = () => { const c = $('duplaLetras').value.trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) { erroDeDois('São 4 letras, sem número.'); return; } abrirSala(c); $('btEntrarDupla').disabled = $('btConvidar').disabled = true; $('duplaErro').textContent = 'Procurando…'; };
+$('duplaLetras').onkeydown = (ev) => { if (ev.key === 'Enter') $('btEntrarDupla').click(); };
+$('btRedeSim').onclick = () => { aceitouRede = true; };
+function mostrarPronto() {
+  const s = sala; $('duplaFalha').textContent = ''; mostrar('duplaPronto');
+  (function olha() {
+    if (s !== sala || !$('duplaPronto').classList.contains('on')) return; const r = s.rede, pergunta = r === 'lenta' && !aceitouRede, espera = r === 'testando' && !aceitouRede;
+    escrever('duplaRede', espera ? 'Testando a rede…' : pergunta ? 'A gente testou a rede e ela não está muito rápida. Quer ir mesmo assim?' : r === 'lenta' ? 'Rede lenta: o outro pode andar meio fora do lugar.' : 'Rede boa!');
+    $('btRedeSim').hidden = !pergunta; for (const id of ['btProntoCorpo', 'btProntoDedo']) { $(id).hidden = pergunta; $(id).disabled = espera; } escrever('duplaOutro', s.outroPronto ? '✅ A outra pessoa já está pronta!' : ''); setTimeout(olha, 200);
+  })();
+}
+const ficarPronto = (modo) => { jogar(modo).then(() => { if (sala && naDupla) sala.pronto(true); }); };
+$('btProntoCorpo').onclick = () => ficarPronto('corpo'); $('btProntoDedo').onclick = () => ficarPronto('dedo'); $('btSairDupla').onclick = $('btDuplaSair').onclick = () => pararTudo();
+/** Um quadro da descida de dois. A hora é a do relógio comum, e não a soma dos quadros: assim os dois acabam juntos. */
+function passoDeDois(g, dt) {
+  const falta = sala ? sala.faltam() : null, antes = Math.ceil(J.contagem), ev = [], d = J.d; if (falta === null && !saiuNoMeio) { J.contagem = CONTAGEM; return ev; }
+  if (falta > 0) { J.contagem = falta; const m = Math.ceil(falta); if (m !== antes) efeitos.tocar('conta'); sala.eu(d); d.rival = null; return ev; }
+  if (J.contagem > 0) efeitos.tocar('vai'); J.contagem = 0; const voava = d.noAr, caindo = d.vy;
+  let resta = saiuNoMeio ? dt : -falta - d.t; if (resta > 0.6) { d.t += resta - 0.05; resta = 0.05; }   // voltou de outra aba: não corre atrás do que perdeu
+  for (const l of saiuNoMeio ? [] : sala.lancesNovos()) receberLance(d, ajuste, l);
+  while (resta > 1e-4 && !d.acabou) { const h = Math.min(0.05, resta); resta -= h; d.rival = saiuNoMeio ? null : sala.rival(d.t + h, h); ev.push(...passo(d, ajuste, J.dir, h, g), ...duelar(d, ajuste, h)); g.joga = false; }
+  if (voava && !d.noAr) efeitos.tocar('pouso', Math.min(1, 0.4 - caindo / 12)); if (sala && !saiuNoMeio) sala.eu(d);
+  const r = d.rival; escrever('placarOutro', !r ? '' : Math.abs(r.dist - d.dist) < 1 ? '👯 lado a lado' : r.dist > d.dist ? '🔺 o outro está ' + Math.round(r.dist - d.dist) + ' m à frente' : '🔻 você está ' + Math.round(d.dist - r.dist) + ' m à frente');
+  return ev;
+}
+function avisoDeDois(semPessoa) {
+  const d = J.d, vem = d.duelo && d.duelo.vindos.length;
+  return saiuNoMeio && d.t < 60 ? 'A outra pessoa saiu ou caiu da internet. Termine a sua descida!' : sala && sala.faltam() === null ? 'Esperando o outro ficar pronto…' : semPessoa ? 'Volte para a frente da câmera' : vem ? '⚠️ LÁ VEM ' + tema.coisa + ' SAIA DAÍ!' : performance.now() < recadoAte ? recado : d.municao === TIROS && d.t > 0 && d.t < 4 ? (J.modo === 'dedo' ? `TOQUE NO ${tema.coisa} PERTO DO OUTRO!` : `✋ BRAÇO: ${tema.coisa} NO OUTRO!`) : '';
+}
+function terminarDeDois() {
+  const d = J.d, saiu = saiuNoMeio; fecharMundo(); L.soltarCamera(); efeitos.tocar('fim'); if (sala) sala.acabei(d.dist, d.pontos);
+  $('duplaNumeros').textContent = 'Você: ' + Math.round(d.dist) + ' m · ' + milhar(d.pontos) + ' pontos'; $('duplaVeredito').textContent = 'Conferindo com o outro…'; $('btDuplaDeNovo').hidden = conferindo = true; mostrar('duplaFim'); if (saiu) { veredito(true); return; }
+  (function olha() { if (!conferindo || !$('duplaFim').classList.contains('on')) return; if (sala && sala.fimDele) veredito(false); else setTimeout(olha, 100); })();   // se ele cair, quem avisa é a sala
+}
+function veredito(saiu) {
+  if (saiu) { $('btDuplaDeNovo').hidden = true; if (conferindo) $('duplaVeredito').textContent = 'A outra pessoa saiu'; else $('duplaNumeros').textContent += '\nA outra pessoa saiu.'; conferindo = false; return; }
+  conferindo = $('btDuplaDeNovo').hidden = false; const v = decide(sala.meuFim, sala.fimDele); $('duplaVeredito').textContent = v === 'ganhou' ? '🏆 Você ganhou!' : v === 'perdeu' ? 'O outro desceu mais!' : '🤝 Empate!'; efeitos.tocar(v === 'ganhou' ? 'recorde' : 'fim');
+  $('duplaNumeros').textContent += '\nO outro: ' + Math.round(sala.fimDele[0]) + ' m · ' + milhar(sala.fimDele[1]) + ' pontos';
+}
+$('btDuplaDeNovo').onclick = () => mostrarPronto();
+addEventListener('pagehide', () => { if (sala) pararTudo(); });
+if (/^[A-Z]{4}$/.test(doLink) && !NA_TV) $('btDupla').click();
+API = window.Descida = { J, L, aj, SEG_MEDIDA: 7, naTela: () => mundo.naTela(), leitoresAbertos, fileira: (i) => fileira(J.d, ajuste, i), desenhos: () => mundo.desenhos(), triangulos: () => mundo.triangulos(), enfeites: () => mundo.enfeites(), nitidez: (n) => mundo.nitidez(n), assento: () => mundo.assento(), camadas: (x, dist, seg) => mundo.camadas(x, dist, seg), revoada: (k, em) => mundo.revoada(k, em), som, escuta, usarFonte, pinta: (dt) => mundo.atualizar(J.d, ajuste, J.dir, dt), dupla: () => sala };
