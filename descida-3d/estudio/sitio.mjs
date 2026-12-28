@@ -68,6 +68,15 @@ export function cerca() {
   return escultura([{ f: tosco(caixa([0, 0.55, 0], [0.085, 0.68, 0.085], 0.03), 5, 0.012), cor: cas }, ...[0.45, 0.92].map((y, i) => ({ f: tosco((p) => caixa([0.1, y, 0], [0.035, 0.068, 1.3], 0.02)([p[0], p[1] - 0.025 * Math.sin(p[2] * 1.2 + i * 2), p[2]]), 4, 0.01), cor: (p) => casca('#6b5138', '#b7946a')([p[2], p[1], p[0]]) }))], { min: [-0.2, -0.2, -1.36], max: [0.25, 1.32, 1.36], passo: 0.1, chao: 0 });
 }
 export function pedra() { return escultura([{ f: tosco(tosco(elipse([0, 0.1, 0], [0.5, 0.3, 0.36]), 3, 0.09), 9, 0.02), cor: (p, n) => misto(linear('#77736a'), linear('#c3bba8'), 0.4 + n[1] * 0.4 + 0.3 * ruido(p[0] * 9, p[1] * 9, p[2] * 9)) }], { min: [-0.75, -0.3, -0.6], max: [0.75, 0.6, 0.6], passo: 0.1, chao: 0 }); }
+/** Vaca malhada pastando, 1,45 de altura no lombo, virada para +x. */
+export function vaca() {
+  const pelo = (p) => (ruido(p[0] * 3 + 4, p[1] * 3, p[2] * 2.4 + 2) > 0.06 ? linear('#5a3524') : linear('#f4ead8')), casco = '#3a2a22', rosa = '#d99a8c', q = [];
+  q.push({ f: elipse([0, 1.05, 0], [0.82, 0.42, 0.36]), cor: pelo }, { f: elipse([-0.52, 1.1, 0], [0.4, 0.38, 0.35]), cor: pelo, k: 0.2 }, { f: elipse([0.55, 1.12, 0], [0.36, 0.38, 0.32]), cor: pelo, k: 0.2 });
+  q.push({ f: cano([0.75, 1.15, 0], [1.18, 0.72, 0.02], 0.23, 0.15), cor: pelo, k: 0.2 }, { f: cano([1.16, 0.7, 0.02], [1.36, 0.34, 0.03], 0.165, 0.1), cor: pelo, k: 0.1 }, { f: elipse([1.39, 0.27, 0.03], [0.1, 0.09, 0.105]), cor: rosa, k: 0.05 }, { f: elipse([-0.3, 0.68, 0], [0.18, 0.13, 0.16]), cor: rosa, k: 0.08 });
+  for (const l of [-1, 1]) { q.push({ f: elipse([1.1, 0.88, l * 0.24], [0.07, 0.07, 0.14]), cor: pelo, k: 0.05 }, { f: cano([1.02, 0.94, l * 0.1], [1.04, 1.1, l * 0.17], 0.04, 0.02), cor: '#e9ddc0', k: 0.02 }); for (const [x, d] of [[0.55, 0.06 * l], [-0.62, -0.08 * l]]) q.push({ f: cano([x, 0.85, l * 0.2], [x + d, 0.12, l * 0.2], 0.125, 0.075), cor: pelo, k: 0.12 }, { f: cano([x + d, 0.1, l * 0.2], [x + d, 0.02, l * 0.2], 0.085, 0.09), cor: casco, k: 0.01 }); }
+  q.push({ f: cano([-0.88, 1.2, 0], [-0.98, 0.6, 0.04], 0.04, 0.03), cor: pelo, k: 0.04 }, { f: elipse([-0.99, 0.52, 0.04], [0.06, 0.13, 0.06]), cor: casco, k: 0.03 });
+  return escultura(q, { min: [-1.2, -0.1, -0.55], max: [1.65, 1.65, 0.55], passo: 0.088, chao: 0, ao: 0.8 });
+}
 /** Casa de telha, só para a pintura do fundo. */
 export function casa() {
   const telha = (p) => misto(linear('#8f3a1f'), linear('#d9764a'), 0.45 + 0.3 * Math.sin(p[0] * 14) + 0.35 * ruido(p[0] * 3, p[1] * 6, p[2] * 3)), br = '#f6ead2', mad = '#6b4a30';

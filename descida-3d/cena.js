@@ -3,16 +3,17 @@
    Os modelos vêm prontos de sitio/ (feitos em estudio/); aqui só se põe cada coisa no lugar. */
 import { Motor } from '../../motor-pixel/1.0/motor.js';
 import { VAO, fileira, primeiraDesde } from './regras.js';
+import { fazerVida } from './vida.js';
 import { abrirModelos } from './modelos.js';
 const VISAO = 110, LADEIRA = 13 * Math.PI / 180, NITIDEZ = [2, 1.5, 1, 0.75, 0.5], BRUMA = '#a9b65c', TAU = Math.PI * 2;
 const P = 48;                                                             // o relevo, a cerca e a grama se repetem a cada 48 m
-const TOUCEIRAS = 3000, FLORES = 220, LANCE = 2.4, CISCOS = 60;
+const TOUCEIRAS = 2600, FLORES = 220, LANCE = 2.4, CISCOS = 60;
 const AQUI = new URL('./sitio/', import.meta.url).href;
 
 let pronto = null;                                                        // baixado uma vez; se falhar, a próxima partida tenta de novo
 function baixar(THREE) {
   const imagem = (n) => new THREE.TextureLoader().loadAsync(AQUI + n).then((t) => { t.colorSpace = THREE.SRGBColorSpace; return t; }, () => { throw new Error('o cenário não chegou'); });
-  if (!pronto) { pronto = Promise.all([abrirModelos(AQUI + 'modelos.bin'), imagem('fundo.webp'), imagem('grama.webp')]); pronto.catch(() => { pronto = null; }); }
+  if (!pronto) { pronto = Promise.all([abrirModelos(AQUI + 'modelos.bin'), imagem('grama.webp'), imagem('mata.webp'), imagem('morros.webp'), imagem('nuvens.webp')]); pronto.catch(() => { pronto = null; }); }
   return pronto;
 }
 const sorteio = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -20,13 +21,15 @@ const macio = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 
 /** Altura do terreno fora da pista; s = metros ladeira abaixo. A mesma conta está no desenho da grama (RELEVO). */
 const altura = (x, s, larg) => { const a = Math.abs(x) - larg / 2 - 1.3; return a <= 0 ? 0 : macio(a / 9) * (1.3 + 0.9 * Math.sin(s * TAU / 48 + (x > 0 ? 2 : 0)) + 0.5 * Math.sin(s * TAU / 24 + x * 0.3)) + a * 0.05; };
 const RELEVO = `uniform float uDist, uLarg, uTempo;
+varying float vNuvem;
+float nuvem(float x, float s){ return smoothstep(.15, .95, sin(x * .055 + s * .021 + uTempo * .11) + .6 * sin(s * .048 - x * .03 - uTempo * .07)); }
 float altura(float x, float s){ float a = abs(x) - uLarg * .5 - 1.3; return a <= 0. ? 0. : smoothstep(0., 1., a / 9.) * (1.3 + .9 * sin(s * ${TAU / 48} + (x > 0. ? 2. : 0.)) + .5 * sin(s * ${TAU / 24} + x * .3)) + a * .05; }`;
 
 /** Baixa tudo o que o cenário precisa. Chamado já na entrada, para a partida abrir na hora. */
 export async function preparar() { const { cena3d } = await Motor.usar('cena3d'); return baixar(cena3d.THREE); }
 
 export async function criarMundo(tela) {
-  const { cena3d } = await Motor.usar('cena3d'), [G, fundo, grama] = await baixar(cena3d.THREE);
+  const { cena3d } = await Motor.usar('cena3d'), [G, grama, mata, morros, nuvens] = await baixar(cena3d.THREE);
   const c = cena3d.criarCena(tela, { fundo: '#4f9be2', neblina: [38, VISAO + 12], sombra: true }), { THREE, scene, camera, renderer, sol } = c;
   renderer.shadowMap.type = THREE.PCFShadowMap; scene.fog.color.set(BRUMA); camera.near = 0.2; camera.far = 170;
   scene.traverse((o) => { if (o.isHemisphereLight) { o.color.set('#e4f0ff'); o.groundColor.set('#8c9a4e'); o.intensity = 1.25; } });
@@ -35,14 +38,25 @@ export async function criarMundo(tela) {
   sol.color.set('#ffdfae'); sol.intensity = 3.1; sol.shadow.normalBias = 0.04; sol.shadow.bias = -0.0005; Object.assign(sol.shadow.camera, { left: -15, right: 15, top: 11, bottom: -11, near: 1, far: 60 }); ladeira.add(sol, sol.target);
   const M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Y = new THREE.Vector3(0, 1, 0), Q = new THREE.Quaternion(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), tinta = new THREE.Color();
 
-  // ---------- fundo pintado: metade de um cilindro que acompanha a câmera ----------
-  fundo.wrapS = THREE.RepeatWrapping; fundo.repeat.x = -1; fundo.offset.x = 1;
-  const longe = new THREE.Mesh(new THREE.CylinderGeometry(140, 140, 280 * Math.tan(22 * Math.PI / 180), 48, 1, true, 115 * Math.PI / 180, 130 * Math.PI / 180), new THREE.MeshBasicMaterial({ map: fundo, side: THREE.BackSide, fog: false, toneMapped: false, depthWrite: false }));
-  longe.renderOrder = -1; longe.frustumCulled = false; scene.add(longe);
+  // ---------- o fundo em camadas: cada uma é um pedaço de cilindro em volta da câmera, e anda no seu passo ----------
+  const GRAU = Math.PI / 180, ceu = new THREE.Mesh(new THREE.SphereGeometry(150, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 v; void main(){ v=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: 'varying vec3 v; void main(){ vec3 d=normalize(v); float az=atan(d.x,-d.z), el=asin(d.y); vec3 c=mix(vec3(.98,.86,.62),vec3(.50,.76,.93),smoothstep(-.02,.17,el)); c=mix(c,vec3(.26,.57,.88),smoothstep(.12,.42,el)); c=mix(c,vec3(.17,.45,.80),smoothstep(.4,1.,el)); c=mix(c,vec3(1.,.9,.66),exp(-pow(length(vec2(az+.95,el-.12))*1.7,2.))*.75); gl_FragColor=vec4(c,1.); }' }));
+  ceu.renderOrder = -1; ceu.frustumCulled = false; scene.add(ceu);
+  function camada(mapa, raio, de, ate, graus, ordem, repete = 1) {              // de e ate: altura no céu, em graus
+    const alto = raio * (Math.tan(ate * GRAU) - Math.tan(de * GRAU)), g = new THREE.CylinderGeometry(raio, raio, alto, 48, 1, true, (180 - graus / 2) * GRAU, graus * GRAU); g.translate(0, raio * Math.tan(de * GRAU) + alto / 2, 0);
+    mapa.wrapS = THREE.RepeatWrapping; mapa.repeat.x = -repete; mapa.offset.x = 1;
+    const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: mapa, side: THREE.BackSide, fog: false, toneMapped: false, depthWrite: false, transparent: true })); o.renderOrder = ordem; o.frustumCulled = false; scene.add(o); return o;
+  }
+  const altas = camada(nuvens.clone(), 148, 14, 36, 180, -9, 1.15), baixas = camada(nuvens, 146, 1.5, 19, 180, -8, 1.4), longe = camada(morros, 143, -22, 22, 130, -7), perto = camada(mata, 140, -22, 22, 130, -6); altas.material.opacity = 0.55; altas.material.map.needsUpdate = true;
+  /** Quanto cada camada gira (em radianos) com a menina no lado x, a dist metros do começo, seg segundos depois. A ladeira faz curvas largas. */
+  function camadas(x, dist, seg = 0) { const curva = Math.sin(dist * TAU / 330) * 7 * GRAU; return { mata: x * 0.42 * GRAU + curva, morros: x * 0.2 * GRAU + curva * 0.72, nuvens: x * 0.07 * GRAU + curva * 0.5 + seg * 0.0035, altas: x * 0.03 * GRAU + curva * 0.42 + seg * 0.0016 }; }
 
   // ---------- chão ----------
   grama.wrapS = grama.wrapT = THREE.RepeatWrapping; grama.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const chao = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: grama, vertexColors: true })); chao.receiveShadow = true; chao.frustumCulled = false; ladeira.add(chao);
+  const chao = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: grama, vertexColors: true }));
+  const uso = { uDist: { value: 0 }, uLarg: { value: 10 }, uTempo: { value: 0 } }, SOMBRA_DE_NUVEM = ['#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1. - .3 * vNuvem;'];
+  chao.material.onBeforeCompile = (s) => { Object.assign(s.uniforms, uso); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + RELEVO).replace('#include <begin_vertex>', `#include <begin_vertex>\nvNuvem = nuvem(position.x, uDist - position.z - mod(uDist, ${P}.));`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vNuvem;').replace(...SOMBRA_DE_NUVEM); };
+  chao.receiveShadow = true; chao.frustumCulled = false; ladeira.add(chao);
   let largura = 0;
   function terreno(larg) {
     largura = larg; const xs = [], L = larg / 2; for (const x of [0, 0.35, 0.6, 0.8, 0.93, 1, 1.05, 1.12]) xs.push(x * L); for (const a of [1.3, 2.2, 3.4, 5, 7, 9.5, 13, 18, 26, 40, 64]) xs.push(L + a);
@@ -58,17 +72,16 @@ export async function criarMundo(tela) {
   }
 
   // ---------- grama em pé e flores: quem move cada touceira é a placa de vídeo ----------
-  const uso = { uDist: { value: 0 }, uLarg: { value: 10 }, uTempo: { value: 0 } };
   const matGrama = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   // folha e capim: a luz é a da copa ou do chão, dos dois lados da folha (sem isto, metade fica preta)
   const DOIS_LADOS = ['#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;'];
   matGrama.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace(...DOIS_LADOS);
+    s.fragmentShader = s.fragmentShader.replace(...DOIS_LADOS).replace('#include <common>', '#include <common>\nvarying float vNuvem;').replace(...SOMBRA_DE_NUVEM);
     Object.assign(s.uniforms, uso);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aOnde; attribute vec4 aCor;\n' + RELEVO).replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= aCor.rgb;')
       .replace('#include <begin_vertex>', `float gx = aOnde.x < 1. && aOnde.x > -1. ? aOnde.x * uLarg * .5 : aOnde.x + sign(aOnde.x) * (uLarg * .5 - 1.);
         float gz = mod(aOnde.y + uDist, ${P}.) - ${P - 5}., gs = uDist - gz, giro = aCor.a * 6.283; float some = smoothstep(${-(P - 5)}., ${-(P - 17)}., gz);
-        vec3 transformed = position * vec3(aOnde.w, aOnde.z, aOnde.w) * some; transformed.xz = mat2(cos(giro), sin(giro), -sin(giro), cos(giro)) * transformed.xz;
+        vNuvem = nuvem(gx, gs); vec3 transformed = position * vec3(aOnde.w, aOnde.z, aOnde.w) * some; transformed.xz = mat2(cos(giro), sin(giro), -sin(giro), cos(giro)) * transformed.xz;
         float vento = sin(uTempo * 2.6 + gx * .6 + gs * .45) * .5 + .5; transformed.x += position.y * position.y * aOnde.z * (.1 + .22 * vento) * some; transformed += vec3(gx, altura(gx, gs) - .02, gz);`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(.12, 1., .1);').replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalMatrix * objectNormal;');
   };
@@ -96,11 +109,12 @@ export async function criarMundo(tela) {
   const poe = (m, x, y, z, giro = 0, ex = 1, ey = ex, ez = ex) => { if (m.count >= m.instanceMatrix.count) return; m.setMatrixAt(m.count++, M.compose(v1.set(x, y, z), Q.setFromAxisAngle(Y, giro), v2.set(ex, ey, ez))); if (z > -PERTO) m.userData.perto = m.count; };
   const matEstrela = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#c87800', emissiveIntensity: 0.75, fog: false });
   const cupins = varios(G.cupim, 60), fenos = varios(G.feno, 120), troncos = varios(G.tronco, 6), galhos = varios(G.galho, 6), rampas = varios(G.rampa, 6), estrelas = varios(G.estrela, 30, { material: matEstrela, recebe: false });
-  const cercas = varios(G.cerca, 80), mangas = varios(G.mangueira, 24, { sombra: false }), jacas = varios(G.jacaranda, 12, { sombra: false }), moitas = varios(G.moita, 40, { sombra: false }), pedras = varios(G.pedra, 24, { sombra: false });
+  const cercas = varios(G.cerca, 80), mangas = varios(G.mangueira, 24, { sombra: false }), jacas = varios(G.jacaranda, 12, { sombra: false }), moitas = varios(G.moita, 40, { sombra: false }), pedras = varios(G.pedra, 24, { sombra: false }), vacas = varios(G.vaca, 10, { sombra: false });
   // sombra redonda e macia no pé de cada coisa (assenta no chão, mesmo longe ou sem a sombra do sol)
   const mancha = document.createElement('canvas'); mancha.width = mancha.height = 64; { const x = mancha.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,.62)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }
   const pes = varios(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), 160, { sombra: false, recebe: false, material: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(mancha), color: '#1d3208', transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }) });
-  const TODOS = [cupins, fenos, troncos, galhos, rampas, estrelas, cercas, mangas, jacas, moitas, pedras, pes];
+  const TODOS = [cupins, fenos, troncos, galhos, rampas, estrelas, cercas, mangas, jacas, moitas, pedras, vacas, pes];
+  const vida = fazerVida({ THREE, scene, ladeira, altura, sorteio });
 
   // ---------- a menina ----------
   const boneco = new THREE.Group(), corpo = new THREE.Group(); ladeira.add(boneco); boneco.add(corpo);
@@ -146,7 +160,7 @@ export async function criarMundo(tela) {
   // ---------- cada quadro ----------
   let nivel = 1, ralo = false, aspecto = 0, camX = 0, camY = 0, atras = -Infinity, tempo = 0;
   const olho = new THREE.Vector3(), alvo = new THREE.Vector3();
-  const nitidez = (n) => { nivel = Math.max(0, Math.min(NITIDEZ.length - 1, n)); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, NITIDEZ[nivel])); sol.castShadow = nivel < 2 && !c.leve; capim.instanceCount = nivel > 3 ? 0 : nivel < 2 && !c.leve ? TOUCEIRAS : TOUCEIRAS / 2; ralo = nivel > 3; };
+  const nitidez = (n) => { nivel = Math.max(0, Math.min(NITIDEZ.length - 1, n)); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, NITIDEZ[nivel])); sol.castShadow = nivel < 2 && !c.leve; capim.instanceCount = nivel > 3 ? 0 : nivel < 2 && !c.leve ? TOUCEIRAS : TOUCEIRAS / 2; ralo = nivel > 3; altas.visible = !ralo; vida.nivel(ralo); };
   nitidez(1);
 
   function atualizar(d, aj, dir, dt) {
@@ -159,6 +173,7 @@ export async function criarMundo(tela) {
       const s = i * 5.5 + sorteio(i, 1) * 3, z = d.dist - s, l = sorteio(i, 2) < 0.5 ? -1 : 1, q = sorteio(i, 3), planta = (m, x, e, sm) => { const y = altura(x, s, aj.largura); poe(m, x, y - 0.05, z, sorteio(i, 4) * TAU, e); if (sm) poe(pes, x + sm * 0.12, y + 0.06, z, 0, sm, 1, sm * 0.8); };
       if (q < 0.5) planta(mangas, l * (L + 5.6 + sorteio(i, 5) * 9), 0.8 + sorteio(i, 6) * 0.45, 5.6); else if (q < 0.68) planta(jacas, l * (L + 5.4 + sorteio(i, 5) * 6), 0.85 + sorteio(i, 6) * 0.35, 4.6);
       planta(moitas, -l * (L + 2.7 + sorteio(i, 7) * 5), 0.7 + sorteio(i, 8) * 0.7, 2.3); if (sorteio(i, 9) < 0.35) planta(pedras, l * (L + 2.4 + sorteio(i, 10) * 3), 0.6 + sorteio(i, 11) * 0.8, 1.3);
+      if (i % 5 === 2 || i % 11 === 4) planta(vacas, -l * (L + 5 + sorteio(i, 12) * 5), 0.95 + sorteio(i, 13) * 0.15, 2.6);
     }
     // a pista
     if (!d.semObstaculos) for (let i = primeiraDesde(d, aj, d.dist - 45); ; i++) {
@@ -182,12 +197,15 @@ export async function criarMundo(tela) {
     if (camera.aspect !== aspecto) { aspecto = camera.aspect; camera.fov = Math.max(46, Math.min(78, 2 * Math.atan(Math.tan(22.5 * Math.PI / 180) / aspecto) * 180 / Math.PI)); camera.updateProjectionMatrix(); }
     camY += (d.y * 0.6 - camY) * (1 - Math.exp(-dt / 0.12)); camX += (d.x * 0.92 - camX) * (1 - Math.exp(-dt / 0.11));
     ladeira.updateMatrixWorld(); const deitado = aspecto > 1 ? 1 : 0, dist = aj.camera * (0.76 + 0.1 * deitado);
-    camera.position.copy(ladeira.localToWorld(olho.set(camX, 0.95 + dist * 0.38 + camY, dist))); camera.lookAt(ladeira.localToWorld(alvo.set(camX * 0.94, 0.75 - 0.9 * deitado + camY, -aj.camera * 1.2))); longe.position.copy(camera.position);
+    camera.position.copy(ladeira.localToWorld(olho.set(camX, 0.95 + dist * 0.38 + camY, dist))); camera.lookAt(ladeira.localToWorld(alvo.set(camX * 0.94, 0.75 - 0.9 * deitado + camY, -aj.camera * 1.2))); 
+    const gira = camadas(camX, d.dist, tempo), chegou = Math.min(1, d.dist / 1000); for (const [o, a] of [[ceu, gira.altas], [altas, gira.altas], [baixas, gira.nuvens], [longe, gira.morros], [perto, gira.mata]]) { o.position.copy(camera.position); o.rotation.y = a; }
+    perto.scale.setScalar(1 + 0.16 * chegou); longe.scale.setScalar(1 + 0.05 * chegou); perto.position.y -= 3 * chegou;   // descendo, o vale chega mais perto
     sol.position.set(camX - 15, 14, -2); sol.target.position.set(camX, 0, -8);
+    return vida.atualizar({ d, larg: aj.largura, tempo, dt, camera, giro: gira.morros });
   }
   const p = new THREE.Vector3(), inv = new THREE.Matrix4();
   return {
-    atualizar, nitidez, get nivel() { return nivel; }, aCadaQuadro: c.aCadaQuadro, desenhos: () => renderer.info.render.calls, triangulos: () => renderer.info.render.triangles,
+    atualizar, camadas, revoada: (k, em) => vida.revoada(k, em, largura), nitidez, get nivel() { return nivel; }, aCadaQuadro: c.aCadaQuadro, desenhos: () => renderer.info.render.calls, triangulos: () => renderer.info.render.triangles,
     enfeites: () => ({ sombra: sol.castShadow, grama: capim.instanceCount }),
     naTela() {
       const x = (v) => p.set(v, 0.8, 0).applyMatrix4(ladeira.matrixWorld).project(camera).x, topo = O.cabeca.localToWorld(p.set(0, 0.445, 0)).clone(); ladeira.worldToLocal(topo);

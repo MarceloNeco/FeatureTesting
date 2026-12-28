@@ -1,0 +1,140 @@
+{
+ "sons": {
+  "grama": {
+   "arquivos": [
+    "grama.wav"
+   ],
+   "volume": 0.6,
+   "laco": true
+  },
+  "vento": {
+   "arquivos": [
+    "vento.wav"
+   ],
+   "volume": 0.4,
+   "laco": true
+  },
+  "pulo": {
+   "arquivos": [
+    "pulo.wav"
+   ],
+   "volume": 0.6
+  },
+  "rampa": {
+   "arquivos": [
+    "rampa.wav"
+   ],
+   "volume": 0.75
+  },
+  "pouso": {
+   "arquivos": [
+    "pouso.wav"
+   ],
+   "volume": 0.85
+  },
+  "palha": {
+   "arquivos": [
+    "palha.wav"
+   ],
+   "volume": 0.95
+  },
+  "madeira": {
+   "arquivos": [
+    "madeira.wav"
+   ],
+   "volume": 0.95
+  },
+  "estrela1": {
+   "arquivos": [
+    "estrela1.mp3"
+   ],
+   "volume": 0.8
+  },
+  "estrela2": {
+   "arquivos": [
+    "estrela2.mp3"
+   ],
+   "volume": 0.8
+  },
+  "estrela3": {
+   "arquivos": [
+    "estrela3.mp3"
+   ],
+   "volume": 0.8
+  },
+  "estrela4": {
+   "arquivos": [
+    "estrela4.mp3"
+   ],
+   "volume": 0.8
+  },
+  "estrela5": {
+   "arquivos": [
+    "estrela5.mp3"
+   ],
+   "volume": 0.8
+  },
+  "estrela6": {
+   "arquivos": [
+    "estrela6.mp3"
+   ],
+   "volume": 0.8
+  },
+  "conta": {
+   "arquivos": [
+    "conta.wav"
+   ],
+   "volume": 0.6
+  },
+  "pule": {
+   "arquivos": [
+    "pule.wav"
+   ],
+   "volume": 0.6
+  },
+  "agache": {
+   "arquivos": [
+    "agache.wav"
+   ],
+   "volume": 0.6
+  },
+  "sobe": {
+   "arquivos": [
+    "sobe.mp3"
+   ],
+   "volume": 0.75
+  },
+  "vai": {
+   "arquivos": [
+    "vai.mp3"
+   ],
+   "volume": 0.85
+  },
+  "fim": {
+   "arquivos": [
+    "fim.mp3"
+   ],
+   "volume": 0.85
+  },
+  "recorde": {
+   "arquivos": [
+    "recorde.mp3"
+   ],
+   "volume": 0.9
+  },
+  "passaro": {
+   "arquivos": [
+    "passaro1.mp3",
+    "passaro2.mp3",
+    "passaro3.mp3"
+   ],
+   "volume": 0.16
+  },
+  "revoada": {
+   "arquivos": [
+    "revoada.mp3"
+   ],
+   "volume": 0.5
+  }
+ }
+}

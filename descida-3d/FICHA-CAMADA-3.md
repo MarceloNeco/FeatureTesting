@@ -16,7 +16,7 @@ Referência: o estudo de poses e a vista do sítio que ele mandou. Dela vêm o c
 - **CA-50** Dados os modelos, então cada obstáculo tem o tamanho da regra (até 12 cm de diferença) e nada do galho desce abaixo do vão, dentro da pista.
 - **CA-51** Dada a menina em cada pose, então ela é uma peça só, sentada no papelão, sem flutuar nem afundar, e aparece inteira na tela.
 - **CA-52** Dado o jogo em qualquer trecho, então são menos de 40 desenhos e 300 mil triângulos por quadro.
-- **CA-53** Dada a pasta `sitio/`, então ela pesa menos de 900 KB, e nada vem de fora do site.
+- **CA-53** Dada a pasta `sitio/`, então ela pesa menos de 1.100 KB (eram 900 até a 0.4.0; ver `FICHA-CAMADA-3B.md`), e nada vem de fora do site.
 - **CA-54** Dado o celular lento, então sombra e metade da grama saem; no nível mais leve, menos da metade dos triângulos; e o jogo continua.
 - **CA-55** Dada a menina sentada, então a cabeça passa do vão do galho; agachada, cabe.
 - **CA-56** Dado o arquivo de um modelo que não chega, então aparece um recado e dá para tentar de novo.

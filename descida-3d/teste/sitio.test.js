@@ -16,7 +16,7 @@ test('CA-51: a menina é uma peça só, e nenhum ponto fica sem osso', () => {
   for (let i = 0; i < idx.length; i += 3) { pai[raiz(idx[i])] = raiz(idx[i + 1]); pai[raiz(idx[i])] = raiz(idx[i + 2]); }
   assert.equal(new Set(idx.map(raiz)).size, 1); for (let i = 0; i < m.n; i++) { let s = 0; for (let j = 0; j < 4; j++) { s += bin[base + m.pes + i * 4 + j]; assert.ok(bin[base + m.oss + i * 4 + j] < m.ossos.length); } assert.equal(s, 255); }
 });
-test('CA-53: o cenário pesa menos de 900 KB', () => { const t = readdirSync(pasta).reduce((a, f) => a + statSync(pasta + f).size, 0); assert.ok(t < 900 * 1024, Math.round(t / 1024) + ' KB'); });
+test('CA-53 e CA-59: o cenário pesa menos de 1.100 KB', () => { const t = readdirSync(pasta).reduce((a, f) => a + statSync(pasta + f).size, 0); assert.ok(t < 1100 * 1024, Math.round(t / 1024) + ' KB'); });
 
 let S, B; const ERROS = [];
 test.before(async () => { S = await servir(); B = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] }); }); test.after(async () => { await B.close(); S.close(); });
@@ -42,7 +42,7 @@ test('CA-56: se o cenário não chega, aparece o recado e dá para tentar de nov
   await p.click('#btDedo'); await p.waitForFunction(() => document.getElementById('erroInicio').textContent.length > 10, null, { timeout: 8000 }); corta = false; await comeca(p); await p.context().close();
 });
 test('CA-56: com qualquer arquivo do cenário faltando o recado é em português; e enquanto baixa há tela e botão de voltar', async () => {
-  for (const f of ['fundo.webp', 'grama.webp']) { const p = await abrir({ antes: (q) => q.route('**/' + f, (t) => t.abort()) }); await p.click('#btDedo'); await p.waitForFunction(() => document.getElementById('erroInicio').textContent.length > 10, null, { timeout: 8000 }); assert.match(await p.textContent('#erroInicio'), /cenário não chegou/); await p.context().close(); }
+  for (const f of ['mata.webp', 'nuvens.webp']) { const p = await abrir({ antes: (q) => q.route('**/' + f, (t) => t.abort()) }); await p.click('#btDedo'); await p.waitForFunction(() => document.getElementById('erroInicio').textContent.length > 10, null, { timeout: 8000 }); assert.match(await p.textContent('#erroInicio'), /cenário não chegou/); await p.context().close(); }
   let solta; const espera = new Promise((ok) => { solta = ok; }), p = await abrir({ antes: (q) => q.route('**/modelos.bin', async (t) => { await espera; await t.continue().catch(() => {}); }) });
   await p.click('#btDedo'); await p.waitForTimeout(500); assert.match(await p.textContent('#posTitulo'), /Carregando/); assert.ok(await p.isVisible('#posTitulo')); await p.click('#btCancelar'); assert.ok(await p.isVisible('#btDedo')); solta(); await p.waitForTimeout(500);
   assert.equal(await p.evaluate(() => Descida.J.rodando), false, 'cancelado não começa sozinho'); await comeca(p); await p.context().close();
