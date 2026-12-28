@@ -12,7 +12,7 @@ const LIM = {
   suave: 0.08,       // s, suavização do ângulo
   pulo: 0.12,        // troncos que o quadril sobe
   puloPe: 0.08,      // troncos que os tornozelos sobem (quando aparecem)
-  agacho: 0.35,      // troncos que o quadril desce
+  agacho: 0.28,      // troncos que o quadril desce (no celular real as descidas ficaram entre 0,39 e 0,55)
   segura: 0.4,       // s em que o último comando vale quando a leitura falha
   visivel: 0.5,      // confiança mínima de um ponto
   semCorpo: 5        // s sem ver a pessoa até pausar
