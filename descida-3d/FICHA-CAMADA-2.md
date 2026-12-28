@@ -44,5 +44,30 @@ Virar jogo: uma descida curta, com começo, meio e fim, que dá vontade de tenta
 Continua em menos de 25 desenhos por quadro: estrelas e paredões são objetos repetidos num desenho só.
 
 ## Fora desta versão
-Modelos, cenários, neve, música e efeitos (camada 3); pulo e agachamento (falta medir); fases, lojas, prêmios; placar pela
+Modelos, cenários, neve, música e efeitos (camada 3); manobras no ar; fases, lojas, prêmios; placar pela
 internet; jogar de novo sem tocar na tela; TV; inglês e espanhol.
+
+## Versão 0.3.0: pular, agachar e rampas
+Pedido do dono em 28/Dez/2026, depois de jogar a 0.2.0: "só ir para um lado ou pro outro é chato demais"; ele quer pulo,
+agachamento, obstáculos que peçam os dois e "partes que você fica no ar porque tem uma rampinha". O Inclina! já mediu os gestos no
+celular dele: pulo 6 de 5, agachamento 3 de 3 e depois 1 de 3 (o limite baixou para 0,28).
+
+- **RN-11** Gestos: com o corpo, pular e agachar de verdade; com o dedo, deslizar para cima e para baixo; no teclado, setas para cima (ou
+  espaço) e para baixo. O pulo dura 0,9 s e sobe 1 m. Quem já está no ar não pula de novo. O dedo que vira continua virando.
+- **RN-12** Depois de 3 fileiras de aquecimento, uma em cada 3 pede um gesto, em rodízio sorteado: **tronco** (de borda a borda: pular),
+  **galho** (de borda a borda: agachar) e **rampa** (no caminho livre: lança o boneco por mais de 1 segundo). Pulo não passa por cima de
+  bloco nem de cone; o voo da rampa passa.
+- **RN-13** Aviso grande na tela e um apito, perto de 1 segundo antes: "PULE!" ou "AGACHE!". Quem reage ao aviso em tempo de gente, passa.
+- **RN-14** A câmera lê o gesto com atraso: gesto que chega até 0,15 s depois do obstáculo ainda vale.
+- **RN-15** Pontos, vezes o multiplicador: tronco ou galho vencido, 10 a mais; rampa, 30; e três estrelas no ar em cada rampa.
+- **RN-16** O relatório conta quantos troncos, galhos e rampas apareceram e quantos deram certo, para afinar os gestos.
+
+- **CA-42** Dado um pulo, então dura 0,9 s, passa do tronco e não passa de bloco; no ar não há segundo pulo.
+- **CA-43** Dado um tronco sem pulo, ou um galho sem agachar, então bate; com o gesto, passa e ganha os pontos; com o gesto até 0,15 s
+  atrasado, passa; com 0,3 s, bate.
+- **CA-44** Dada a rampa, então o voo dura mais de 1 s, as três estrelas do ar são alcançáveis e bloco embaixo não derruba.
+- **CA-45** Dadas 20 pistas, então as 3 primeiras fileiras são só de desviar, e tronco, galho e rampa aparecem ao menos 3 vezes cada.
+- **CA-46** Dado o dedo que desliza para cima ou para baixo, ou a tecla, então o boneco pula ou agacha, e a direção segue.
+- **CA-47** Dado o corpo que pula ou agacha na leitura, então o boneco faz igual, um pulo por pulo.
+- **CA-48** Dado um tronco ou galho chegando, então o aviso aparece antes e some depois.
+- **CA-49** Dado o boneco no alto do voo, em pé ou deitado o celular, então ele aparece inteiro.

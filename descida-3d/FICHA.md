@@ -7,7 +7,7 @@ Acertar, com formas simples, a sensação de descer controlando com o corpo num 
 corpo cabem juntos a 30 quadros por segundo.
 
 ## Regras
-- **RN-1** Só inclinar. Pulo e agachamento não fazem nada nesta camada.
+- **RN-1** Só inclinar. Pulo e agachamento não fazem nada nesta camada (entraram na camada 2, versão 0.3.0).
 - **RN-2** A leitura do corpo é a do `camtv-inclina/jogo.js`, copiada sem mudança (limites: folga 3°, cheio 13°).
 - **RN-3** Descida sem fim, sem pontos. Bater freia para 35 % da velocidade e dá 1,2 s sem nova batida. A borda segura e freia para 70 %.
 - **RN-4** Toda fileira de obstáculos tem uma passagem, e dá tempo de ir de uma passagem à seguinte. Ficar parado no meio não basta.
