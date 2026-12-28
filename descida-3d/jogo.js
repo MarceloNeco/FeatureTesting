@@ -1,0 +1,170 @@
+/* Descida 3D: protótipo, camada 1 (caixa cinza). Um aparelho só: lê o corpo e desenha. Ficha: FICHA.md.
+   A imagem da câmera não é gravada nem enviada; o relatório tem só números. */
+import * as L from './leitura.js';
+import { PADRAO, FAIXAS, criarDescida, passo, medidor, escolherModo } from './regras.js';
+import { usarModo, modoAtual, contagem, contar, ficarSoCom, leitoresAbertos, resumoLeitura, zerarLeituras } from './modos.js';
+import { criarMundo } from './cena.js';
+
+const $ = (id) => document.getElementById(id);
+const GUARDA = 'descida3d-ajustes', GUARDA_MODO = 'descida3d-leitura';
+const ler = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem armazenamento */ } };
+
+// ---------- ajustes ----------
+const aj = { ...PADRAO }, salvos = ler(GUARDA) || {};
+for (const k in FAIXAS) if (typeof salvos[k] === 'number' && salvos[k] >= FAIXAS[k][0] && salvos[k] <= FAIXAS[k][1]) aj[k] = salvos[k];
+if (salvos.boneco === 'sentado') aj.boneco = 'sentado';
+const NOMES = { vel: ['Velocidade', (v) => Math.round(v * 3.6) + ' km/h'], largura: ['Largura da pista', (v) => v + ' m'], espaco: ['Espaço entre obstáculos', (v) => v + ' m'], camera: ['Distância da câmera', (v) => v + ' m'], lateral: ['Força da inclinação', (v) => v] };
+for (const k in NOMES) {
+  const l = document.createElement('label'); l.innerHTML = '<span></span><b></b><input type="range" step="1">';
+  l.children[0].textContent = NOMES[k][0]; const i = l.children[2]; i.id = 'aj-' + k; i.min = FAIXAS[k][0]; i.max = FAIXAS[k][1];
+  i.oninput = () => { aj[k] = +i.value; mudouAjuste(k); }; $('sliders').append(l);
+}
+function mostrarAjustes() {
+  for (const k in NOMES) { $('aj-' + k).value = aj[k]; $('aj-' + k).previousSibling.textContent = NOMES[k][1](aj[k]); }
+  $('boneco-pe').setAttribute('aria-pressed', aj.boneco === 'pe'); $('boneco-sentado').setAttribute('aria-pressed', aj.boneco === 'sentado');
+}
+function mudouAjuste(k) {
+  guardar(GUARDA, aj); mostrarAjustes();
+  if (J.d && ['vel', 'largura', 'espaco', 'lateral'].includes(k)) { const v = J.d; J.d = criarDescida(aj, J.semente); J.d.semObstaculos = v.semObstaculos; J.d.batidas = v.batidas; J.metros += v.dist; }   // pista nova: a antiga podia ficar sem passagem
+  if (mundo && J.d) mundo.atualizar(J.d, aj, 0, 0);
+}
+$('boneco-pe').onclick = () => { aj.boneco = 'pe'; mudouAjuste('boneco'); };
+$('boneco-sentado').onclick = () => { aj.boneco = 'sentado'; mudouAjuste('boneco'); };
+$('btPadrao').onclick = () => { Object.assign(aj, PADRAO); mudouAjuste('vel'); };
+$('btAjustes').onclick = () => { J.ajustando = true; mostrarAjustes(); $('ajustes').classList.add('on'); };
+$('btFecharAjustes').onclick = () => { J.ajustando = false; $('ajustes').classList.remove('on'); };
+
+// ---------- a descida ----------
+const J = { rodando: false, modo: 'dedo', d: null, dir: 0, dedo: 0, teclas: { ArrowLeft: false, ArrowRight: false }, ajustando: false, medindo: false, metros: 0, tempo: 0, semValido: 0, quadrosJogo: 0, semente: 1, ant: 0, olhou: 0, vez: 0 };
+const M = medidor();
+let mundo = null, saiDoLaco = null, API = null;
+function mostrar(id) { for (const t of document.querySelectorAll('.tela')) t.classList.toggle('on', t.id === id); }
+
+/** Começa uma sessão: a anterior deixa de valer. Devolve a conferência que lança erro quando esta já foi cancelada. */
+function sessao() { const vez = ++J.vez; return () => { if (vez !== J.vez) throw new Error('cancelado'); }; }
+async function abrirMundo(modo, vale) {
+  const velha = $('mundo'), nova = velha.cloneNode(); velha.replaceWith(nova); nova.classList.add('on'); mostrar('');
+  const m = await criarMundo(nova);
+  try { vale(); } catch (e) { m.destruir(); throw e; }
+  mundo = m; J.semente = Math.floor(Math.random() * 1e9);
+  Object.assign(J, { rodando: true, modo, d: criarDescida(aj, J.semente), dir: 0, dedo: 0, ajustando: false, medindo: false, metros: 0, tempo: 0, semValido: 0, quadrosJogo: 0, ant: 0, olhou: 0 });
+  M.zerar(); zerarLeituras(); $('barra').classList.add('on'); $('placa').classList.add('on'); $('btAjustes').hidden = false;
+  saiDoLaco = mundo.aCadaQuadro(quadro);
+}
+function fecharMundo() {
+  J.vez++; J.rodando = false; J.medindo = false; L.cancelar();
+  if (saiDoLaco) { saiDoLaco(); saiDoLaco = null; } if (mundo) { mundo.destruir(); mundo = null; }
+  for (const id of ['mundo', 'barra', 'placa', 'aviso', 'ajustes']) $(id).classList.remove('on');
+  document.body.classList.remove('bateu');
+}
+/** Para tudo e volta ao início, com ou sem recado. */
+function pararTudo(recado) { fecharMundo(); L.soltarCamera(); $('erroInicio').textContent = recado || ''; mostrar('inicio'); }
+function direcao(t) {
+  if (J.medindo) return Math.sin(t * 1.1);                                  // na medição o boneco vai sozinho
+  const tecla = (J.teclas.ArrowRight ? 1 : 0) - (J.teclas.ArrowLeft ? 1 : 0);
+  return tecla || (J.modo === 'corpo' ? L.corpo.dir : J.dedo);
+}
+function quadro() {
+  if (!J.rodando) return;
+  const ms = performance.now(), passou = J.ant ? (ms - J.ant) / 1000 : 0, dt = J.ant ? Math.min(0.05, passou) : 0.016; J.ant = ms;
+  const semPessoa = J.modo === 'corpo' && !J.medindo && ms / 1000 - L.corpo.ultimoVisto > L.LIM.semCorpo;
+  const parado = J.ajustando || semPessoa;
+  contar(!parado);
+  if (parado) M.parar(); else {
+    M.quadro(ms); J.tempo += passou; J.quadrosJogo++; if (J.modo === 'corpo' && !L.corpo.valido) J.semValido++;
+    J.dir = direcao(ms / 1000);
+    const ev = passo(J.d, aj, J.dir, dt);
+    if (ev.includes('bateu')) { L.apito(140, 0.3, 'sawtooth'); document.body.classList.add('bateu'); setTimeout(() => document.body.classList.remove('bateu'), 250); }
+  }
+  mundo.atualizar(J.d, aj, J.dir, dt);
+  if (!J.medindo) aviso(semPessoa ? 'Volte para a frente da câmera' : '');
+  if (ms - J.olhou > 1000) {                                                // uma vez por segundo: a placa e a nitidez
+    J.olhou = ms;
+    if (J.modo === 'corpo' && !L.cameraLigada()) { pararTudo('A câmera parou. Toque para começar de novo, ou jogue com o dedo.'); return; }
+    const r = M.resumo(60);
+    $('placa').textContent = r.quadros.toFixed(0) + ' quadros/s' + (J.modo === 'corpo' ? ' · ' + L.porSegundo().toFixed(0) + ' leituras/s' + (L.corpo.valido || J.medindo ? '' : ' · não te vejo bem: ' + L.corpo.motivo) : '');
+    if (!J.medindo && !parado && J.tempo > 3 && r.quadros < 28) mundo.nitidez(mundo.nivel + 1);
+  }
+}
+function aviso(t) { if ($('aviso').textContent !== t) $('aviso').textContent = t; $('aviso').classList.toggle('on', !!t); }
+
+// ---------- entrar, medir, sair ----------
+const NOME_MODO = { desenho: 'Só o desenho', junto: 'Leitura junto', junto15: 'Leitura junto, até 15/s', separada: 'Leitura separada', separadaCPU: 'Leitura separada, no processador' };
+let resultado = null;
+const jeito = () => { const m = ler(GUARDA_MODO); return m in NOME_MODO && m !== 'desenho' ? m : 'separadaCPU'; };
+async function jogar(modo) {
+  const vale = sessao(); $('erroInicio').textContent = ''; resultado = null;
+  try {
+    if (modo === 'corpo') {
+      L.video.classList.remove('ver'); mostrar('posicao'); $('posTitulo').textContent = 'Carregando…'; $('posTexto').textContent = 'Permita o uso da câmera. Na primeira vez demora alguns segundos.';
+      await L.abrirCamera(vale); await usarModo(jeito(), vale); await L.prepararCorpo(); vale();
+    }
+    await abrirMundo(modo, vale);
+  } catch (e) { falhou(e, vale); }
+}
+async function medir() {
+  const vale = sessao(), med = {}, espera = async (s) => { await new Promise((ok) => setTimeout(ok, s * 1000)); vale(); }; $('erroInicio').textContent = ''; resultado = null;
+  try {
+    mostrar('posicao'); $('posTitulo').textContent = 'Ligando a câmera…'; $('posTexto').textContent = 'Permita o uso da câmera. Depois fique em pé na frente do celular: o boneco desce sozinho.';
+    await L.abrirCamera(vale); await usarModo('desenho', vale); L.comecarLeitura(); await abrirMundo('corpo', vale); J.medindo = true; $('btAjustes').hidden = true;
+    let n = 0;
+    for (const m of ['desenho', 'junto', 'junto15', 'separada', 'separadaCPU']) {
+      aviso('Medindo ' + (++n) + ' de 5: preparando'); const ficou = await usarModo(m, vale);
+      if (ficou !== m) { med[m] = null; continue; }
+      await espera(1);                                                      // aquece: as primeiras leituras são sempre lentas
+      for (let i = 0; m !== 'desenho' && i < 100 && contagem() < 4; i++) await espera(0.1);
+      aviso('Medindo ' + n + ' de 5: ' + NOME_MODO[m].toLowerCase()); M.zerar(); zerarLeituras(); const a = performance.now();
+      await espera(API.SEG_MEDIDA);
+      med[m] = { ...M.resumo(), ...resumoLeitura((performance.now() - a) / 1000) };
+    }
+    const melhor = escolherModo(med); guardar(GUARDA_MODO, melhor); resultado = { medicao: med, melhor, nitidez: mundo.nivel };
+    fecharMundo(); L.soltarCamera(); ficarSoCom(melhor); L.apito(1047, 0.3); relatorio();
+  } catch (e) { falhou(e, vale); }
+}
+function sair() {
+  if (!J.rodando) return;
+  if (J.medindo) { pararTudo(); ficarSoCom(jeito()); return; }
+  resultado = { descida: { modo: J.modo, leitura: J.modo === 'corpo' ? modoAtual() : null, segundos: Math.round(J.tempo), metros: Math.round(J.metros + J.d.dist), batidas: J.d.batidas, ...M.resumo(), ...(J.modo === 'corpo' ? resumoLeitura(J.tempo) : {}), semTeVerPct: Math.round(100 * J.semValido / Math.max(1, J.quadrosJogo)), nitidez: mundo.nivel } };
+  fecharMundo(); L.soltarCamera(); relatorio();
+}
+function relatorio() {
+  const linhas = [], r = resultado;
+  if (r.medicao) {
+    for (const k in r.medicao) { const v = r.medicao[k]; linhas.push([NOME_MODO[k], v ? v.quadros + ' quadros/s' + (k === 'desenho' ? '' : ' · ' + v.leituras + ' leituras/s') : 'não abriu', !!v && v.quadros >= 29.5]); }
+    linhas.push(['Vai usar', NOME_MODO[r.melhor], true]);
+  } else {
+    const d = r.descida; linhas.push(['Quadros por segundo (meta: 30)', d.quadros, d.quadros >= 29.5], ['Quadros que engasgaram', d.engasgos + ' %', d.engasgos <= 3]);
+    if (d.modo === 'corpo') linhas.push(['Leituras por segundo (meta: 15)', d.leituras, d.leituras >= 14.5], ['Tempo sem te ver bem', d.semTeVerPct + ' %', d.semTeVerPct <= 5]);
+    linhas.push(['Desceu', d.metros + ' m em ' + d.segundos + ' s', true], ['Batidas', d.batidas, true]);
+  }
+  $('relTabela').innerHTML = ''; for (const [a, b, ok] of linhas) { const tr = $('relTabela').insertRow(); tr.insertCell().textContent = a; const c = tr.insertCell(); c.textContent = b; c.className = ok ? 'ok' : 'ruim'; }
+  $('relTexto').value = JSON.stringify({ ...L.INFO, jogo: 'descida-3d', quando: new Date().toISOString(), ...r, ajustes: aj, limites: L.LIM });
+  mostrar('relatorio');
+}
+function falhou(e, vale) {
+  try { vale(); } catch (x) { return; }                                     // sessão cancelada: quem cancelou já arrumou a tela
+  const nome = e && e.name;
+  pararTudo(nome === 'NotAllowedError' ? 'A câmera foi negada. Dá para jogar com o dedo, ou liberar a câmera nas configurações do navegador.'
+    : nome === 'NotFoundError' ? 'Não achei câmera neste aparelho. Dá para jogar com o dedo.'
+    : 'Não consegui abrir (' + String(e && e.message || e).slice(0, 80) + '). Tente de novo, ou jogue com o dedo.');
+}
+
+// ---------- botões, dedo e teclado ----------
+$('versao').textContent = L.VERSAO;
+$('btCorpo').onclick = () => jogar('corpo'); $('btDedo').onclick = () => jogar('dedo'); $('btMedir').onclick = medir; $('sair').onclick = sair;
+$('btCancelar').onclick = () => pararTudo();
+$('btRelInicio').onclick = () => mostrar('inicio');
+$('btCopiar').onclick = async () => { const t = $('relTexto'); try { await navigator.clipboard.writeText(t.value); } catch (e) { t.select(); document.execCommand('copy'); } $('btCopiar').textContent = '✔ Copiado'; setTimeout(() => { $('btCopiar').textContent = '📋 Copiar os números'; }, 2000); };
+const dedoEm = (ev) => { const m = innerWidth * 0.15; J.dedo = Math.max(-1, Math.min(1, ((ev.clientX - m) / (innerWidth - 2 * m)) * 2 - 1)); };
+addEventListener('pointerdown', (ev) => { if (J.rodando && ev.target.id === 'mundo') dedoEm(ev); });
+addEventListener('pointermove', (ev) => { if (J.rodando && ev.target.id === 'mundo' && ev.buttons) dedoEm(ev); });
+for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { J.dedo = 0; });
+addEventListener('keydown', (ev) => { if (ev.key in J.teclas && J.rodando && !J.ajustando) { J.teclas[ev.key] = true; ev.preventDefault(); } });
+addEventListener('keyup', (ev) => { if (ev.key in J.teclas) J.teclas[ev.key] = false; });
+addEventListener('blur', () => { J.teclas.ArrowLeft = J.teclas.ArrowRight = false; });
+document.addEventListener('visibilitychange', () => {
+  M.parar(); J.ant = 0; if (document.hidden) contar(false);
+  if (document.hidden && J.medindo) { pararTudo('A medição parou porque a tela apagou ou você saiu da página. Meça de novo, sem trocar de app.'); ficarSoCom(jeito()); }
+});
+API = window.Descida = { J, L, aj, SEG_MEDIDA: 7, naTela: () => mundo.naTela(), leitoresAbertos, desenhos: () => mundo.desenhos() };
