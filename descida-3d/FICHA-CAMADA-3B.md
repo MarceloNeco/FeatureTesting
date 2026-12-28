@@ -33,3 +33,7 @@ elementos sem pesar; música do acervo da Bolinho FM; efeitos sonoros melhores (
 
 ## Fora desta versão
 Voz da menina, mugido, música que muda com o jogo, música guardada para tocar sem internet.
+- **CA-67** Dado um aparelho que não deixa a página mudar o volume (iPhone), então a música toca na altura certa e para ao sair.
+- **CA-68** Dada a volta de outro app, então o som da grama e a música voltam; a contagem apita no 3, no 2, no 1 e no Vai.
+- **CA-69** Dada a música desligada, então nenhum nome de música aparece; ligada, o nome cabe numa linha em 320 de largura.
+- **CA-70** (sem teste automático, conferido em foto) Dadas as pétalas, então nenhuma passa sobre a pista abaixo de 2,5 m.

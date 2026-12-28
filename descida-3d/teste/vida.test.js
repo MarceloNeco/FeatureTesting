@@ -62,3 +62,21 @@ test('CA-66: ao abrir os Ajustes, o botão Pronto e os da música já estão à 
     assert.deepEqual(fora, [], width + 'x' + height); await p.context().close();
   }
 });
+
+test('CA-67: em aparelho que não deixa mudar o volume (iPhone), a música para ao sair e fica na altura certa', async () => {
+  const p = await abrir({ antes: (p) => p.addInitScript(() => { Object.defineProperty(HTMLMediaElement.prototype, 'volume', { get: () => 1, set: () => {}, configurable: true }); }) });
+  await comeca(p); await p.waitForFunction(() => Descida.som().tocando); const r = await p.evaluate(() => Descida.som()); assert.ok(r.volume > 0.05 && r.volume < 0.8, 'volume ' + r.volume);
+  await p.click('#sair'); await p.waitForFunction(() => !Descida.som().tocando, null, { timeout: 3000 }); await p.context().close();
+});
+test('CA-68: ao voltar de outro app, o som da grama volta; e a contagem apita no 3, no 2, no 1 e no Vai', async () => {
+  const p = await abrir({ antes: (p) => p.addInitScript(() => { window.OUVI = []; addEventListener('load', () => { const f = () => (window.Descida ? Descida.escuta((id) => OUVI.push(id)) : setTimeout(f, 5)); f(); }); }) });
+  await p.waitForFunction(() => window.Descida && Descida.som().prontos.length > 10); await comeca(p); assert.deepEqual((await p.evaluate(() => OUVI)).slice(0, 4), ['conta', 'conta', 'conta', 'vai']);
+  await p.evaluate(() => { Descida.J.d.semObstaculos = true; }); await p.waitForFunction(() => Descida.som().lacos.includes('grama'));
+  for (const oculta of [true, false]) { await p.evaluate((o) => { Object.defineProperty(document, 'hidden', { get: () => o, configurable: true }); Object.defineProperty(document, 'visibilityState', { get: () => (o ? 'hidden' : 'visible'), configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, oculta); await p.waitForTimeout(400); if (oculta) assert.deepEqual(await p.evaluate(() => [Descida.som().lacos.length, Descida.som().tocando]), [0, false]); }
+  await p.waitForFunction(() => Descida.som().lacos.includes('grama') && Descida.som().tocando, null, { timeout: 3000 }); await p.context().close();
+});
+test('CA-69: com a música desligada, a tela não anuncia música; com ela ligada, o nome cabe numa linha', async () => {
+  const p = await abrir(); await p.setViewportSize({ width: 320, height: 568 }); await comeca(p); await p.waitForFunction(() => /♪/.test(document.getElementById('placa').textContent));
+  assert.ok(await p.evaluate(() => document.getElementById('placa').getBoundingClientRect().height) < 24); await p.click('#btAjustes'); await p.click('#btMusica'); await p.click('#btFecharAjustes'); await p.click('#sair'); await comeca(p); await p.waitForTimeout(600);
+  assert.equal(await p.textContent('#placa'), ''); await p.context().close();
+});
