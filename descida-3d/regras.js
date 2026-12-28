@@ -1,7 +1,7 @@
 /* Descida 3D: as regras da descida, sem tela (ficha: FICHA.md). Medidas em metros e segundos.
    x = lado (direita positivo), y = altura dos pés, dist = quanto já desceu. */
-export const PADRAO = { vel: 14, largura: 10, espaco: 24, camera: 6, lateral: 7, boneco: 'pe' };
-export const FAIXAS = { vel: [6, 26], largura: [6, 16], espaco: [14, 40], camera: [3, 12], lateral: [4, 14] };
+export const PADRAO = { vel: 14, largura: 10, espaco: 24, camera: 6, lateral: 7 };
+export const FAIXAS = { vel: [6, 26], largura: [6, 16], espaco: [14, 40], camera: [5, 12], lateral: [4, 14] };
 export const RAIO = { boneco: 0.45, cone: 0.4, cubo: 0.7 };
 const FOLGA = 0.35, PRIMEIRA = 40, SEM_BATER = 1.2;
 
@@ -19,6 +19,7 @@ const DIFICIL_EM = 750, PONTO = 10;              // metros até a dificuldade ch
 // Pulo de 0,9 s e 1 m. A rampa tem 3 m, larga da borda a 0,9 m do chão e lança por mais de 1 s.
 const PULO = 0.9, G = 8 / (PULO * PULO), V_PULO = G * PULO / 2, V_RAMPA = 5.4;
 export const RAMPA = { meia: 1.3, comprida: 3, alta: 0.9 };
+export const VAO = 1.02;                                                  // altura livre debaixo do galho: só agachada cabe
 const ALTO = { cone: 1.2, cubo: 1.2, tronco: 0.45, galho: 2.2 };          // acima disto, passa voando
 const ATRASO = 0.15, SEGURA_AGACHADO = 0.35;                              // a câmera percebe o gesto um pouco depois
 const AVISO = { tronco: 1, galho: 1.2 };                                  // segundos antes
@@ -164,11 +165,14 @@ function pontuar(d, aj, eventos, antes, xEm) {
 
 /** Mede os quadros: média por segundo, o pior 5 % e quantos passaram de 50 ms. */
 export function medidor() {
-  let ant = null, v = [];
+  let ant = null, v = [], marca = 0;
   return {
-    quadro(ms) { if (ant != null) v.push(ms - ant); ant = ms; if (v.length > 36000) v = v.slice(-18000); },
+    quadro(ms) { if (ant != null) v.push(ms - ant); ant = ms; if (v.length > 36000) { marca = Math.max(0, marca - v.length + 18000); v = v.slice(-18000); } },
+    /** Começo de um trecho novo (o desenho mudou): recentes() só olha dali para a frente, e não opina com menos de 20 quadros. */
+    marcar() { marca = v.length; },
+    recentes() { const n = Math.min(60, v.length - marca); return n < 20 ? null : this.resumo(n); },
     parar() { ant = null; },
-    zerar() { ant = null; v = []; },
+    zerar() { ant = null; v = []; marca = 0; },
     resumo(ultimos) {
       const a = ultimos ? v.slice(-ultimos) : v; if (!a.length) return { quadros: 0, pior: 0, engasgos: 0 };
       const o = [...a].sort((x, y) => x - y), soma = a.reduce((x, y) => x + y, 0);

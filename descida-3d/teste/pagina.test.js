@@ -2,7 +2,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { servir, chromium } from './util.js';
 let s, b, url; const FORA = [], ERROS = [];
-before(async () => { s = await servir(); url = `http://localhost:${s.address().port}/FeatureTesting/descida-3d/`; b = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }); });
+before(async () => { s = await servir(); url = `http://localhost:${s.address().port}/FeatureTesting/descida-3d/?nivel=4&medir`; b = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }); });
 after(async () => { await b.close(); s.close(); });
 async function abrir(opcoes = {}, semCamera) {
   const c = await b.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, ...opcoes }), p = await c.newPage(); p.setDefaultTimeout(15000);
@@ -20,7 +20,7 @@ test('CA-4 e CA-7: teclado e dedo viram o boneco, e soltar endireita', async () 
   assert.ok((await tela()).boneco > (await tela()).meio, 'na tela também vai para a direita');
   await p.keyboard.up('ArrowRight'); await p.waitForFunction(() => Descida.J.dir === 0);
   await p.mouse.move(30, 400); await p.mouse.down(); await p.waitForFunction(() => Descida.J.d.x < -0.5); await p.mouse.up(); await p.waitForFunction(() => Descida.J.dir === 0);
-  assert.ok(await p.evaluate(() => Descida.desenhos()) < 25, 'menos de 25 desenhos por quadro');
+  assert.ok(await p.evaluate(() => Descida.desenhos()) < 40, 'menos de 40 desenhos por quadro');
   await p.click('#sair'); await p.waitForSelector('#relatorio.on'); const r = JSON.parse(await p.inputValue('#relTexto')); assert.ok(r.descida.quadros > 0); assert.equal(r.ajustes.vel, 14);
   await p.context().close();
 });
@@ -33,10 +33,10 @@ test('CA-8: câmera negada ou ausente avisa e deixa jogar com o dedo', async () 
 test('CA-9: ajuste vale na hora, pausa, fica guardado e volta ao padrão', async () => {
   const p = await abrir(); await jogar(p); await p.click('#btAjustes');
   const a = await p.evaluate(() => Descida.J.d.dist); await p.waitForTimeout(300); assert.equal(await p.evaluate(() => Descida.J.d.dist), a, 'pausado');
-  await p.locator('#aj-vel').fill('20'); await p.click('#boneco-sentado'); assert.equal(await p.evaluate(() => Descida.aj.vel), 20);
+  await p.locator('#aj-vel').fill('20'); assert.equal(await p.evaluate(() => Descida.aj.vel), 20);
   await p.click('#btFecharAjustes'); await p.waitForFunction((v) => Descida.J.d.dist > v, a);
-  await p.reload(); assert.deepEqual(await p.evaluate(() => [Descida.aj.vel, Descida.aj.boneco]), [20, 'sentado']);
-  await jogar(p); await p.click('#btAjustes'); await p.click('#btPadrao'); assert.deepEqual(await p.evaluate(() => [Descida.aj.vel, Descida.aj.boneco]), [14, 'pe']);
+  await p.reload(); assert.deepEqual(await p.evaluate(() => [Descida.aj.vel, 'boneco' in Descida.aj]), [20, false]);
+  await jogar(p); await p.click('#btAjustes'); await p.click('#btPadrao'); assert.deepEqual(await p.evaluate(() => [Descida.aj.vel, 'boneco' in Descida.aj]), [14, false]);
   await p.context().close();
 });
 test('CA-13: sem ver a pessoa pausa; quando volta, segue', async () => {
@@ -47,10 +47,10 @@ test('CA-13: sem ver a pessoa pausa; quando volta, segue', async () => {
   await p.context().close();
 });
 test('CA-15: na borda o boneco aparece inteiro, e o que já passou não tapa o boneco', async () => {
-  for (const viewport of [{ width: 320, height: 720 }, { width: 740, height: 360 }]) for (const boneco of ['pe', 'sentado']) {
-    const p = await abrir({ viewport }); await jogar(p); await p.evaluate((b) => { Descida.aj.boneco = b; }, boneco);
+  for (const viewport of [{ width: 320, height: 720 }, { width: 740, height: 360 }]) {
+    const p = await abrir({ viewport }); await jogar(p);
     await p.keyboard.down('ArrowLeft'); await p.waitForFunction(() => Descida.J.d.x < -4.5); await p.waitForTimeout(500);
-    const r = await p.evaluate(() => Descida.naTela()); assert.ok(r.esquerda > -1 && r.direita < 1 && r.baixo > -1 && r.cima < 1, JSON.stringify([viewport, boneco, r]));
+    const r = await p.evaluate(() => Descida.naTela()); assert.ok(r.esquerda > -1 && r.direita < 1 && r.baixo > -1 && r.cima < 1, JSON.stringify([viewport, r]));
     await p.keyboard.up('ArrowLeft'); await p.evaluate(() => { Descida.J.d.semObstaculos = false; Descida.J.d.livreAte = 1e9; Descida.J.d.dist = 38; });
     for (let i = 0; i < 25; i++) { assert.ok(await p.evaluate(() => Descida.naTela().atras) <= 1.3); await p.waitForTimeout(40); }
     await p.context().close();

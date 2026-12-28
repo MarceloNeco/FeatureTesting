@@ -2,7 +2,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { servir, chromium } from './util.js';
 let s, b, url; const FORA = [], ERROS = [];
-before(async () => { s = await servir(); url = `http://localhost:${s.address().port}/FeatureTesting/descida-3d/`; b = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }); });
+before(async () => { s = await servir(); url = `http://localhost:${s.address().port}/FeatureTesting/descida-3d/?nivel=4&medir`; b = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }); });
 after(async () => { await b.close(); s.close(); });
 async function abrir(opcoes = {}, semCamera) {
   const c = await b.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, ...opcoes }), p = await c.newPage(); p.setDefaultTimeout(15000);
@@ -66,9 +66,9 @@ test('CA-46: deslize rápido nunca se perde, e voltar o dedo não faz o gesto co
   });
   assert.deepEqual(r, { perdidos: 0, baixo: [[false, true], [true, true]], cima: [[true, false], [true, true]] }); await p.context().close();
 });
-test('RN-12: a cabeça de quem está em pé ou sentado fica acima do vão do galho, e agachada passa', async () => {
+test('RN-12: CA-55: a cabeça da menina sentada fica acima do vão do galho, e agachada passa', async () => {
   const p = await abrir(); await comeca(p); await pista(p);
-  for (const b of ['pe', 'sentado']) { await p.evaluate((x) => { Descida.aj.boneco = x; }, b); await p.waitForTimeout(300); const a = await p.evaluate(() => Descida.naTela()); assert.ok(a.cabeca > a.vao + 0.1, b + JSON.stringify([a.cabeca, a.vao]));
+  { const b = 'menina '; await p.waitForTimeout(300); const a = await p.evaluate(() => Descida.naTela()); assert.ok(a.cabeca > a.vao + 0.1, b + JSON.stringify([a.cabeca, a.vao]));
     await p.keyboard.down('ArrowDown'); await p.waitForTimeout(500); const c = await p.evaluate(() => Descida.naTela()); assert.ok(c.cabeca < c.vao, b + JSON.stringify([c.cabeca, c.vao])); await p.keyboard.up('ArrowDown'); await p.waitForTimeout(600); }
   await p.context().close();
 });
@@ -88,10 +88,10 @@ test('CA-48: o aviso aparece antes e some depois; o relatório conta os gestos',
   await p.click('#sair'); const r = JSON.parse(await p.inputValue('#relTexto')).descida.gestos; assert.deepEqual([r.tronco, r.galho], [[1, 1], [0, 1]], JSON.stringify(r)); await p.context().close();
 });
 test('CA-49: no alto do voo o boneco aparece inteiro', async () => {
-  for (const viewport of [{ width: 320, height: 720 }, { width: 740, height: 360 }]) for (const boneco of ['pe', 'sentado']) {
-    const p = await abrir({ viewport }); await comeca(p); await p.evaluate((b) => { Descida.aj.boneco = b; Descida.J.d.livreAte = 1e9; }, boneco); await diante(p, 'rampa', 0.6); await p.evaluate(() => { Descida.J.d.livreAte = 1e9; const d = Descida.J.d; d.x = Descida.fileira(d.proxima).passagem; });
-    await ate(p, () => Descida.J.d.y > 1.5, null, 3000); for (let i = 0; i < 8; i++) { const r = await p.evaluate(() => Descida.naTela()); assert.ok(r.esquerda > -1 && r.direita < 1 && r.baixo > -1 && r.cima < 1, JSON.stringify([viewport, boneco, r])); await p.waitForTimeout(40); }
-    assert.ok(await p.evaluate(() => Descida.desenhos()) < 25); await p.context().close();
+  for (const viewport of [{ width: 320, height: 720 }, { width: 740, height: 360 }]) {
+    const p = await abrir({ viewport }); await comeca(p); await p.evaluate(() => { Descida.J.d.livreAte = 1e9; }); await diante(p, 'rampa', 0.6); await p.evaluate(() => { Descida.J.d.livreAte = 1e9; const d = Descida.J.d; d.x = Descida.fileira(d.proxima).passagem; });
+    await ate(p, () => Descida.J.d.y > 1.5, null, 3000); for (let i = 0; i < 8; i++) { const r = await p.evaluate(() => Descida.naTela()); assert.ok(r.esquerda > -1 && r.direita < 1 && r.baixo > -1 && r.cima < 1, JSON.stringify([viewport, r])); await p.waitForTimeout(40); }
+    assert.ok(await p.evaluate(() => Descida.desenhos()) < 40); await p.context().close();
   }
 });
 test('nenhum erro de página em todos os testes', () => assert.deepEqual(ERROS, []));
