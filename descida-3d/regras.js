@@ -1,6 +1,6 @@
 /* Descida 3D: as regras da descida, sem tela (ficha: FICHA.md). Medidas em metros e segundos.
    x = lado (direita positivo), y = altura dos pés, dist = quanto já desceu. */
-export const PADRAO = { vel: 14, largura: 10, espaco: 24, camera: 6, lateral: 7, boneco: 'pe' };
+export const PADRAO = { vel: 14, largura: 10, espaco: 24, camera: 6, lateral: 7 };
 export const FAIXAS = { vel: [6, 26], largura: [6, 16], espaco: [14, 40], camera: [3, 12], lateral: [4, 14] };
 export const RAIO = { boneco: 0.45, cone: 0.4, cubo: 0.7 };
 const FOLGA = 0.35, PRIMEIRA = 40, SEM_BATER = 1.2;

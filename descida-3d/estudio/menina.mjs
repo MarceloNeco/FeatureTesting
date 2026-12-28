@@ -1,5 +1,5 @@
 // A menina, já sentada (é a pose em que ela passa o jogo). Frente = -z; a câmera vê as costas.
-import { V, elipse, cano, caixa, ruido, linear, misto, escultura, semente } from './sdf.mjs';
+import { V, elipse, cano, ruido, linear, misto, escultura } from './sdf.mjs';
 export const OSSOS = [['quadril', -1, [0, 0.2, 0]], ['barriga', 0, [0, 0.36, 0.02]], ['peito', 1, [0, 0.54, 0.02]], ['cabeca', 2, [0, 0.82, 0]], ['rabo1', 3, [0, 1.13, 0.215]], ['rabo2', 4, [0, 0.96, 0.33]],
   ['bracoE', 2, [-0.18, 0.72, 0.01]], ['maoE', 6, [-0.35, 0.53, 0.01]], ['bracoD', 2, [0.18, 0.72, 0.01]], ['maoD', 8, [0.35, 0.53, 0.01]],
   ['coxaE', 0, [-0.12, 0.2, -0.06]], ['canelaE', 10, [-0.17, 0.36, -0.46]], ['coxaD', 0, [0.12, 0.2, -0.06]], ['canelaD', 12, [0.17, 0.36, -0.46]]].map(([nome, pai, em]) => ({ nome, pai, em }));
@@ -49,10 +49,17 @@ export function menina() {
     { f: (p) => cano([0, 0.84, 0.35], [0.01, 0.67, 0.31], 0.062, 0.012)(p) + 0.005 * Math.sin(Math.atan2(p[0], p[2] - 0.32) * 6 + p[1] * 9), cor: fioRabo, k: 0.04, osso: o.rabo2 });
   const m = escultura(partes, { min: [-0.6, 0, -1.02], max: [0.6, 1.32, 0.46], passo: 0.024, ossos: OSSOS.length, chao: 0.04, mole: 0.028 }); m.ossos = OSSOS; return m;
 }
-/** O papelão: caixa aberta, com vinco, ondulado nas bordas e uma ponta gasta. */
+/** O papelão: caixa aberta, com vincos, borda ondulada e a frente levantada. Folha fina: malha direta, não escultura. */
 export function papelao() {
-  const r = semente(3); const dobra = (x, z) => 0.018 * Math.sin(x * 5 + 1) * Math.sin(z * 3) + (z < -0.5 ? (-0.5 - z) * 0.55 : 0) + 0.03 * Math.max(0, Math.abs(x) - 0.33) * 3 * Math.max(0, z);
-  const m = escultura([{ f: (p) => { const y = p[1] - 0.035 - dobra(p[0], p[2]); return caixa([0, 0, -0.02], [0.47 + 0.012 * ruido(p[2] * 7, 1, 1), 0.02, 0.66 + 0.02 * ruido(p[0] * 6, 5, 1)], 0.008)([p[0], y, p[2]]) * 0.85; },
-    cor: (p, n) => { const c = misto(linear('#c08a4e'), linear('#d9a866'), 0.5 + 0.35 * ruido(p[0] * 5, 1, p[2] * 5) ); return Math.abs(n[1]) < 0.6 ? misto(c, linear('#8d5f30'), 0.6) : Math.abs(p[2] - 0.16) < 0.014 || Math.abs(p[2] + 0.5) < 0.014 ? V.mul(c, 0.72) : c; } }],
-    { min: [-0.56, -0.08, -0.8], max: [0.56, 0.3, 0.76], passo: 0.05, ao: 0.4 }); r(); return m;
+  const NX = 18, NZ = 26, m = { pos: [], nor: [], cor: [], idx: [], oss: [], pes: [] }, W = 0.48, F = 0.68, GROSSO = 0.026;
+  const alto = (x, z) => 0.055 + 0.008 * Math.sin(x * 6 + 1) * Math.sin(z * 4) + (z < -0.46 ? (-0.46 - z) * 0.6 : 0) + Math.max(0, Math.abs(x) - 0.36) * 0.35 * Math.max(0, z + 0.1);
+  const onde = (i, j) => { const u = i / NX * 2 - 1, w = j / NZ * 2 - 1; return [u * (W + 0.012 * ruido(w * 5, 1, 1)), w * F + 0.02 * ruido(u * 4, w < 0 ? 5 : 9, 1) * Math.abs(w) - 0.02]; };
+  const cor = (x, z) => { const c = misto(linear('#b98249'), linear('#dcae70'), 0.5 + 0.4 * ruido(x * 6, 1, z * 6)); return V.mul(c, Math.abs(z - 0.2) < 0.03 || Math.abs(z + 0.46) < 0.03 ? 0.72 : 1); };
+  const ponto = (p, n, c) => { m.pos.push(p); m.nor.push(V.norm(n)); m.cor.push(c); return m.pos.length - 1; };
+  for (const lado of [1, -1]) { const b = m.pos.length;
+    for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) { const [x, z] = onde(i, j), e = 0.01; ponto([x, alto(x, z) - (lado < 0 ? GROSSO : 0), z], [-(alto(x + e, z) - alto(x - e, z)) / (2 * e) * lado, lado, -(alto(x, z + e) - alto(x, z - e)) / (2 * e) * lado], V.mul(cor(x, z), lado < 0 ? 0.6 : 1)); }
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const q = b + j * (NX + 1) + i, k = [q, q + NX + 1, q + 1, q + 1, q + NX + 1, q + NX + 2]; m.idx.push(...(lado > 0 ? k : k.reverse())); } }
+  const volta = []; for (let i = 0; i < NX; i++) volta.push([i, 0, i + 1, 0, 0, -1], [i + 1, NZ, i, NZ, 0, 1]); for (let j = 0; j < NZ; j++) volta.push([0, j + 1, 0, j, -1, 0], [NX, j, NX, j + 1, 1, 0]);
+  for (const [a, b, c, d, nx, nz] of volta) { const p = onde(a, b), q = onde(c, d), k = [p, q].flatMap(([x, z]) => [ponto([x, alto(x, z), z], [nx, 0, nz], linear('#e2b87c')), ponto([x, alto(x, z) - GROSSO, z], [nx, 0, nz], linear('#8d5f30'))]); m.idx.push(k[0], k[2], k[1], k[1], k[2], k[3]); }
+  return m;
 }

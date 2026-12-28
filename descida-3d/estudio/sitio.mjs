@@ -27,7 +27,7 @@ export function tronco() {
   const x0 = 5, cas = casca('#5b3a22', '#a87848'), pt = (x) => [x, 0.215 + 0.012 * Math.sin(x * 1.7), 0.03 * Math.sin(x * 1.1)];
   const f = (p) => { const c = pt(p[0]); const r = Math.hypot(p[1] - c[1], p[2] - c[2]), a = Math.atan2(p[1] - c[1], p[2] - c[2]); return Math.max(r - 0.205 - 0.012 * Math.sin(a * 9 + ruido(p[0] * 1.5, 0, 0) * 5) - 0.012 * ruido(p[0] * 4, p[1] * 9, p[2] * 9), Math.abs(p[0]) - x0); };
   const corte = (p, n) => (Math.abs(n[0]) > 0.7 ? misto(linear('#e9c48c'), linear('#b98148'), 0.5 + 0.5 * Math.sin(Math.hypot(p[1] - 0.215, p[2]) * 90)) : n[1] > 0.45 && ruido(p[0] * 1.6, 3, p[2] * 3) > 0.12 ? misto(linear('#6f9a35'), linear('#a4c456'), 0.5 + 0.5 * ruido(p[0] * 14, p[1] * 14, p[2] * 14)) : cas(p));
-  const m = escultura([{ f, cor: corte }, { f: cano([-2.6, 0.25, 0.12], [-2.8, 0.36, 0.42], 0.075, 0.055), cor: corte, k: 0.05 }, { f: cano([1.9, 0.25, 0.1], [2.1, 0.33, 0.4], 0.08, 0.06), cor: corte, k: 0.05 }], { min: [-5.15, -0.05, -0.4], max: [5.15, 0.5, 0.6], passo: 0.08, chao: 0 });
+  const m = escultura([{ f, cor: corte }, { f: cano([-2.6, 0.25, 0.12], [-2.8, 0.36, 0.42], 0.075, 0.055), cor: corte, k: 0.05 }, { f: cano([1.9, 0.25, 0.1], [2.1, 0.33, 0.4], 0.08, 0.06), cor: corte, k: 0.05 }], { min: [-5.15, -0.05, -0.4], max: [5.15, 0.5, 0.6], passo: 0.096, chao: 0 });
   return juntar(m, fios(130, (r) => ({ p: [(r() * 2 - 1) * 4.9, 0, r() < 0.7 ? 0.24 : -0.24], d: V.norm([(r() - 0.5) * 0.9, 1, r() * 0.5]), nn: [0, 1, 0] }), { tam: 0.2, larg: 0.022, cores: ['#5f8f2a', '#a9c94a'], seed: 11 }));
 }
 /** Galho que atravessa a pista: nada abaixo de VAO entre os dois troncos. */
@@ -38,13 +38,13 @@ export function galho(VAO) {
   for (const [x, y, z] of [[-3.2, 0.5, -0.1], [-1.1, 0.45, 0.12], [1.4, 0.5, -0.1], [3.4, 0.45, 0.1]]) partes.push({ f: cano([x, eixo(x), 0], [x + 0.35, eixo(x) + y * 0.7, z], 0.05, 0.025), cor: cas, k: 0.05 });
   const bolas = []; for (let x = -5; x <= 5; x += 0.72) bolas.push({ c: [x + 0.15 * Math.sin(x * 7), VAO + 0.47 + 0.12 * Math.sin(x * 2.3), 0.12 * Math.sin(x * 5)], r: 0.33 + 0.07 * Math.sin(x * 3.1) });
   for (const s of [-1, 1]) bolas.push({ c: [s * 5.6, 2.35, 0], r: 0.75 }, { c: [s * 6.1, 1.95, 0.1], r: 0.5 });
-  return juntar(escultura(partes, { min: [-5.9, -0.15, -0.4], max: [5.9, 2.4, 0.4], passo: 0.078, chao: 0 }), folhas(bolas, { n: 1700, tam: 0.21, cores: ['#234d1c', '#4f8f2a', '#a5cc45'], seed: 21, baixo: VAO + 0.13 }));
+  return juntar(escultura(partes, { min: [-5.9, -0.15, -0.4], max: [5.9, 2.4, 0.4], passo: 0.09, chao: 0 }), folhas(bolas, { n: 1250, tam: 0.235, cores: ['#234d1c', '#4f8f2a', '#a5cc45'], seed: 21, baixo: VAO + 0.13 }));
 }
 /** Barranco de terra: a face de cima é a rampa da regra (3 de comprida, 0,9 de alta, 2,6 de larga). A crista fica em z = 0. */
 export function rampa({ meia, comprida, alta }) {
   const plano = (z) => alta * (1 - z / comprida), terra = (p, n) => (n[1] > 0.8 && Math.abs(p[0]) < meia - 0.16 ? misto(misto(linear('#b8682f'), linear('#e8a565'), 0.5 + 0.4 * ruido(p[0] * 3, 1, p[2] * 1.5)), linear('#8d4a22'), Math.abs(Math.abs(p[0]) - 0.42) < 0.13 ? 0.45 : 0) : n[1] > 0.55 ? misto(linear('#5c8d2b'), linear('#97bd45'), 0.5 + 0.5 * ruido(p[0] * 9, p[1] * 9, p[2] * 9)) : misto(linear('#7d3f1e'), linear('#b9632f'), 0.5 + 0.5 * ruido(p[0] * 5, p[1] * 9, p[2] * 5)));
   const f = (p) => { const h = plano(p[2]) + 0.05 * Math.max(0, Math.abs(p[0]) - meia + 0.2) / 0.2, lado = Math.abs(p[0]) - meia - 0.22 * Math.max(0, h - p[1]) - 0.03 * ruido(p[1] * 4, p[2] * 4, 1); return Math.max((p[1] - h) * 0.95, lado * 0.95, -p[2] - 0.12 * Math.max(0, alta - p[1]) + 0.04 * ruido(p[0] * 4, p[1] * 5, 7), p[2] - comprida - 0.1); };
-  const m = escultura([{ f, cor: terra }], { min: [-1.75, -0.12, -0.35], max: [1.75, 1.12, 3.2], passo: 0.1, chao: 0, ao: 0.7 });
+  const m = escultura([{ f, cor: terra }], { min: [-1.75, -0.12, -0.35], max: [1.75, 1.12, 3.2], passo: 0.115, chao: 0, ao: 0.7 });
   return juntar(m, fios(240, (r) => { const s = r() < 0.5 ? -1 : 1, z = r() * comprida, alto = r() < 0.6; return { p: [s * (meia + (alto ? -0.08 + r() * 0.12 : 0.12 + 0.2 * plano(z))), alto ? plano(z) : 0, z], d: V.norm([s * 0.35 + r() * 0.3 - 0.15, 1, r() * 0.6 - 0.3]), nn: [0, 1, 0] }; }, { tam: 0.2, larg: 0.024, cores: ['#5f8f2a', '#b0cf50'], seed: 13 }));
 }
 /** Estrela fofa de cinco pontas. */
@@ -57,8 +57,8 @@ function arvore({ alto, grosso, bolas, tam, n, cores, seed, galhos = [], pele = 
   const miolo = escultura(bolas.map((b, i) => ({ f: tosco(elipse(b.c, [b.r * 0.84, b.r * 0.8, b.r * 0.84]), 1.6, 0.12), cor: V.mul(linear(cores[0]), 0.75), k: i ? 0.3 : 0 })), { min: [-4.2, alto - 1.6, -4.2], max: [4.2, alto + 5.2, 4.2], passo: 0.42, ao: 0.5 });
   return juntar(t, miolo, folhas(bolas, { n, tam, cores, seed }));
 }
-export const mangueira = () => arvore({ alto: 2.1, grosso: 0.34, tam: 0.5, n: 1500, seed: 31, cores: ['#1f4a1c', '#3f7f27', '#9cc63f'], galhos: [[[0, 1.5, 0], [1, 2.6, 0.2], 0.18], [[0, 1.5, 0], [-0.9, 2.7, -0.2], 0.18]], bolas: [{ c: [0, 4.1, 0], r: 1.75 }, { c: [1.45, 3.3, 0.3], r: 1.25 }, { c: [-1.45, 3.35, -0.2], r: 1.3 }, { c: [0.2, 3.2, 1.3], r: 1.2 }, { c: [-0.1, 3.3, -1.3], r: 1.2 }, { c: [0.7, 5.1, 0.2], r: 1 }, { c: [-0.8, 5, 0.3], r: 1 }] });
-export const jacaranda = () => arvore({ alto: 2.7, grosso: 0.22, tam: 0.42, n: 1300, seed: 37, pele: ['#5c4637', '#a08468'], cores: ['#5b3a8c', '#9a6fd0', '#d3b2f2'], galhos: [[[0, 2, 0], [1.3, 3.5, 0.3], 0.13], [[0, 2, 0], [-1.2, 3.6, -0.3], 0.13], [[0, 2.3, 0], [0.1, 3.9, -1], 0.1]], bolas: [{ c: [0, 4.9, 0], r: 1.2 }, { c: [1.7, 4.2, 0.4], r: 1.05 }, { c: [-1.65, 4.3, -0.3], r: 1.1 }, { c: [0.2, 4.2, 1.5], r: 0.95 }, { c: [0.1, 4.4, -1.6], r: 1 }, { c: [0.9, 5.5, -0.5], r: 0.8 }] });
+export const mangueira = () => arvore({ alto: 2.1, grosso: 0.34, tam: 0.54, n: 1200, seed: 31, cores: ['#1f4a1c', '#3f7f27', '#9cc63f'], galhos: [[[0, 1.5, 0], [1, 2.6, 0.2], 0.18], [[0, 1.5, 0], [-0.9, 2.7, -0.2], 0.18]], bolas: [{ c: [0, 4.1, 0], r: 1.75 }, { c: [1.45, 3.3, 0.3], r: 1.25 }, { c: [-1.45, 3.35, -0.2], r: 1.3 }, { c: [0.2, 3.2, 1.3], r: 1.2 }, { c: [-0.1, 3.3, -1.3], r: 1.2 }, { c: [0.7, 5.1, 0.2], r: 1 }, { c: [-0.8, 5, 0.3], r: 1 }] });
+export const jacaranda = () => arvore({ alto: 2.7, grosso: 0.22, tam: 0.46, n: 1000, seed: 37, pele: ['#5c4637', '#a08468'], cores: ['#5b3a8c', '#9a6fd0', '#d3b2f2'], galhos: [[[0, 2, 0], [1.3, 3.5, 0.3], 0.13], [[0, 2, 0], [-1.2, 3.6, -0.3], 0.13], [[0, 2.3, 0], [0.1, 3.9, -1], 0.1]], bolas: [{ c: [0, 4.9, 0], r: 1.2 }, { c: [1.7, 4.2, 0.4], r: 1.05 }, { c: [-1.65, 4.3, -0.3], r: 1.1 }, { c: [0.2, 4.2, 1.5], r: 0.95 }, { c: [0.1, 4.4, -1.6], r: 1 }, { c: [0.9, 5.5, -0.5], r: 0.8 }] });
 export function moita() {
   const b = [{ c: [0, 0.42, 0], r: 0.62 }, { c: [0.62, 0.3, 0.15], r: 0.45 }, { c: [-0.58, 0.32, -0.1], r: 0.48 }]; return juntar(escultura(b.map((x) => ({ f: tosco(elipse(x.c, [x.r * 0.8, x.r * 0.8, x.r * 0.8]), 3, 0.06), cor: V.mul(linear('#234d1c'), 0.8), k: 0.1 })), { min: [-1.3, -0.3, -0.8], max: [1.3, 1.2, 0.8], passo: 0.2, ao: 0.4 }), folhas(b, { n: 330, tam: 0.27, cores: ['#2b5a20', '#5d9a2f', '#b5d650'], seed: 41, baixo: 0 }));
 }

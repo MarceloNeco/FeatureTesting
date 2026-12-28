@@ -1,7 +1,7 @@
 /* Descida 3D: a leitura do corpo. Tudo entre as marcas "limites" e "o jogo" é cópia, letra por letra
    (menos a direção cheia: aqui 13°, FICHA-CAMADA-2.md, RN-10), de
    ../camtv-inclina/jogo.js (referência do motor de câmera). Não mexa aqui: um teste compara os dois. */
-const VERSAO = '0.3.0';
+const VERSAO = '0.4.0';
 const $ = (id) => document.getElementById(id);
 const nv = navigator;
 

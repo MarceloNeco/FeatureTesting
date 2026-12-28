@@ -9,14 +9,15 @@ Referência: o estudo de poses e a vista do sítio que ele mandou. Dela vêm o c
   caído, galho = galho com folhas, rampa = barranco de terra, estrela = estrela dourada.
 - **RN-22** Ladeira de grama com touceiras, flores, cerca e árvores que passam; ao fundo, morros, mata e a casa de telha, luz de fim de tarde.
 - **RN-23** Tudo do 3D é nosso, feito por programa em `estudio/`, guardado pronto em `sitio/`; o celular só desenha. Three.js do Motor PIXEL.
-- **RN-24** Velocidade primeiro: se os quadros caírem de 28 por segundo, o jogo tira a nitidez, depois a sombra e metade da grama.
+- **RN-24** Velocidade primeiro: se os quadros caírem de 28 por segundo, o jogo tira a nitidez, depois a sombra e metade da grama e, no último
+  nível, a grama em pé e as árvores distantes. `?nivel=4` no endereço já começa no mais leve (os testes de comportamento usam).
 - **RN-25** O boneco de blocos e a escolha "em pé ou sentado" saem: neste cenário só há a menina.
 
 - **CA-50** Dados os modelos, então cada obstáculo tem o tamanho da regra (até 12 cm de diferença) e nada do galho desce abaixo do vão, dentro da pista.
 - **CA-51** Dada a menina em cada pose, então ela é uma peça só, sentada no papelão, sem flutuar nem afundar, e aparece inteira na tela.
 - **CA-52** Dado o jogo em qualquer trecho, então são menos de 40 desenhos e 300 mil triângulos por quadro.
 - **CA-53** Dada a pasta `sitio/`, então ela pesa menos de 900 KB, e nada vem de fora do site.
-- **CA-54** Dado o celular lento, então sombra e metade da grama saem, e o jogo continua.
+- **CA-54** Dado o celular lento, então sombra e metade da grama saem; no nível mais leve, menos da metade dos triângulos; e o jogo continua.
 - **CA-55** Dada a menina sentada, então a cabeça passa do vão do galho; agachada, cabe.
 - **CA-56** Dado o arquivo de um modelo que não chega, então aparece um recado e dá para tentar de novo.
 - Beleza: sem teste automático; fotos olhadas de perto e o olho do dono.
