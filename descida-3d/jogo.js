@@ -1,7 +1,7 @@
 /* Descida 3D: protótipo, camadas 1 e 2 (caixa cinza). Um aparelho só: lê o corpo e desenha. Fichas: FICHA.md e FICHA-CAMADA-2.md.
    A imagem da câmera não é gravada nem enviada; o relatório tem só números. */
 import * as L from './leitura.js';
-import { PADRAO, FAIXAS, PARTIDA, criarDescida, passo, multiplicador, valeRecorde, medidor, escolherModo } from './regras.js';
+import { PADRAO, FAIXAS, PARTIDA, criarDescida, passo, fileira, proximoGesto, multiplicador, valeRecorde, medidor, escolherModo } from './regras.js';
 import { usarModo, modoAtual, contagem, contar, ficarSoCom, leitoresAbertos, resumoLeitura, zerarLeituras } from './modos.js';
 import { criarMundo } from './cena.js';
 
@@ -36,7 +36,7 @@ $('btAjustes').onclick = () => { J.ajustando = true; mostrarAjustes(); $('ajuste
 $('btFecharAjustes').onclick = () => { J.ajustando = false; $('ajustes').classList.remove('on'); };
 
 // ---------- a descida ----------
-const J = { rodando: false, modo: 'dedo', d: null, dir: 0, dedo: 0, teclas: { ArrowLeft: false, ArrowRight: false }, ajustando: false, medindo: false, contagem: 0, tempo: 0, semValido: 0, quadrosJogo: 0, semente: 1, ant: 0, olhou: 0, vez: 0 };
+const J = { rodando: false, modo: 'dedo', d: null, dir: 0, dedo: 0, teclas: { ArrowLeft: false, ArrowRight: false, ArrowDown: false }, ponteiro: null, puloAte: 0, agachaAte: 0, pulava: false, ajustando: false, medindo: false, contagem: 0, tempo: 0, semValido: 0, quadrosJogo: 0, semente: 1, ant: 0, olhou: 0, vez: 0 };
 const M = medidor(), CONTAGEM = 3;
 let mundo = null, saiDoLaco = null, API = null;
 function mostrar(id) { for (const t of document.querySelectorAll('.tela')) t.classList.toggle('on', t.id === id); }
@@ -49,14 +49,14 @@ async function abrirMundo(modo, vale, partida) {
   const m = await criarMundo(nova);
   try { vale(); } catch (e) { m.destruir(); throw e; }
   mundo = m; J.semente = Math.floor(Math.random() * 1e9);
-  Object.assign(J, { rodando: true, modo, d: criarDescida(aj, J.semente, partida), contagem: partida ? CONTAGEM : 0, dir: 0, dedo: 0, ajustando: false, medindo: false, tempo: 0, semValido: 0, quadrosJogo: 0, ant: 0, olhou: 0 });
+  Object.assign(J, { rodando: true, modo, d: criarDescida(aj, J.semente, partida), contagem: partida ? CONTAGEM : 0, dir: 0, dedo: 0, ponteiro: null, puloAte: 0, agachaAte: 0, pulava: false, ajustando: false, medindo: false, tempo: 0, semValido: 0, quadrosJogo: 0, ant: 0, olhou: 0 });
   M.zerar(); zerarLeituras(); $('barra').classList.add('on'); $('placa').classList.add('on'); $('btAjustes').hidden = false; $('hud').classList.toggle('on', partida);
   saiDoLaco = mundo.aCadaQuadro(quadro);
 }
 function fecharMundo() {
   J.vez++; J.rodando = false; J.medindo = false; L.cancelar();
   if (saiDoLaco) { saiDoLaco(); saiDoLaco = null; } if (mundo) { mundo.destruir(); mundo = null; }
-  for (const id of ['mundo', 'barra', 'placa', 'aviso', 'ajustes', 'hud', 'contagem']) $(id).classList.remove('on');
+  for (const id of ['mundo', 'barra', 'placa', 'aviso', 'ajustes', 'hud', 'contagem', 'dica']) $(id).classList.remove('on');
   document.body.classList.remove('bateu');
 }
 /** Para tudo e volta ao início, com ou sem recado. */
@@ -65,6 +65,11 @@ function direcao(t) {
   if (J.medindo) return Math.sin(t * 1.1);                                  // na medição o boneco vai sozinho
   const tecla = (J.teclas.ArrowRight ? 1 : 0) - (J.teclas.ArrowLeft ? 1 : 0);
   return tecla || (J.modo === 'corpo' ? L.corpo.dir : J.dedo);
+}
+/** O gesto deste quadro. Do corpo, um pulo por pulo: só vale o instante em que a leitura começa a dizer "pulando". */
+function gesto(ms) {
+  if (J.modo === 'corpo') { if (L.corpo.pulando && !J.pulava) J.puloAte = ms + 150; J.pulava = L.corpo.pulando; }
+  return { pulo: ms < J.puloAte, agacha: J.teclas.ArrowDown || ms < J.agachaAte || (J.modo === 'corpo' && L.corpo.agachado) };
 }
 function quadro() {
   if (!J.rodando) return;
@@ -75,8 +80,10 @@ function quadro() {
   if (parado) M.parar(); else {
     M.quadro(ms); J.tempo += passou; J.quadrosJogo++; if (J.modo === 'corpo' && !L.corpo.valido) J.semValido++;
     J.dir = direcao(ms / 1000);
-    let ev = [];
-    if (J.contagem > 0) { const n = Math.ceil(J.contagem); J.contagem -= dt; const m = Math.ceil(J.contagem); if (m !== n) L.apito(m > 0 ? 440 : 880, 0.15); } else ev = passo(J.d, aj, J.dir, dt);
+    let ev = []; const g = gesto(ms);
+    if (J.contagem > 0) { const n = Math.ceil(J.contagem); J.contagem -= dt; const m = Math.ceil(J.contagem); if (m !== n) L.apito(m > 0 ? 440 : 880, 0.15); } else ev = passo(J.d, aj, J.dir, dt, g);
+    if (ev.includes('pulou')) { J.puloAte = 0; L.apito(523, 0.12); }
+    if (ev.includes('rampa')) L.apito(659, 0.35, 'triangle');
     if (ev.includes('estrela')) L.apito(1175, 0.12);
     if (ev.includes('limpa') && J.d.sequencia % 5 === 0 && J.d.sequencia <= 15) L.apito(784, 0.2, 'triangle');   // o multiplicador subiu
     if (ev.includes('fim')) { terminar(); return; }
@@ -96,6 +103,9 @@ function quadro() {
 const escrever = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; }, milhar = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
 function placar() {
   escrever('hudTempo', Math.ceil(Math.max(0, PARTIDA - J.d.t)) + 's'); escrever('hudPontos', milhar(J.d.pontos)); escrever('hudVezes', 'x' + multiplicador(J.d.sequencia));
+  const g = proximoGesto(J.d, aj), t = g && g.avisar ? (g.tipo === 'tronco' ? '⬆ PULE!' : '⬇ AGACHE!') : '';
+  if (t && !$('dica').classList.contains('on')) L.apito(g.tipo === 'tronco' ? 700 : 350, 0.12, 'square', 0.05);
+  if (t) escrever('dica', t); $('dica').classList.toggle('on', !!t);
   escrever('contagem', J.contagem > 0 ? String(Math.ceil(J.contagem)) : ''); $('contagem').classList.toggle('on', J.contagem > 0);
 }
 function aviso(t) { if ($('aviso').textContent !== t) $('aviso').textContent = t; $('aviso').classList.toggle('on', !!t); }
@@ -143,7 +153,7 @@ function terminar() {
   mostrarRecordes();
   $('fimPontos').textContent = milhar(d.pontos);
   $('fimRecorde').textContent = !vale ? 'Com a pista mudada nos ajustes, o recorde não vale.' : novo ? '🏆 Novo recorde!' : 'Seu recorde: ' + milhar(antes);
-  $('fimDetalhes').textContent = '⭐ ' + d.estrelas + ' estrelas · ' + d.limpas + ' fileiras limpas · maior sequência ' + d.melhorSequencia + ' · ' + d.batidas + (d.batidas === 1 ? ' batida' : ' batidas');
+  $('fimDetalhes').textContent = '⭐ ' + d.estrelas + ' estrelas · ' + d.gestos.rampa[0] + ' rampas · ' + d.limpas + ' fileiras limpas · maior sequência ' + d.melhorSequencia + ' · ' + d.batidas + (d.batidas === 1 ? ' batida' : ' batidas');
   $('btDeNovo').onclick = () => jogar(modo); mostrar('fim');
 }
 function sair() {
@@ -152,7 +162,7 @@ function sair() {
   guardarNumeros(); fecharMundo(); L.soltarCamera(); relatorio();
 }
 function guardarNumeros() {
-  resultado = { descida: { modo: J.modo, leitura: J.modo === 'corpo' ? modoAtual() : null, segundos: Math.round(J.d.t), metros: Math.round(J.d.dist), pontos: J.d.pontos, estrelas: J.d.estrelas, limpas: J.d.limpas, melhorSequencia: J.d.melhorSequencia, batidas: J.d.batidas, terminou: J.d.acabou, ...M.resumo(), ...(J.modo === 'corpo' ? resumoLeitura(J.tempo) : {}), semTeVerPct: Math.round(100 * J.semValido / Math.max(1, J.quadrosJogo)), nitidez: mundo.nivel } };
+  resultado = { descida: { modo: J.modo, leitura: J.modo === 'corpo' ? modoAtual() : null, segundos: Math.round(J.d.t), metros: Math.round(J.d.dist), pontos: J.d.pontos, estrelas: J.d.estrelas, limpas: J.d.limpas, melhorSequencia: J.d.melhorSequencia, batidas: J.d.batidas, gestos: J.d.gestos, terminou: J.d.acabou, ...M.resumo(), ...(J.modo === 'corpo' ? resumoLeitura(J.tempo) : {}), semTeVerPct: Math.round(100 * J.semValido / Math.max(1, J.quadrosJogo)), nitidez: mundo.nivel } };
 }
 function relatorio() {
   const linhas = [], r = resultado;
@@ -163,6 +173,7 @@ function relatorio() {
     const d = r.descida; linhas.push(['Quadros por segundo (meta: 30)', d.quadros, d.quadros >= 29.5], ['Quadros que engasgaram', d.engasgos + ' %', d.engasgos <= 3]);
     if (d.modo === 'corpo') linhas.push(['Leituras por segundo (meta: 15)', d.leituras, d.leituras >= 14.5], ['Tempo sem te ver bem', d.semTeVerPct + ' %', d.semTeVerPct <= 5]);
     linhas.push(['Desceu', d.metros + ' m em ' + d.segundos + ' s', true], ['Pontos', milhar(d.pontos), true], ['Batidas', d.batidas, true]);
+    for (const [k, nome] of [['tronco', 'Troncos pulados'], ['galho', 'Galhos agachando'], ['rampa', 'Rampas']]) { const [a, b] = d.gestos[k]; if (b) linhas.push([nome, a + ' de ' + b, a / b >= 0.7]); }
   }
   $('relTabela').innerHTML = ''; for (const [a, b, ok] of linhas) { const tr = $('relTabela').insertRow(); tr.insertCell().textContent = a; const c = tr.insertCell(); c.textContent = b; c.className = ok ? 'ok' : 'ruim'; }
   $('relTexto').value = JSON.stringify({ ...L.INFO, jogo: 'descida-3d', quando: new Date().toISOString(), ...r, ajustes: aj, limites: L.LIM });
@@ -184,14 +195,30 @@ $('btRelInicio').onclick = $('btFimInicio').onclick = () => mostrar('inicio');
 $('btFimNumeros').onclick = relatorio; mostrarRecordes();
 $('btCopiar').onclick = async () => { const t = $('relTexto'); try { await navigator.clipboard.writeText(t.value); } catch (e) { t.select(); document.execCommand('copy'); } $('btCopiar').textContent = '✔ Copiado'; setTimeout(() => { $('btCopiar').textContent = '📋 Copiar os números'; }, 2000); };
 const dedoEm = (ev) => { const m = innerWidth * 0.15; J.dedo = Math.max(-1, Math.min(1, ((ev.clientX - m) / (innerWidth - 2 * m)) * 2 - 1)); };
-addEventListener('pointerdown', (ev) => { if (J.rodando && ev.target.id === 'mundo') dedoEm(ev); });
-addEventListener('pointermove', (ev) => { if (J.rodando && ev.target.id === 'mundo' && ev.buttons) dedoEm(ev); });
-for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { J.dedo = 0; });
-addEventListener('keydown', (ev) => { if (ev.key in J.teclas && J.rodando && !J.ajustando) { J.teclas[ev.key] = true; ev.preventDefault(); } });
+// O primeiro dedo vira. Qualquer dedo que desliza depressa para cima pula; para baixo, agacha.
+const riscos = new Map();
+addEventListener('pointerdown', (ev) => {
+  if (!J.rodando || ev.target.id !== 'mundo') return;
+  if (J.ponteiro == null) { J.ponteiro = ev.pointerId; dedoEm(ev); }
+  riscos.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, t: ev.timeStamp });
+});
+addEventListener('pointermove', (ev) => {
+  const r = riscos.get(ev.pointerId); if (!J.rodando || !r) return;
+  if (ev.pointerId === J.ponteiro) dedoEm(ev);
+  const dx = ev.clientX - r.x, dy = ev.clientY - r.y, desliza = Math.abs(dy) > 36 && Math.abs(dy) > 1.5 * Math.abs(dx);
+  if (desliza) { const ms = performance.now(); if (dy < 0) J.puloAte = ms + 150; else J.agachaAte = ms + 700; }
+  if (desliza || ev.timeStamp - r.t > 250) Object.assign(r, { x: ev.clientX, y: ev.clientY, t: ev.timeStamp });
+});
+for (const e of ['pointerup', 'pointercancel']) addEventListener(e, (ev) => { riscos.delete(ev.pointerId); if (ev.pointerId === J.ponteiro) { J.ponteiro = null; J.dedo = 0; } });
+addEventListener('keydown', (ev) => {
+  if (!J.rodando || J.ajustando) return;
+  if (ev.key === 'ArrowUp' || ev.key === ' ') { if (!ev.repeat) J.puloAte = performance.now() + 150; ev.preventDefault(); }
+  if (ev.key in J.teclas) { J.teclas[ev.key] = true; ev.preventDefault(); }
+});
 addEventListener('keyup', (ev) => { if (ev.key in J.teclas) J.teclas[ev.key] = false; });
-addEventListener('blur', () => { J.teclas.ArrowLeft = J.teclas.ArrowRight = false; });
+addEventListener('blur', () => { for (const k in J.teclas) J.teclas[k] = false; });
 document.addEventListener('visibilitychange', () => {
   M.parar(); J.ant = 0; if (document.hidden) contar(false);
   if (document.hidden && J.medindo) { pararTudo('A medição parou porque a tela apagou ou você saiu da página. Meça de novo, sem trocar de app.'); ficarSoCom(jeito()); }
 });
-API = window.Descida = { J, L, aj, SEG_MEDIDA: 7, naTela: () => mundo.naTela(), leitoresAbertos, desenhos: () => mundo.desenhos() };
+API = window.Descida = { J, L, aj, SEG_MEDIDA: 7, naTela: () => mundo.naTela(), leitoresAbertos, fileira: (i) => fileira(J.d, aj, i), desenhos: () => mundo.desenhos() };

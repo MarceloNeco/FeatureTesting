@@ -40,6 +40,7 @@ table{border-collapse:collapse;margin:8px 0;font-size:15px} td{padding:4px 10px;
 #hud{position:fixed;left:10px;right:10px;top:calc(6px + env(safe-area-inset-top));z-index:5;display:none;grid-template-columns:1fr auto 1fr;align-items:baseline;gap:6px;color:#1b2130;font-weight:800;pointer-events:none;font-variant-numeric:tabular-nums}
 #hud.on{display:grid} #hud>*{justify-self:start} #hudTempo,#hudVezes{font-size:34px} #hudPontos{font-size:54px;line-height:1} #hudVezes{justify-self:end}
 #hud.on~#placa{top:calc(66px + env(safe-area-inset-top));font-size:13px;font-weight:600;opacity:.75}
+#dica{position:fixed;left:0;right:0;top:calc(92px + env(safe-area-inset-top));z-index:5;display:none;justify-content:center;pointer-events:none;font-size:44px;line-height:1.2;font-weight:900;color:#1a1200} #dica.on{display:flex} #dica{text-shadow:0 0 8px #fff,0 0 8px #fff,0 0 3px #fff}
 #contagem{position:fixed;inset:0;z-index:5;display:none;align-items:center;justify-content:center;font-size:min(46vw,46vh);font-weight:900;color:#1b2130;opacity:.8;pointer-events:none} #contagem.on{display:flex}
 #fimPontos{font-size:min(22vw,26vh);line-height:1;font-weight:900;color:#ffb300} #fimRecorde{font-size:24px;font-weight:800;margin:6px 0} #fimDetalhes{margin:4px 0 8px}
 #aviso{position:fixed;left:16px;right:16px;top:24%;z-index:5;display:none;background:rgba(11,16,38,.88);border-radius:18px;padding:16px;text-align:center;font-weight:800;font-size:26px;pointer-events:none}
@@ -57,6 +58,7 @@ body.bateu #mundo{filter:sepia(1) saturate(4) hue-rotate(-40deg)}
 <canvas id="mundo"></canvas>
 <div id="hud"><span id="hudTempo"></span><span id="hudPontos"></span><span id="hudVezes"></span></div>
 <div id="placa"></div>
+<div id="dica" role="status"></div>
 <div id="contagem"></div>
 <div id="aviso" role="status"></div>
 <div id="barra"><button id="sair" class="peq sec" type="button">✕ Sair</button><button id="btAjustes" class="peq sec" type="button">⚙ Ajustes</button></div>
@@ -68,8 +70,8 @@ body.bateu #mundo{filter:sepia(1) saturate(4) hue-rotate(-40deg)}
 
 <div id="inicio" class="tela on">
   <h1>Descida 3D</h1>
-  <p>Desvie dos obstáculos e pegue as estrelas em 60 segundos. Apoie o celular em pé, a uns 2 metros, na altura da cintura,
-     e <b>incline o corpo</b>. A cada 5 fileiras sem bater, os pontos multiplicam.</p>
+  <p>60 segundos de descida. <b>Incline</b> para desviar, <b>pule</b> o tronco, <b>agache</b> no galho e voe na rampa. Com o corpo:
+     celular em pé, a uns 2 metros, aparecendo da cabeça aos pés. Com o dedo: arraste para virar, deslize para cima ou para baixo.</p>
   <p id="recordes" class="ok" aria-label="Recordes" hidden></p>
   <button id="btCorpo" type="button">🤸 Descer com o corpo</button>
   <button id="btDedo" type="button" class="sec">👆 Descer com o dedo ou o teclado</button>

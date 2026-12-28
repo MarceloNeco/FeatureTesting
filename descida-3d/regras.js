@@ -1,5 +1,5 @@
 /* Descida 3D: as regras da descida, sem tela (ficha: FICHA.md). Medidas em metros e segundos.
-   x = lado (direita positivo), dist = quanto já desceu. */
+   x = lado (direita positivo), y = altura dos pés, dist = quanto já desceu. */
 export const PADRAO = { vel: 14, largura: 10, espaco: 24, camera: 6, lateral: 7, boneco: 'pe' };
 export const FAIXAS = { vel: [6, 26], largura: [6, 16], espaco: [14, 40], camera: [3, 12], lateral: [4, 14] };
 export const RAIO = { boneco: 0.45, cone: 0.4, cubo: 0.7 };
@@ -11,10 +11,17 @@ function sorteio(n) { let a = n >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0
 /** partida = false: descida livre, sem fim, que a medição usa. partida = true: a camada 2 (FICHA-CAMADA-2.md). */
 export function criarDescida(aj, semente, partida = false) {
   return { dist: 0, x: 0, vx: 0, vel: aj.vel * 0.4, t: 0, livreAte: 0, batidas: 0, filas: [], sorte: sorteio(semente), semObstaculos: false,
-    partida, acabou: false, pontos: 0, sequencia: 0, melhorSequencia: 0, limpas: 0, estrelas: 0, proxima: 0 };
+    partida, acabou: false, pontos: 0, sequencia: 0, melhorSequencia: 0, limpas: 0, estrelas: 0, proxima: 0,
+    y: 0, vy: 0, noAr: false, agachado: false, agachaAte: 0, pendente: null, sacola: [], ultimo: null, gestos: { tronco: [0, 0], galho: [0, 0], rampa: [0, 0] } };
 }
 export const PARTIDA = 60;                       // segundos
 const DIFICIL_EM = 750, PONTO = 10;              // metros até a dificuldade cheia; pontos de cada fileira limpa ou estrela
+// Pulo de 0,9 s e 1 m. A rampa tem 3 m, larga da borda a 0,9 m do chão e lança por mais de 1 s.
+const PULO = 0.9, G = 8 / (PULO * PULO), V_PULO = G * PULO / 2, V_RAMPA = 5.4;
+export const RAMPA = { meia: 1.3, comprida: 3, alta: 0.9 };
+const ALTO = { cone: 1.2, cubo: 1.2, tronco: 0.45, galho: 2.2 };          // acima disto, passa voando
+const ATRASO = 0.15, SEGURA_AGACHADO = 0.35;                              // a câmera percebe o gesto um pouco depois
+const AVISO = { tronco: 1, galho: 1.2 };                                  // segundos antes
 /** Quão difícil está, de 0 a 1. Depende da distância, e não do tempo: quem bate demora mais a chegar na parte difícil. */
 const dificuldade = (d, dist) => (d.partida ? Math.min(1, dist / DIFICIL_EM) : 0);
 export const velocidade = (d, aj) => aj.vel * (d.partida ? 0.85 + 0.5 * dificuldade(d, d.dist) : 1);
@@ -31,28 +38,60 @@ export function fileira(d, aj, i) {
     const folga = d.partida ? 0.9 - 0.25 * k : FOLGA, min = (t) => RAIO.boneco + RAIO[t] + folga;
     // muda de lado quando dá; perto da borda, volta para dentro
     const lado = antes > lim * 0.5 ? -1 : antes < -lim * 0.5 ? 1 : r() < 0.5 ? -1 : 1;
-    const passagem = Math.max(-lim, Math.min(lim, antes + lado * Math.min(alcance, d.partida ? 2.1 + r() * 2.5 : 1.6 + r() * 3)));
-    const itens = [], muro = d.partida && z > DIFICIL_EM / 2 && n % 4 === 0;
+    const tipo = d.partida ? sortearTipo(d, n, espaco / velocidade({ partida: true, dist: z }, aj)) : 'desvio', reto = tipo === 'tronco' || tipo === 'galho';
+    let passagem = Math.max(-lim, Math.min(lim, antes + lado * Math.min(alcance, d.partida ? 2.1 + r() * 2.5 : 1.6 + r() * 3)));
+    if (reto || ant.tipo === 'rampa') passagem = antes;                    // no tronco, no galho e na descida do voo, ninguém precisa mudar de lado
+    if (tipo === 'rampa') passagem = Math.max(RAMPA.meia - aj.largura / 2, Math.min(aj.largura / 2 - RAMPA.meia, passagem));
+    const itens = [], muro = d.partida && z > DIFICIL_EM / 2 && n % 6 === 5;
     const livre = (x, tipo) => Math.abs(x) <= aj.largura / 2 && Math.abs(x - passagem) >= min(tipo);
     const por = (x, tipo) => { if (livre(x, tipo) && itens.every((o) => Math.abs(o.x - x) > 1.5)) itens.push({ x, tipo }); };
     if (muro) {                                                          // de borda a borda, sem fresta: a única abertura é a passagem
       const meio = aj.largura / 2 - RAIO.cubo, blocos = Math.ceil(2 * meio / 1.45);
       for (let j = 0; j <= blocos; j++) { const x = -meio + 2 * meio * j / blocos; if (livre(x, 'cubo')) itens.push({ x, tipo: 'cubo' }); }
     }
-    else {
+    else if (!reto) {
       por(antes, 'cubo'); por(antes, 'cone');
       for (let j = d.partida ? 1 + Math.round(3 * k) : 3; j > 0; j--) por((r() * 2 - 1) * aj.largura / 2, r() < 0.5 ? 'cone' : 'cubo');
     }
-    if (!itens.length) por(passagem > 0 ? passagem - min('cone') : passagem + min('cone'), 'cone');
-    d.filas.push({ z, passagem, itens, muro, estrela: d.partida && r() < 0.67 });
+    if (!itens.length && !reto) por(passagem > 0 ? passagem - min('cone') : passagem + min('cone'), 'cone');
+    const estrelas = [], v = velocidade({ partida: d.partida, dist: z }, aj);
+    if (tipo === 'rampa') for (const t of [0.35, 0.65, 0.95]) estrelas.push({ x: passagem, z: z + v * t, y: RAMPA.alta + V_RAMPA * t - G * t * t / 2 });
+    else if (d.partida && r() < 0.67) estrelas.push({ x: passagem, z, y: tipo === 'tronco' ? 0.8 : 0 });
+    d.filas.push({ z, passagem, itens, muro, tipo, estrelas });
   }
   return d.filas[i];
 }
+/** Três fileiras de aquecimento; depois, uma em cada três pede um gesto, em rodízio sorteado. */
+function sortearTipo(d, n, seg) {
+  if (n < 3 || n % 3) return 'desvio';
+  if (!d.sacola.length) { const s = ['tronco', 'galho', 'rampa']; while (s.length) d.sacola.push(s.splice(Math.floor(d.sorte() * s.length), 1)[0]); }
+  let tipo = d.sacola.pop();
+  if (tipo === 'tronco' && d.ultimo === 'rampa' && 3 * seg < 1.7) tipo = 'galho';   // ainda estaria no ar: não daria para pular
+  return (d.ultimo = tipo);
+}
+/** O próximo tronco ou galho: em quantos segundos chega, e se já é hora de avisar. */
+export function proximoGesto(d, aj) {
+  if (!d.partida || d.semObstaculos || d.acabou) return null;
+  for (let i = primeiraDesde(d, aj, d.dist); fileira(d, aj, i).z < d.dist + 45; i++) {
+    const { tipo, z } = d.filas[i]; if (tipo !== 'tronco' && tipo !== 'galho') continue;
+    const em = (z - d.dist) / Math.max(1, d.vel); return { i, tipo, em, avisar: em < AVISO[tipo] };
+  }
+  return null;
+}
+/** Altura do chão embaixo do boneco: zero, ou a subida da rampa. */
+function piso(d, aj) {
+  if (!d.partida || d.semObstaculos) return 0;
+  const f = fileira(d, aj, primeiraDesde(d, aj, d.dist)), falta = f.z - d.dist;
+  return f.tipo === 'rampa' && falta < RAMPA.comprida && Math.abs(d.x - f.passagem) < RAMPA.meia ? RAMPA.alta * (1 - falta / RAMPA.comprida) : 0;
+}
+
 /** A primeira fileira que ainda não ficou para trás do ponto z. */
 export function primeiraDesde(d, aj, z) { let i = Math.max(0, Math.floor((z - PRIMEIRA) / (aj.espaco * 1.1))); while (fileira(d, aj, i).z < z) i++; return i; }
 
-/** Anda dt segundos com a direção dir (-1 a 1). Devolve o que aconteceu: 'bateu', 'borda' e, na partida, 'limpa', 'estrela', 'fim'. */
-export function passo(d, aj, dir, dt) {
+function bater(d, aj, eventos) { d.vel = aj.vel * 0.35; d.livreAte = d.t + SEM_BATER; d.batidas++; d.sequencia = 0; d.pendente = null; eventos.push('bateu'); }
+/** Anda dt segundos com a direção dir (-1 a 1) e o gesto { pulo, agacha }. Devolve o que aconteceu: 'bateu', 'borda' e, na partida,
+    'pulou', 'rampa', 'gesto' (tronco ou galho vencido), 'limpa', 'estrela', 'fim'. */
+export function passo(d, aj, dir, dt, gesto = {}) {
   if (d.acabou) return [];
   const eventos = [], antes = d.dist, xAntes = d.x;
   d.t += dt;
@@ -64,27 +103,59 @@ export function passo(d, aj, dir, dt) {
   d.vel += (alvo - d.vel) * (1 - Math.exp(-dt / 0.8));
   d.dist += d.vel * dt;
   const em = (z) => (d.dist > antes ? Math.max(0, Math.min(1, (z - antes) / (d.dist - antes))) : 1);   // em que ponto do quadro cruzou z
+  if (d.partida) mover(d, aj, eventos, antes, dt, gesto);
   if (!d.semObstaculos && d.t >= d.livreAte) {
     procura: for (let i = primeiraDesde(d, aj, antes - 2); fileira(d, aj, i).z <= d.dist + 2; i++) for (const o of d.filas[i].itens) {
       const r = RAIO.boneco + RAIO[o.tipo], z = d.filas[i].z;
-      if (z + r < antes || z - r > d.dist) continue;                       // passou longe, na descida
+      if (z + r < antes || z - r > d.dist || d.y > ALTO[o.tipo]) continue;                       // passou longe, na descida
       const k = em(z), x = xAntes + (d.x - xAntes) * k, dz = z - (antes + (d.dist - antes) * k);
-      if ((x - o.x) ** 2 + dz * dz < r * r) { d.vel = aj.vel * 0.35; d.livreAte = d.t + SEM_BATER; d.batidas++; d.sequencia = 0; eventos.push('bateu'); break procura; }
+      if ((x - o.x) ** 2 + dz * dz < r * r) { bater(d, aj, eventos); break procura; }
     }
   }
   if (d.partida) pontuar(d, aj, eventos, antes, (z) => xAntes + (d.x - xAntes) * em(z));
   return eventos;
 }
-function pontuar(d, aj, eventos, antes, xEm) {
-  const ganha = (e) => { d.pontos += PONTO * multiplicador(d.sequencia); eventos.push(e); };
+/** Altura: pulo, rampa, queda e agachamento. */
+function mover(d, aj, eventos, antes, dt, gesto) {
+  if (gesto.agacha) d.agachaAte = d.t + SEGURA_AGACHADO;
+  d.agachado = d.t < d.agachaAte;
+  if (gesto.pulo && !d.noAr) { d.noAr = true; d.vy = V_PULO; eventos.push('pulou'); }
+  if (d.noAr) { d.y += d.vy * dt - G * dt * dt / 2; d.vy -= G * dt; }
   if (!d.semObstaculos) {
-    for (let i = primeiraDesde(d, aj, antes); fileira(d, aj, i).z < d.dist; i++) {
-      const f = d.filas[i]; if (f.estrela && d.t >= d.livreAte && Math.abs(xEm(f.z) - f.passagem) < 0.9) { f.estrela = false; d.estrelas++; ganha('estrela'); }
+    const f = fileira(d, aj, primeiraDesde(d, aj, antes + 1e-9));
+    if (f.tipo === 'rampa' && f.z <= d.dist) {
+      const pega = Math.abs(d.x - f.passagem) < RAMPA.meia && d.y < RAMPA.alta + 0.6;
+      if (d.t >= d.livreAte) d.gestos.rampa[1]++;
+      if (pega) { d.noAr = true; d.y = Math.max(d.y, RAMPA.alta); d.vy = V_RAMPA; if (d.t >= d.livreAte) { d.gestos.rampa[0]++; ganhar(d, eventos, 'rampa', 3); } }
+    }
+  }
+  const chao = piso(d, aj);
+  if (!d.noAr || (d.vy <= 0 && d.y <= chao)) { d.noAr = false; d.vy = 0; d.y = chao; }
+}
+const ganhar = (d, eventos, e, vezes = 1) => { d.pontos += PONTO * vezes * multiplicador(d.sequencia); eventos.push(e); };
+/** Tronco e galho vão de borda a borda: só o gesto passa. Quem se atrasou um pouquinho ainda se salva. */
+function barreiras(d, aj, eventos, antes) {
+  const passou = (tipo) => (tipo === 'tronco' ? d.y > ALTO.tronco : d.agachado || d.y > ALTO.galho);
+  const venceu = (tipo) => { d.gestos[tipo][0]++; ganhar(d, eventos, 'gesto'); d.pendente = null; };
+  if (d.pendente) {
+    const { tipo, ate } = d.pendente;
+    if (tipo === 'tronco' ? eventos.includes('pulou') : d.agachado) venceu(tipo); else if (d.t >= ate) bater(d, aj, eventos);
+  }
+  const f = fileira(d, aj, primeiraDesde(d, aj, antes + 1e-9));
+  if ((f.tipo !== 'tronco' && f.tipo !== 'galho') || f.z > d.dist || d.t < d.livreAte) return;
+  d.gestos[f.tipo][1]++;
+  if (passou(f.tipo)) venceu(f.tipo); else d.pendente = { tipo: f.tipo, ate: d.t + ATRASO };
+}
+function pontuar(d, aj, eventos, antes, xEm) {
+  if (!d.semObstaculos) {
+    barreiras(d, aj, eventos, antes);
+    for (let i = primeiraDesde(d, aj, antes - 45); fileira(d, aj, i).z < d.dist; i++) for (const s of d.filas[i].estrelas) {
+      if (s.z > antes && s.z <= d.dist && d.t >= d.livreAte && Math.abs(xEm(s.z) - s.x) < 0.9 && Math.abs(d.y - s.y) < 0.9) { s.pega = true; d.estrelas++; ganhar(d, eventos, 'estrela'); }
     }
     // na proteção depois da batida nada conta, e ela dura mais do que sair da fileira batida; a fileira só conta depois que o boneco saiu inteiro dela
-    for (; fileira(d, aj, d.proxima).z < d.dist - 1.2; d.proxima++) {
+    for (; !d.pendente && fileira(d, aj, d.proxima).z < d.dist - 1.2; d.proxima++) {
       if (d.t < d.livreAte) continue;
-      ganha('limpa'); d.limpas++; d.sequencia++; d.melhorSequencia = Math.max(d.melhorSequencia, d.sequencia);
+      ganhar(d, eventos, 'limpa'); d.limpas++; d.sequencia++; d.melhorSequencia = Math.max(d.melhorSequencia, d.sequencia);
     }
   }
   if (d.t >= PARTIDA) { d.acabou = true; eventos.push('fim'); }
