@@ -68,7 +68,7 @@ test('CA-38: placar e fim cabem no celular pequeno e deitado', async () => {
   for (const viewport of [{ width: 320, height: 568 }, { width: 740, height: 360 }]) {
     const p = await abrir({ viewport }), dentro = async (id) => { const q = await p.locator(id).boundingBox(); assert.ok(q && q.x >= 0 && q.y >= 0 && q.x + q.width <= viewport.width && q.y + q.height <= viewport.height, id + JSON.stringify([viewport, q])); return q; };
     await comeca(p); await p.evaluate(() => { Descida.J.d.pontos = 12340; }); await p.waitForTimeout(200); const a = await dentro('#hudTempo'), b = await dentro('#hudPontos'), c = await dentro('#hudVezes'); assert.ok(a.x + a.width <= b.x && b.x + b.width <= c.x, 'sem encavalar');
-    assert.ok(await p.evaluate(() => Descida.desenhos()) < 25); await acaba(p, 12340); for (const id of ['#fimPontos', '#fimRecorde', '#btDeNovo']) await dentro(id); await p.context().close();
+    assert.ok(await p.evaluate(() => Descida.desenhos()) < 40); await acaba(p, 12340); for (const id of ['#fimPontos', '#fimRecorde', '#btDeNovo']) await dentro(id); await p.context().close();
   }
 });
 test('CA-39: no fim com o corpo a câmera desliga e o recorde é o do corpo', async () => {

@@ -19,6 +19,7 @@ const DIFICIL_EM = 750, PONTO = 10;              // metros até a dificuldade ch
 // Pulo de 0,9 s e 1 m. A rampa tem 3 m, larga da borda a 0,9 m do chão e lança por mais de 1 s.
 const PULO = 0.9, G = 8 / (PULO * PULO), V_PULO = G * PULO / 2, V_RAMPA = 5.4;
 export const RAMPA = { meia: 1.3, comprida: 3, alta: 0.9 };
+export const VAO = 1.02;                                                  // altura livre debaixo do galho: só agachada cabe
 const ALTO = { cone: 1.2, cubo: 1.2, tronco: 0.45, galho: 2.2 };          // acima disto, passa voando
 const ATRASO = 0.15, SEGURA_AGACHADO = 0.35;                              // a câmera percebe o gesto um pouco depois
 const AVISO = { tronco: 1, galho: 1.2 };                                  // segundos antes
