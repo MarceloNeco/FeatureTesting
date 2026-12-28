@@ -6,7 +6,7 @@ import { VAO, fileira, primeiraDesde } from './regras.js';
 import { fazerVida } from './vida.js';
 import { abrirModelos } from './modelos.js';
 import { TEMAS } from './temas.js';
-import { poseDeEsqui, marcas, teleferico } from './esqui.js';
+import { poseDeEsqui, marcas, teleferico, foraDoCabo } from './esqui.js';
 const VISAO = 110, LADEIRA = 13 * Math.PI / 180, NITIDEZ = [2, 1.5, 1, 0.75, 0.5], TAU = Math.PI * 2;
 const P = 48;                                                             // o relevo, a cerca e a grama se repetem a cada 48 m
 const TOUCEIRAS = 2600, FLORES = 220, LANCE = 2.4, CISCOS = 60;
@@ -131,9 +131,9 @@ export async function criarMundo(tela, qual = 'sitio') {
   const S = { curva: 0, baixo: 0, ar: 0, tonto: 0 }, chega = (k, alvo, dt, tempo) => { S[k] += (alvo - S[k]) * (1 - Math.exp(-dt / tempo)); };
   const gira = (nome, x, y, z) => O[nome].rotation.set(x, y, z);
   /** Cada pose é um pouco de cada coisa ao mesmo tempo: curva (-1 a 1), agachada, no ar e tonta (0 a 1). */
-  function posar(d, aj, dt) {
+  function posar(d, aj, dt, tomba) {
     const t = d.t, treme = Math.min(1, d.vel / 14) * (1 - S.ar) * 0.02 * Math.sin(t * 31), c1 = S.curva, dirE = Math.max(0, -c1), dirD = Math.max(0, c1), b = S.baixo, a = S.ar, w = S.tonto, bal = Math.sin(t * 22) * w;
-    if (esquiar) esquiar(S, t, d.vel); else {
+    if (esquiar) esquiar(S, t, d.vel, tomba); else {
     gira('quadril', 0, 0, 0); gira('barriga', 0.1 - 0.62 * b - 0.12 * a + treme, -c1 * 0.18, -c1 * 0.2 + bal * 0.2); gira('peito', 0.05 - 0.6 * b + 0.12 * a, -c1 * 0.16, -c1 * 0.2 + bal * 0.2); gira('cabeca', -0.04 + 0.5 * b + 0.12 * a, c1 * 0.1, c1 * 0.26 - bal * 0.3);
     // braço de dentro da curva procura o chão; o de fora abre; no ar, os dois sobem; tonta, sacodem
     const sacode = Math.sin(t * 19) * 0.5 * w, alto = 1.95 * a + 1.1 * w;
@@ -198,7 +198,7 @@ export async function criarMundo(tela, qual = 'sitio') {
     // beira da pista: cerca, árvores, moitas e pedras, sempre as mesmas em cada trecho
     for (let i = Math.floor((d.dist - 5) / LANCE); i * LANCE - d.dist < (ralo ? 30 : 72); i++) for (const l of [-1, 1]) { const s = i * LANCE, x = l * (L + 1.55 + 0.05 * Math.sin(i * 2.1)); poe(cercas, x, altura(x, s, aj.largura) - 0.03, d.dist - s, l > 0 ? 0 : Math.PI, 1, 0.94 + 0.1 * sorteio(i, l + 3)); }
     for (let i = Math.floor((d.dist - 6) / 5.5); i * 5.5 - d.dist < (ralo ? 45 : VISAO); i++) {
-      const s = i * 5.5 + sorteio(i, 1) * 3, z = d.dist - s, longeDoCabo = (x) => (lift && x < 0 && Math.abs(-x - L - lift.fora) < 3.4 ? x - 5.5 : x), l = sorteio(i, 2) < 0.5 ? -1 : 1, q = sorteio(i, 3), planta = (m, x, e, sm) => { const y = altura(x, s, aj.largura); poe(m, x, y - 0.05, z, sorteio(i, 4) * TAU, e); if (sm) poe(pes, x + sm * 0.12, y + 0.06, z, 0, sm, 1, sm * 0.8); };
+      const s = i * 5.5 + sorteio(i, 1) * 3, z = d.dist - s, longeDoCabo = (x) => (lift ? foraDoCabo(x, aj.largura) : x), l = sorteio(i, 2) < 0.5 ? -1 : 1, q = sorteio(i, 3), planta = (m, x, e, sm) => { const y = altura(x, s, aj.largura); poe(m, x, y - 0.05, z, sorteio(i, 4) * TAU, e); if (sm) poe(pes, x + sm * 0.12, y + 0.06, z, 0, sm, 1, sm * 0.8); };
       if (q < 0.5) planta(mangas, longeDoCabo(l * (L + 5.6 + sorteio(i, 5) * 9)), 0.8 + sorteio(i, 6) * 0.45, 5.6); else if (q < 0.68) planta(jacas, longeDoCabo(l * (L + 5.4 + sorteio(i, 5) * 6)), 0.85 + sorteio(i, 6) * 0.35, 4.6);
       planta(moitas, -l * (L + 2.7 + sorteio(i, 7) * 5), 0.7 + sorteio(i, 8) * 0.7, 2.3); if (sorteio(i, 9) < 0.35) planta(pedras, l * (L + 2.4 + sorteio(i, 10) * 3), 0.6 + sorteio(i, 11) * 0.8, 1.3);
       if (i % 5 === 2 || i % 11 === 4) planta(vacas, -l * (L + 5 + sorteio(i, 12) * 5), 0.95 + sorteio(i, 13) * 0.15, 2.6);
@@ -219,9 +219,9 @@ export async function criarMundo(tela, qual = 'sitio') {
     // a menina
     const tonta = d.t < d.livreAte && d.batidas ? Math.min(1, d.livreAte - d.t) : 0;
     chega('curva', Math.max(-1, Math.min(1, d.vx / aj.lateral * 0.7 + dir * 0.4)), dt, 0.07); chega('baixo', d.agachado ? 1 : 0, dt, 0.06); chega('ar', d.noAr && !d.agachado ? 1 : 0, dt, d.noAr ? 0.07 : 0.1); chega('tonto', tonta, dt, 0.05);
-    posar(d, aj, dt); const curva = d.vx / aj.lateral;
+    const curva = d.vx / aj.lateral, tomba = -curva * (tema.esqui ? 0.34 : 0.2) + Math.sin(d.t * 28) * 0.16 * tonta; posar(d, aj, dt, tomba);
     boneco.position.set(d.x, d.y + 0.03, 0); sombra.position.set(0, 0.02 - (d.noAr ? d.y : 0), -0.05); sombra.scale.setScalar(1 - Math.min(0.5, d.y * 0.18));
-    corpo.rotation.set(d.noAr ? Math.max(-0.3, Math.min(0.35, d.vy * 0.07)) : d.y > 0.02 ? 0.29 : 0, -curva * 0.4, -curva * (tema.esqui ? 0.34 : 0.2) + Math.sin(d.t * 28) * 0.16 * tonta); corpo.position.y = Math.abs(Math.sin(corpo.rotation.z)) * (tema.esqui ? 0.17 : 0.4) + 0.012 * Math.sin(d.t * 23) * (d.noAr ? 0 : 1);
+    corpo.rotation.set(d.noAr ? Math.max(-0.3, Math.min(0.35, d.vy * 0.07)) : d.y > 0.02 ? 0.29 : 0, -curva * 0.4, tomba); corpo.position.y = Math.abs(Math.sin(tomba)) * (tema.esqui ? 0.04 : 0.4) + 0.012 * Math.sin(d.t * 23) * (d.noAr ? 0 : 1);
     voar(d, aj, dt);
     // câmera atrás e acima, seguindo o lado com um pouco de atraso; a abertura muda com a forma da tela
     if (camera.aspect !== aspecto) { aspecto = camera.aspect; camera.fov = Math.max(aspecto > 1 ? 60 : 46, Math.min(78, 2 * Math.atan(Math.tan(22.5 * Math.PI / 180) / aspecto) * 180 / Math.PI)); camera.updateProjectionMatrix(); }
