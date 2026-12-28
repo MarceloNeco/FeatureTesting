@@ -3,8 +3,9 @@ import { servir, chromium } from './util.js'; import { MUSICAS } from '../musica
 const aqui = (n) => new URL('../' + n, import.meta.url).pathname;
 test('CA-60: toda música está no catálogo do kids, com o mesmo nome, autor e licença', () => {
   const j = JSON.parse(readFileSync(new URL('../../../kids/musicas/catalogo.json', import.meta.url))), lista = Array.isArray(j) ? j : Object.values(j).find(Array.isArray); assert.ok(MUSICAS.length >= 10);
-  for (const m of MUSICAS) { const c = lista.find((x) => x.file === m.arquivo); assert.ok(c, m.arquivo); assert.notEqual(c.use, 'retired'); assert.equal(m.nome, c.title); assert.equal(m.autor, c.author); assert.equal(m.licenca, c.license); assert.equal(m.lufs, c.loudnessLufs); assert.ok(readFileSync(aqui('CREDITOS.md'), 'utf8').includes(m.nome), m.nome + ' nos créditos'); }
+  for (const m of MUSICAS) { if (m.nossa) { assert.ok(statSync(aqui('musicas/' + m.arquivo)).size > 5e5); assert.ok(readFileSync(aqui('CREDITOS.md'), 'utf8').includes(m.nome)); continue; } const c = lista.find((x) => x.file === m.arquivo); assert.ok(c, m.arquivo); assert.notEqual(c.use, 'retired'); assert.equal(m.nome, c.title); assert.equal(m.autor, c.author); assert.equal(m.licenca, c.license); assert.equal(m.lufs, c.loudnessLufs); assert.ok(readFileSync(aqui('CREDITOS.md'), 'utf8').includes(m.nome), m.nome + ' nos créditos'); }
 });
+test('CA-126: cada cenário tem a sua música, que abre a partida', () => { for (const q of ['sitio', 'neve']) assert.equal(MUSICAS.filter((m) => m.nossa === q).length, 1, q); });
 test('CA-59 e CA-64: os sons são leves, não estouram, não são mudos e os laços emendam', () => {
   const lista = JSON.parse(readFileSync(aqui('sons/sons.json'))).sons, peso = readdirSync(aqui('sons')).reduce((a, f) => a + statSync(aqui('sons/' + f)).size, 0); assert.ok(peso < 600 * 1024, Math.round(peso / 1024) + ' KB');
   for (const id in lista) for (const a of lista[id].arquivos) { const b = readFileSync(aqui('sons/' + a)); if (!a.endsWith('.wav')) { assert.ok(b.length > 2000, a); continue; }
