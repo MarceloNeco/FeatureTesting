@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { RAIO, RAMPA, VAO } from '../regras.js'; import { servir, chromium } from './util.js';
+import { RAIO, RAMPA, VAO, FAIXAS, medidor } from '../regras.js'; import { servir, chromium } from './util.js';
 const pasta = new URL('../sitio/', import.meta.url).pathname, bin = readFileSync(pasta + 'modelos.bin'), tam = bin.readUInt32LE(0), CAB = JSON.parse(bin.subarray(4, 4 + tam)), base = 4 + tam;
 const pontos = (nome) => { const m = CAB[nome]; return Array.from({ length: m.n }, (_, i) => [0, 1, 2].map((j) => bin.readInt16LE(base + m.pos + i * 6 + j * 2) / 32767 * m.escala)); };
 const caixa = (P) => [0, 1, 2].map((j) => [Math.min(...P.map((p) => p[j])), Math.max(...P.map((p) => p[j]))]);
@@ -40,5 +40,27 @@ test('CA-54: no aparelho lento saem a sombra e metade da grama', async () => {
 test('CA-56: se o cenário não chega, aparece o recado e dá para tentar de novo', async () => {
   let corta = true; const p = await abrir({ antes: (q) => q.route('**/modelos.bin', (t) => (corta ? t.abort() : t.continue())) });
   await p.click('#btDedo'); await p.waitForFunction(() => document.getElementById('erroInicio').textContent.length > 10, null, { timeout: 8000 }); corta = false; await comeca(p); await p.context().close();
+});
+test('CA-56: com qualquer arquivo do cenário faltando o recado é em português; e enquanto baixa há tela e botão de voltar', async () => {
+  for (const f of ['fundo.webp', 'grama.webp']) { const p = await abrir({ antes: (q) => q.route('**/' + f, (t) => t.abort()) }); await p.click('#btDedo'); await p.waitForFunction(() => document.getElementById('erroInicio').textContent.length > 10, null, { timeout: 8000 }); assert.match(await p.textContent('#erroInicio'), /cenário não chegou/); await p.context().close(); }
+  let solta; const espera = new Promise((ok) => { solta = ok; }), p = await abrir({ antes: (q) => q.route('**/modelos.bin', async (t) => { await espera; await t.continue().catch(() => {}); }) });
+  await p.click('#btDedo'); await p.waitForTimeout(500); assert.match(await p.textContent('#posTitulo'), /Carregando/); assert.ok(await p.isVisible('#posTitulo')); await p.click('#btCancelar'); assert.ok(await p.isVisible('#btDedo')); solta(); await p.waitForTimeout(500);
+  assert.equal(await p.evaluate(() => Descida.J.rodando), false, 'cancelado não começa sozinho'); await comeca(p); await p.context().close();
+});
+test('deitado, o aviso fica no alto, sem tapar o obstáculo nem os pontos', async () => {
+  for (const viewport of [{ width: 740, height: 360 }, { width: 568, height: 320 }]) { const p = await abrir({ viewport }); await comeca(p);
+    const r = await p.evaluate(() => { Descida.J.rodando = false; document.getElementById('dica').textContent = '⬇ AGACHE!'; document.getElementById('dica').classList.add('on'); document.getElementById('hudPontos').textContent = '3.160'; const c = (id) => { const g = document.createRange(); g.selectNodeContents(document.getElementById(id)); const b = g.getBoundingClientRect(); return [b.left, b.right, b.top, b.bottom]; }; return { dica: c('dica'), pontos: c('hudPontos'), vezes: c('hudVezes') }; });
+    assert.ok(r.dica[3] < 62, JSON.stringify(r)); assert.ok(r.pontos[1] < r.dica[0] && r.dica[1] < r.vezes[0], JSON.stringify(r)); await p.context().close(); }
+});
+test('CA-51: com a câmera no mais perto, no alto da rampa ela aparece inteira', async () => {
+  for (const viewport of [{ width: 740, height: 360 }, { width: 360, height: 740 }]) { const p = await abrir({ viewport }); await comeca(p); await p.evaluate((c) => { Descida.aj.camera = c; const d = Descida.J.d; d.semObstaculos = true; Object.assign(d, { x: 0, y: 0.9, vy: 5.4, noAr: true }); }, FAIXAS.camera[0]);
+    for (let i = 0; i < 14; i++) { const r = await p.evaluate(() => Descida.naTela()); assert.ok(r.esquerda > -1 && r.direita < 1 && r.baixo > -1 && r.cima < 1, JSON.stringify([viewport, r])); await p.waitForTimeout(60); } await p.context().close(); }
+});
+test('RN-24: depois de aliviar o desenho, só os quadros novos contam', () => {
+  const m = medidor(); let t = 0; for (let i = 0; i < 80; i++) m.quadro(t += 50); assert.equal(m.recentes().quadros, 20); m.marcar(); assert.equal(m.recentes(), null, 'sem quadros novos, não decide'); for (let i = 0; i < 31; i++) m.quadro(t += 32); assert.ok(m.recentes().quadros >= 28);
+});
+test('a entrada tem só os botões de jogar, e cabe inteira em tela deitada com a ajuda aberta', async () => {
+  const p = await abrir({ viewport: { width: 568, height: 280 } }); assert.equal(await p.isVisible('#btMedir'), false); await p.click('#inicio summary'); await p.evaluate(() => { document.getElementById('inicio').scrollTop = 0; });
+  assert.ok(await p.evaluate(() => document.querySelector('#inicio h1').getBoundingClientRect().top >= 0)); await p.context().close();
 });
 test('nenhum erro de página', () => assert.deepEqual(ERROS, []));
