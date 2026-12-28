@@ -48,6 +48,9 @@ Arremesso, "levei" e esbarrão vão como contas dentro do "estou aqui": se um re
 - **CA-124** Dado o fim, então os dois mostram o mesmo vencedor, e "De novo" nos dois começa outra partida, com outra pista.
 - **CA-125** Dado o link mandado pelo convite, então basta um toque para entrar.
 - **CA-126** Cada cenário começa a partida com a sua música própria; as outras do acervo vêm depois.
+- **CA-127** Dado o fim, quando o outro ainda está terminando, então o jogo espera por ele em vez de dizer que saiu; se ele sai, o aviso aparece uma vez só.
+- **CA-128** Dada a câmera negada no "Pronto, com o corpo", então a sala continua e a pessoa pode ir com o dedo.
+- **CA-129** Dado quem convidou fora do jogo (mandando o convite), então quem entra continua procurando por até 1 minuto, e os dois se ligam quando ele volta. Na sala, sumir por até 30 s não desfaz a dupla.
 - **CA-119** Com os dois na tela, a cena continua com menos de 45 desenhos e até 320 mil triângulos.
 
 ## Desempenho e gasto

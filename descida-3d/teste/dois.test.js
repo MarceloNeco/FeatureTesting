@@ -68,3 +68,17 @@ test('CA-119: com os dois na tela, a cena continua leve nos dois cenários', asy
     console.log('dois na tela,', cen, maior.join(' e ')); assert.ok(maior[0] < 45 && maior[1] <= 320000, cen + ' ' + maior); await fecha(p);
   }
 });
+test('CA-127: o resultado espera quem ainda está terminando; quem sai é avisado uma vez só', async () => {
+  const C = correio(20), { a, c } = await sala(C); await pronto([a, c]); await largou([a, c]);
+  await c.evaluate(() => { window.fila = []; window.raf = window.requestAnimationFrame; window.requestAnimationFrame = (f) => { fila.push(f); return 0; }; }); await a.evaluate(() => Descida.dupla().adianta(57000)); await a.waitForSelector('#duplaFim.on'); await a.waitForTimeout(7000); assert.match(await a.textContent('#duplaVeredito'), /conferindo/i);
+  await c.evaluate(() => { Descida.dupla().adianta(57000); window.requestAnimationFrame = window.raf; for (const f of fila.splice(0)) requestAnimationFrame(f); }); await Promise.all([a, c].map((p) => p.waitForFunction(() => /ganhou|desceu mais|empate/i.test(document.getElementById('duplaVeredito').textContent)))); assert.ok(await a.isVisible('#btDuplaDeNovo'));
+  await c.click('#btDuplaSair'); await a.waitForFunction(() => /saiu/i.test(document.getElementById('duplaNumeros').textContent)); await a.waitForTimeout(500); assert.equal((await a.textContent('#duplaFim')).match(/saiu/gi).length, 1); assert.equal(await a.isVisible('#btDuplaDeNovo'), false); await fecha(a, c);
+});
+test('CA-128: câmera negada não desfaz a dupla', async () => {
+  const C = correio(20), { a, c } = await sala(C); await a.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('não', 'NotAllowedError')); }); await a.waitForSelector('#btProntoCorpo:not([disabled])'); await a.click('#btProntoCorpo');
+  await a.waitForFunction(() => /câmera foi negada/i.test(document.getElementById('duplaFalha').textContent)); assert.ok(await a.isVisible('#duplaPronto')); assert.ok(await c.isVisible('#duplaPronto')); await pronto([a, c]); await largou([a, c]); await fecha(a, c);
+});
+test('CA-129: quem entra espera quem convidou voltar para o jogo; na sala, sumir um pouco não desfaz', async () => {
+  const C = correio(20), a = await abre(C, 'a'); await a.click('#btDupla'); await a.click('#btConvidar'); const cod = await codigoDe(a); C.mudo = 'a'; const c = await abre(C, 'c', '?nivel=5&dupla=' + cod); await c.click('#btEntrarDupla'); await c.waitForFunction(() => /ainda não achei/i.test(document.getElementById('duplaErro').textContent), null, { timeout: 9000 }); C.mudo = null; await Promise.all([a, c].map((p) => p.waitForSelector('#duplaPronto.on')));
+  C.mudo = 'a'; await a.waitForTimeout(7000); C.mudo = null; assert.ok(await c.isVisible('#duplaPronto')); await pronto([a, c]); await largou([a, c]); await fecha(a, c);
+});
