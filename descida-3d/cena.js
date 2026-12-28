@@ -5,6 +5,7 @@ import { Motor } from '../../motor-pixel/1.0/motor.js';
 import { VAO, fileira, primeiraDesde } from './regras.js';
 import { fazerVida } from './vida.js';
 import { abrirModelos } from './modelos.js';
+import { ambiente, neveViva, cinema, roupa, polvilho, vidro, ouro } from './cinema.js';
 import { TEMAS } from './temas.js';
 import { poseDeEsqui, marcas, teleferico, foraDoCabo } from './esqui.js';
 const VISAO = 110, LADEIRA = 13 * Math.PI / 180, NITIDEZ = [2, 1.5, 1, 0.75, 0.5], TAU = Math.PI * 2;
@@ -15,7 +16,7 @@ const prontos = {};                                                       // cad
 function baixar(THREE, qual) {
   const AQUI = new URL(`./${qual}/`, import.meta.url).href;
   const imagem = (n) => new THREE.TextureLoader().loadAsync(AQUI + n).then((t) => { t.colorSpace = THREE.SRGBColorSpace; return t; }, () => { throw new Error('o cenário não chegou'); });
-  if (!prontos[qual]) { prontos[qual] = Promise.all([abrirModelos(AQUI + 'modelos.bin'), imagem(TEMAS[qual].textura), imagem('mata.webp'), imagem('morros.webp'), imagem('nuvens.webp')]); prontos[qual].catch(() => { delete prontos[qual]; }); }
+  if (!prontos[qual]) { prontos[qual] = Promise.all([abrirModelos(AQUI + 'modelos.bin'), imagem(TEMAS[qual].textura), imagem('mata.webp'), imagem('morros.webp'), imagem('nuvens.webp'), ...(TEMAS[qual].vivo ? [imagem('menina-cor.webp'), imagem('menina-relevo.webp')] : [])]); prontos[qual].catch(() => { delete prontos[qual]; }); }
   return prontos[qual];
 }
 const sorteio = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -31,7 +32,7 @@ float altura(float x, float s){ float a = abs(x) - uLarg * .5 - 1.3; return a <=
 export async function preparar(qual = 'sitio') { const { cena3d } = await Motor.usar('cena3d'); return baixar(cena3d.THREE, qual); }
 
 export async function criarMundo(tela, qual = 'sitio') {
-  const tema = TEMAS[qual], { cena3d } = await Motor.usar('cena3d'), [G, grama, mata, morros, nuvens] = await baixar(cena3d.THREE, qual);
+  const tema = TEMAS[qual], { cena3d } = await Motor.usar('cena3d'), [G, grama, mata, morros, nuvens, corMenina, relevoMenina] = await baixar(cena3d.THREE, qual);
   const c = cena3d.criarCena(tela, { fundo: tema.fundo, neblina: [tema.neblina, VISAO + 12], sombra: true }), { THREE, scene, camera, renderer, sol } = c;
   renderer.shadowMap.type = THREE.PCFShadowMap; scene.fog.color.set(tema.bruma); camera.near = 0.2; camera.far = 170;
   scene.traverse((o) => { if (o.isHemisphereLight) { o.color.set(tema.luz[0]); o.groundColor.set(tema.luz[1]); o.intensity = tema.luz[2]; } });
@@ -43,7 +44,7 @@ export async function criarMundo(tela, qual = 'sitio') {
   // ---------- o fundo em camadas: cada uma é um pedaço de cilindro em volta da câmera, e anda no seu passo ----------
   const GRAU = Math.PI / 180, V3 = (c) => `vec3(${c.map((x) => x.toFixed(3))})`, [CEU0, CEU1, CEU2, CEU3, CLARAO] = tema.ceu.map(V3), ceu = new THREE.Mesh(new THREE.SphereGeometry(150, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 v; void main(){ v=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `varying vec3 v; void main(){ vec3 d=normalize(v); float az=atan(d.x,-d.z), el=asin(d.y); vec3 c=mix(${CEU0},${CEU1},smoothstep(-.02,.17,el)); c=mix(c,${CEU2},smoothstep(.12,.42,el)); c=mix(c,${CEU3},smoothstep(.4,1.,el)); c=mix(c,${CLARAO},exp(-pow(length(vec2(az+.95,el-.12))*1.7,2.))*.75); gl_FragColor=vec4(c,1.); }` }));
-  ceu.renderOrder = -1; ceu.frustumCulled = false; scene.add(ceu);
+  ceu.renderOrder = -1; const vivo = !!tema.vivo, luzDoCeu = vivo ? ambiente({ THREE, renderer, scene, ceu, neve: tema.vivo }) : null, filme = vivo ? cinema({ THREE, renderer, scene, camera }) : null; ceu.frustumCulled = false; scene.add(ceu);
   function camada(mapa, raio, de, ate, graus, ordem, repete = 1) {              // de e ate: altura no céu, em graus
     const alto = raio * (Math.tan(ate * GRAU) - Math.tan(de * GRAU)), g = new THREE.CylinderGeometry(raio, raio, alto, 48, 1, true, (180 - graus / 2) * GRAU, graus * GRAU); g.translate(0, raio * Math.tan(de * GRAU) + alto / 2, 0);
     mapa.wrapS = THREE.RepeatWrapping; mapa.repeat.x = -repete; mapa.offset.x = 1;
@@ -57,7 +58,8 @@ export async function criarMundo(tela, qual = 'sitio') {
   grama.wrapS = grama.wrapT = THREE.RepeatWrapping; grama.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const chao = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: grama, vertexColors: true }));
   const uso = { uDist: { value: 0 }, uLarg: { value: 10 }, uTempo: { value: 0 } }, SOMBRA_DE_NUVEM = ['#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1. - .3 * vNuvem;'];
-  chao.material.onBeforeCompile = (s) => { Object.assign(s.uniforms, uso); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + RELEVO).replace('#include <begin_vertex>', `#include <begin_vertex>\nvNuvem = nuvem(position.x, uDist - position.z - mod(uDist, ${P}.));`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vNuvem;').replace(...SOMBRA_DE_NUVEM); };
+  if (!vivo) chao.material.onBeforeCompile = (s) => { Object.assign(s.uniforms, uso); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + RELEVO).replace('#include <begin_vertex>', `#include <begin_vertex>\nvNuvem = nuvem(position.x, uDist - position.z - mod(uDist, ${P}.));`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vNuvem;').replace(...SOMBRA_DE_NUVEM); };
+  if (vivo) { chao.material.dispose(); chao.material = neveViva(THREE, grama, uso); }
   chao.receiveShadow = true; chao.frustumCulled = false; ladeira.add(chao);
   let largura = 0;
   function terreno(larg) {
@@ -109,9 +111,9 @@ export async function criarMundo(tela, qual = 'sitio') {
     return m;
   }
   const poe = (m, x, y, z, giro = 0, ex = 1, ey = ex, ez = ex) => { if (m.count >= m.instanceMatrix.count) return; m.setMatrixAt(m.count++, M.compose(v1.set(x, y, z), Q.setFromAxisAngle(Y, giro), v2.set(ex, ey, ez))); if (z > -PERTO) m.userData.perto = m.count; };
-  const matEstrela = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#c87800', emissiveIntensity: 0.75, fog: false });
-  const cupins = varios(G.cupim, 60), fenos = varios(G.feno, 120), troncos = varios(G.tronco, 6), galhos = varios(G.galho, 6), rampas = varios(G.rampa, 6), estrelas = varios(G.estrela, 30, { material: matEstrela, recebe: false });
-  const cercas = varios(G.cerca, 80), mangas = varios(G.mangueira, 24, { sombra: false }), jacas = varios(G.jacaranda, 12, { sombra: false }), moitas = varios(G.moita, 40, { sombra: false }), pedras = varios(G.pedra, 24, { sombra: false }), vacas = varios(G.vaca, 10, { sombra: false });
+  const matEstrela = vivo ? ouro(THREE) : new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#c87800', emissiveIntensity: 0.75, fog: false });
+  const cupins = varios(G.cupim, 60), fenos = varios(G.feno, 120, vivo ? { material: vidro(THREE) } : {}), troncos = varios(G.tronco, 6), galhos = varios(G.galho, 6), rampas = varios(G.rampa, 6), estrelas = varios(G.estrela, 30, { material: matEstrela, recebe: false });
+  const cercas = varios(G.cerca, 80), mangas = varios(G.mangueira, vivo ? 60 : 24, { sombra: !!vivo }), jacas = varios(G.jacaranda, vivo ? 60 : 12, { sombra: !!vivo }), moitas = varios(G.moita, 40, { sombra: false }), pedras = varios(G.pedra, 24, { sombra: false }), vacas = varios(G.vaca, 10, { sombra: false });
   // sombra redonda e macia no pé de cada coisa (assenta no chão, mesmo longe ou sem a sombra do sol)
   const mancha = document.createElement('canvas'); mancha.width = mancha.height = 64; { const x = mancha.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,.62)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }
   const pes = varios(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), 160, { sombra: false, recebe: false, material: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(mancha), color: tema.pe, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }) });
@@ -120,8 +122,8 @@ export async function criarMundo(tela, qual = 'sitio') {
 
   // ---------- a menina ----------
   const boneco = new THREE.Group(), corpo = new THREE.Group(); ladeira.add(boneco); boneco.add(corpo);
-  const matMenina = new THREE.MeshLambertMaterial({ vertexColors: true });
-  matMenina.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float beira = pow(1. - max(dot(normalize(vViewPosition), normal), 0.), 3.); outgoingLight += diffuseColor.rgb * beira * ' + V3(tema.beira) + ';\n#include <opaque_fragment>'); };   // contorno de luz do fim de tarde
+  const matMenina = vivo ? roupa(THREE, corMenina, relevoMenina) : new THREE.MeshLambertMaterial({ vertexColors: true });
+  if (!vivo) matMenina.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float beira = pow(1. - max(dot(normalize(vViewPosition), normal), 0.), 3.); outgoingLight += diffuseColor.rgb * beira * ' + V3(tema.beira) + ';\n#include <opaque_fragment>'); };   // contorno de luz do fim de tarde
   const O = {}, ossos = G.menina.userData.ossos.map((b) => { const o = new THREE.Bone(); O[b.nome] = o; return o; });
   G.menina.userData.ossos.forEach((b, i) => { const pai = G.menina.userData.ossos[b.pai]; ossos[i].position.set(...b.em.map((v, j) => v - (pai ? pai.em[j] : 0))); if (pai) ossos[b.pai].add(ossos[i]); });
   const menina = new THREE.SkinnedMesh(G.menina, matMenina); menina.add(ossos[0]); menina.updateMatrixWorld(true); menina.bind(new THREE.Skeleton(ossos)); menina.castShadow = menina.receiveShadow = true; menina.frustumCulled = false;
@@ -152,11 +154,12 @@ export async function criarMundo(tela, qual = 'sitio') {
 
   // ---------- ciscos de grama e palha que voam ----------
   const gc = new THREE.BufferGeometry(); gc.setAttribute('position', new THREE.Float32BufferAttribute([-0.025, 0, 0, 0.025, 0, 0, 0, 0.17, 0.02], 3)); gc.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
-  const ciscos = new THREE.InstancedMesh(tema.esqui ? new THREE.IcosahedronGeometry(0.05, 0) : gc, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), CISCOS); ciscos.frustumCulled = false; ladeira.add(ciscos); const voo = Array.from({ length: CISCOS }, () => ({ vida: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), g: 0 })); let vez = 0, resto = 0;
+  const ciscos = new THREE.InstancedMesh(tema.esqui ? new THREE.IcosahedronGeometry(vivo ? 0.026 : 0.05, 0) : gc, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), CISCOS); ciscos.frustumCulled = false; ladeira.add(ciscos); const voo = Array.from({ length: CISCOS }, () => ({ vida: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), g: 0 })); let vez = 0, resto = 0;
   ciscos.setColorAt(0, tinta.set('#ffffff'));
   const sopra = (x, y, z, forca, cor) => { const i = vez++ % CISCOS, o = voo[i], r = () => Math.random() - 0.5; o.vida = 0.45 + Math.random() * 0.35; o.p.set(x + r() * 0.5, y, z + r() * 0.5); o.v.set(r() * 2.5 + forca, 1.4 + Math.random() * 2, 2 + Math.random() * 3); o.g = Math.random() * 6; ciscos.setColorAt(i, tinta.set(cor)); ciscos.instanceColor.needsUpdate = true; };
-  let noAr = false, batidas = 0;
+  const po = vivo ? polvilho(THREE, ladeira) : null; let noAr = false, batidas = 0;
   function voar(d, aj, dt) {
+    if (po) po.atualizar(d, dt, Math.abs(d.vx) / aj.lateral, renderer.getPixelRatio() * renderer.domElement.clientHeight);
     const forca = Math.abs(d.vx) / aj.lateral; if (!d.noAr && forca > 0.35 && dt) { resto += forca * dt * (tema.esqui ? 90 : 38); while (resto > 1) { resto--; sopra(d.x + Math.sign(d.vx) * 0.35, 0.05, 0.4, -d.vx * 0.35, tema.ciscos[Math.random() < 0.6 ? 0 : 1]); } }
     if (noAr && !d.noAr) for (let i = 0; i < 18; i++) sopra(d.x + (i % 2 ? 0.5 : -0.5), 0.05, 0.2, (i % 2 ? 2 : -2), tema.ciscos[i % 3 ? 0 : 1]);
     if (d.batidas > batidas) for (let i = 0; i < 30; i++) sopra(d.x, 0.5, -0.5, 0, tema.ciscos[i % 3 ? 2 : 0]); noAr = d.noAr; batidas = d.batidas;
@@ -188,7 +191,7 @@ export async function criarMundo(tela, qual = 'sitio') {
   // ---------- cada quadro ----------
   let nivel = 1, ralo = false, aspecto = 0, camX = 0, camY = 0, atras = -Infinity, tempo = 0;
   const olho = new THREE.Vector3(), alvo = new THREE.Vector3();
-  const nitidez = (n) => { nivel = Math.max(0, Math.min(NITIDEZ.length - 1, n)); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, NITIDEZ[nivel])); sol.castShadow = nivel < 2 && !c.leve; capim.instanceCount = nivel > 3 ? 0 : nivel < 2 && !c.leve ? TOUCEIRAS : TOUCEIRAS / 2; ralo = nivel > 3; altas.visible = !ralo; vida.nivel(ralo); };
+  const nitidez = (n) => { nivel = Math.max(0, Math.min(NITIDEZ.length - 1, n)); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, NITIDEZ[nivel])); sol.castShadow = nivel < 2 && !c.leve; capim.instanceCount = nivel > 3 ? 0 : nivel < 2 && !c.leve ? TOUCEIRAS : TOUCEIRAS / 2; ralo = nivel > 3; altas.visible = !ralo; vida.nivel(ralo); if (filme) filme.ligar(nivel < 3); };
   nitidez(1);
 
   function atualizar(d, aj, dir, dt) {
@@ -200,6 +203,7 @@ export async function criarMundo(tela, qual = 'sitio') {
     for (let i = Math.floor((d.dist - 6) / 5.5); i * 5.5 - d.dist < (ralo ? 45 : VISAO); i++) {
       const s = i * 5.5 + sorteio(i, 1) * 3, z = d.dist - s, longeDoCabo = (x) => (lift ? foraDoCabo(x, aj.largura) : x), l = sorteio(i, 2) < 0.5 ? -1 : 1, q = sorteio(i, 3), planta = (m, x, e, sm) => { const y = altura(x, s, aj.largura); poe(m, x, y - 0.05, z, sorteio(i, 4) * TAU, e); if (sm) poe(pes, x + sm * 0.12, y + 0.06, z, 0, sm, 1, sm * 0.8); };
       if (q < 0.5) planta(mangas, longeDoCabo(l * (L + 5.6 + sorteio(i, 5) * 9)), 0.8 + sorteio(i, 6) * 0.45, 5.6); else if (q < 0.68) planta(jacas, longeDoCabo(l * (L + 5.4 + sorteio(i, 5) * 6)), 0.85 + sorteio(i, 6) * 0.35, 4.6);
+      if (vivo && !ralo) for (let k = 0; k < 4; k++) if (sorteio(i, 20 + k) < 0.78) planta(k % 2 ? mangas : jacas, longeDoCabo((k < 2 ? -1 : 1) * (L + 6.5 + sorteio(i, 24 + k) * 17)), 0.7 + sorteio(i, 28 + k) * 0.7, 0);   // a mata fechada dos dois lados
       planta(moitas, -l * (L + 2.7 + sorteio(i, 7) * 5), 0.7 + sorteio(i, 8) * 0.7, 2.3); if (sorteio(i, 9) < 0.35) planta(pedras, l * (L + 2.4 + sorteio(i, 10) * 3), 0.6 + sorteio(i, 11) * 0.8, 1.3);
       if (i % 5 === 2 || i % 11 === 4) planta(vacas, -l * (L + 5 + sorteio(i, 12) * 5), 0.95 + sorteio(i, 13) * 0.15, 2.6);
     }
@@ -216,6 +220,7 @@ export async function criarMundo(tela, qual = 'sitio') {
     }
     if (lift) lift.atualizar(d, aj.largura, tempo); if (rastro) rastro(d);
     arremessos(d, dt); for (const m of TODOS) m.instanceMatrix.needsUpdate = true;
+    if (filme) filme.velocidade(Math.min(1, d.vel / 22) * (d.noAr ? 1.25 : 1));
     // a menina
     const tonta = d.t < d.livreAte && d.batidas ? Math.min(1, d.livreAte - d.t) : 0;
     chega('curva', Math.max(-1, Math.min(1, d.vx / aj.lateral * 0.7 + dir * 0.4)), dt, 0.07); chega('baixo', d.agachado ? 1 : 0, dt, 0.06); chega('ar', d.noAr && !d.agachado ? 1 : 0, dt, d.noAr ? 0.07 : 0.1); chega('tonto', tonta, dt, 0.05);
@@ -236,7 +241,7 @@ export async function criarMundo(tela, qual = 'sitio') {
   const p = new THREE.Vector3(), inv = new THREE.Matrix4();
   return {
     atualizar, camadas, revoada: (k, em) => vida.revoada(k, em, largura), nitidez, get nivel() { return nivel; }, aCadaQuadro: c.aCadaQuadro, desenhos: () => renderer.info.render.calls, triangulos: () => renderer.info.render.triangles,
-    enfeites: () => ({ sombra: sol.castShadow, grama: capim.instanceCount }),
+    enfeites: () => ({ sombra: sol.castShadow, grama: capim.instanceCount, filme: !!filme && filme.ligado, relevo: !!menina.material.normalMap, arvores: [...mangas.count ? [mangas] : [], ...jacas.count ? [jacas] : []].flatMap((m) => Array.from({ length: m.count }, (_, i) => { m.getMatrixAt(i, M); return [M.elements[12], M.elements[14]]; })) }),
     naTela() {
       const x = (v) => p.set(v, 0.8, 0).applyMatrix4(ladeira.matrixWorld).project(camera).x, topo = O.cabeca.localToWorld(p.set(0, tema.esqui ? 0.405 : 0.445, 0)).clone(); ladeira.worldToLocal(topo);
       const r = { boneco: x(boneco.position.x), meio: x(0), esquerda: 9, direita: -9, baixo: 9, cima: -9, atras, vao: VAO, ceu: p.set(Math.sin(0) * 100, camera.position.y + 100 * Math.tan(8 * GRAU), camera.position.z - 100).project(camera).y, cabeca: topo.y - boneco.position.y };
@@ -252,6 +257,6 @@ export async function criarMundo(tela, qual = 'sitio') {
       if (tema.esqui) { const nomes = G.menina.userData.ossos.map((b) => b.nome), baixo = { peE: 9, peD: 9 }; r.topo = -9; inv.copy(boneco.matrixWorld).invert(); for (let i = 0; i < g.position.count; i++) { const y = menina.localToWorld(menina.getVertexPosition(i, p)).applyMatrix4(inv).y, n = nomes[g.skinIndex.getX(i)]; if (n in baixo) baixo[n] = Math.min(baixo[n], y); if (n === 'cabeca') r.topo = Math.max(r.topo, y); } r.esquis = [baixo.peE, baixo.peD]; }
       return r;
     },
-    destruir() { c.destruir(); scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.skeleton) o.skeleton.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); if (sol.shadow.map) sol.shadow.map.dispose(); renderer.forceContextLoss(); }
+    destruir() { if (filme) filme.destruir(); if (luzDoCeu) luzDoCeu.dispose(); c.destruir(); scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.skeleton) o.skeleton.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); if (sol.shadow.map) sol.shadow.map.dispose(); renderer.forceContextLoss(); }
   };
 }

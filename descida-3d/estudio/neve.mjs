@@ -1,5 +1,5 @@
 // As coisas da montanha com neve. As que são obstáculo têm o tamanho da regra (regras.js), igual às do sítio.
-import { V, elipse, cano, caixa, ruido, linear, misto, escultura, juntar } from './sdf.mjs'; import { estrela as dourada, tronco as lenha } from './sitio.mjs';
+import { V, semente, elipse, cano, caixa, ruido, linear, misto, escultura, juntar } from './sdf.mjs'; import { estrela as dourada, tronco as lenha } from './sitio.mjs';
 const NEVE = linear('#ffffff'), AZULADA = linear('#c3daf4'), tosco = (f, q, a) => (p) => f(p) + a * ruido(p[0] * q, p[1] * q, p[2] * q);
 const neve = (p, n) => misto(AZULADA, NEVE, 0.45 + 0.55 * (n ? n[1] : 0.5) + 0.12 * ruido(p[0] * 7, p[1] * 7, p[2] * 7));
 const casca = (e, c) => (p) => misto(linear(e), linear(c), 0.5 + 0.35 * ruido(p[0] * 5, p[1] * 22, p[2] * 22) + 0.25 * ruido(p[0] * 2, p[1] * 5, p[2] * 5));
@@ -33,9 +33,23 @@ export function galho(VAO) {
 const agulha = (p) => misto(linear('#123c33'), linear('#2f7a57'), 0.5 + 0.4 * ruido(p[0] * 6, p[1] * 9, p[2] * 6));
 /** Uma saia de pinheiro: cone de beira recortada. c = centro da base. */
 function saia(c, r, h) { return (p) => { const x = p[0] - c[0], y = p[1] - c[1], z = p[2] - c[2], a = Math.atan2(x, z), R = Math.hypot(x, z), recorte = 1 + 0.13 * Math.sin(a * 7 + c[1] * 3) + 0.06 * Math.sin(a * 13), cai = 0.16 * r * (R / r) ** 2; return Math.max((R - r * recorte * Math.max(0, 1 - (y + cai) / h)) * 0.62, -(y + cai) - 0.02 * r) ; }; }
-export function pinheiro(alto = 6.2, saias = 6, larg = 1.75, passo = 0.215) {
-  const q = [{ f: cano([0, -0.4, 0], [0, 1.6, 0], 0.2, 0.15), cor: casca('#4c3322', '#8d6a49') }]; for (let i = 0; i < saias; i++) { const u = i / (saias - 1), r = larg * (1 - u * 0.74); q.push({ f: saia([0.05 * Math.sin(i * 2), 0.75 + (alto - 2) * u ** 0.92, 0], r, r * 0.95 + 0.55), cor: nevada(agulha, 0.42) }); }
-  return escultura(q, { min: [-larg * 1.25, -0.5, -larg * 1.25], max: [larg * 1.25, alto + 0.6, larg * 1.25], passo, chao: 0, ao: 0.8 });
+/** Pinheiro galho por galho: cada galho é um leque de agulhas que cai, com um travesseiro de neve por cima. fino = mais galhos e mais recorte (para o fundo). */
+export function pinheiro(alto = 6.2, andares = 8, larg = 1.75, fino = 0, seed = 5) {
+  const r = semente(seed), m = { pos: [], nor: [], cor: [], idx: [], oss: [], pes: [] }, ver = ['#0f3d33', '#1c6149', '#3a8a5e'].map(linear), nev = ['#a9c6ee', '#ffffff'].map(linear), N = fino ? 7 : 4;
+  const poe = (p, n, c) => { m.pos.push(p); m.nor.push(V.norm(n)); m.cor.push(c); return m.pos.length - 1; };
+  for (let k = 0; k < 7; k++) { const a = k / 6 * 6.2832, c = Math.cos(a), t = Math.sin(a); poe([c * 0.2, -0.5, t * 0.2], [c, 0, t], linear('#3b2618')); poe([c * 0.1, alto * 0.6, t * 0.1], [c, 0, t], linear('#5d4230')); if (k) { const b = m.pos.length - 4; m.idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); } }
+  for (let i = 0; i < andares; i++) {
+    const u = i / (andares - 1), y = 0.85 + (alto - 1.25) * u ** 0.94, comp = larg * (1 - u * 0.86), q = Math.round((fino ? 13 : 9) * (1 - u * 0.5));
+    for (let g = 0; g < q; g++) {
+      const a = (g + (i % 2) * 0.5 + (r() - 0.5) * 0.5) / q * 6.2832, L = comp * (0.82 + r() * 0.34), W = L * (0.3 + 1.5 / q) * (0.9 + r() * 0.2), d = [Math.cos(a), 0, Math.sin(a)], l = [-d[2], 0, d[0]], cai = 0.5 + 0.26 * (1 - u) + r() * 0.12, y0 = y + (r() - 0.5) * 0.14, sombra = 0.62 + 0.38 * u;
+      const ponto = (t, lado, sobe) => { const w = W * Math.sin(Math.PI * Math.min(1, 0.16 + t * 0.84) ** 0.8) * (0.62 + 0.38 * (1 - t)); return V.add(V.add([0, y0 + sobe - L * cai * t ** 1.55 + L * 0.16 * Math.sin(t * 3.1) - Math.abs(lado) * w * 0.62, 0], V.mul(d, L * t)), V.mul(l, lado * w)); };
+      const folha = (larg, sobe, cor, zig, ini, fim) => { let ant = null; for (let k = 0; k <= N; k++) { const t = ini + (fim - ini) * k / N, z = zig && k % 2 ? 1.28 : zig ? 0.8 : 1, n0 = V.add(V.mul(d, 0.55), [0, 0.75, 0]), f = [-1, 0, 1].map((e) => poe(ponto(Math.min(1.08, t + (e && zig ? 0.1 : 0)), e * larg * z, e ? sobe * 0.1 : sobe * Math.sin(Math.PI * Math.min(1, 0.2 + k / N * 0.75))), V.add(n0, V.mul(l, e * 0.75)), cor(t, e))); if (ant) for (const [x, y1] of [[0, 1], [1, 2]]) m.idx.push(ant[x], ant[y1], f[x], f[x], ant[y1], f[y1]); ant = f; } };
+      folha(1, 0.02, (t, e) => V.mul(misto(misto(ver[0], ver[1], t * 1.4), ver[2], e ? t * 0.75 : t * 0.3), sombra * (0.45 + 0.6 * t)), true, 0.04, 1);
+      folha(fino ? 0.44 : 0.56, 0.13 * (0.5 + larg / 3.5) * (1 - u * 0.4), (t, e) => V.mul(misto(nev[1], nev[0], e ? 0.62 : 0.05), (0.72 + 0.28 * t) * (0.85 + 0.15 * u)), false, 0.16, 0.97);
+    }
+  }
+  for (let k = 0; k < 6; k++) { const a = k / 6 * 6.2832, b = (k + 1) / 6 * 6.2832, h = alto - 0.55, p = (z, R, y) => [Math.cos(z) * R, y, Math.sin(z) * R], i0 = poe([0, alto + 0.35, 0], [0, 1, 0], nev[1]), i1 = poe(p(a, larg * 0.14, h), p(a, 1, 0.5), nev[0]), i2 = poe(p(b, larg * 0.14, h), p(b, 1, 0.5), nev[0]); m.idx.push(i0, i2, i1); }
+  return m;
 }
 /** Montinho de neve com um pinheirinho saindo. */
 export function moita() { return escultura([{ f: tosco(elipse([0, 0, 0], [1.05, 0.42, 0.7]), 2.5, 0.07), cor: neve }, { f: saia([0.25, 0.42, 0], 0.5, 0.6), cor: nevada(agulha) }, { f: saia([0.25, 0.75, 0], 0.36, 0.5), cor: nevada(agulha) }], { min: [-1.3, -0.3, -0.9], max: [1.3, 1.4, 0.9], passo: 0.125, chao: 0 }); }

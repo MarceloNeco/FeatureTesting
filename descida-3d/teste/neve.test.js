@@ -12,7 +12,7 @@ test('CA-80: cada obstáculo da neve tem o tamanho da regra', () => {
   const g = caixa(pontos('galho').filter((p) => Math.abs(p[0]) < 4.4)); perto(g[1][0], VAO, 0.08, 'galho, vão'); assert.ok(g[1][0] >= VAO - 0.02, 'nada desce abaixo do vão ' + g[1][0]);
   for (const p of pontos('rampa')) if (Math.abs(p[0]) < RAMPA.meia - 0.3 && p[2] > 0.1 && p[2] < RAMPA.comprida - 0.1 && p[1] > 0.05) perto(p[1], RAMPA.alta * (1 - p[2] / RAMPA.comprida), 0.08, 'face da rampa');
 });
-test('CA-84: a pasta da neve pesa menos de 1.200 KB', () => { const t = readdirSync(pasta).reduce((a, f) => a + statSync(pasta + f).size, 0); assert.ok(t > 5e5 && t < 1200 * 1024, Math.round(t / 1024) + ' KB'); });
+test('CA-84 e CA-102: a pasta da neve pesa menos de 1.800 KB', () => { const t = readdirSync(pasta).reduce((a, f) => a + statSync(pasta + f).size, 0); assert.ok(t > 5e5 && t < 1800 * 1024, Math.round(t / 1024) + ' KB'); });
 
 let S, B; const ERROS = [];
 test.before(async () => { S = await servir(); B = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] }); }); test.after(async () => { await B.close(); S.close(); });

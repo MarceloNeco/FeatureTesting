@@ -1,5 +1,5 @@
 // Gera neve/modelos.bin e, com um nome no fim, o chalé para pintar o fundo. Rodar da pasta descida-3d: node estudio/gerar-neve.mjs [estudio/chale.bin]
-import { writeFileSync, mkdirSync } from 'node:fs'; import { empacotar } from './sdf.mjs'; import { esquiadora } from './esqui.mjs'; import * as N from './neve.mjs'; import { RAMPA, VAO } from '../regras.js';
-const m = { menina: esquiadora(), feno: N.gelo(), cupim: N.boneco(), tronco: N.tronco(), galho: N.galho(VAO), rampa: N.rampa(RAMPA), estrela: N.estrela(), mangueira: N.pinheiro(), jacaranda: N.pinheiro(4.2, 5, 1.3), moita: N.moita(), cerca: N.cerca(), pedra: N.pedra(), vaca: N.cervo(), cadeira: N.cadeira(), poste: N.poste() };
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs'; import { empacotar } from './sdf.mjs'; import * as N from './neve.mjs'; import { RAMPA, VAO } from '../regras.js';
+const m = { menina: JSON.parse(readFileSync(new URL('./esquiadora.json', import.meta.url))), feno: N.gelo(), cupim: N.boneco(), tronco: N.tronco(), galho: N.galho(VAO), rampa: N.rampa(RAMPA), estrela: N.estrela(), mangueira: N.pinheiro(), jacaranda: N.pinheiro(4.2, 7, 1.35, 0, 9), moita: N.moita(), cerca: N.cerca(), pedra: N.pedra(), vaca: N.cervo(), cadeira: N.cadeira(), poste: N.poste() };
 mkdirSync(new URL('../neve/', import.meta.url), { recursive: true }); writeFileSync(new URL('../neve/modelos.bin', import.meta.url), empacotar(m)); for (const k in m) console.log(k, m[k].pos.length, 'pontos', m[k].idx.length / 3, 'triângulos');
-if (process.argv[2]) writeFileSync(process.argv[2], empacotar({ casa: N.chale(), pinho: N.pinheiro(6.2, 5, 1.75, 0.42) }));
+if (process.argv[2]) writeFileSync(process.argv[2], empacotar({ casa: N.chale(), pinho: N.pinheiro(6.2, 9, 1.75, 1) }));

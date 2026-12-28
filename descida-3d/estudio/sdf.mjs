@@ -75,6 +75,7 @@ export function empacotar(modelos) {
     const P = new Int16Array(n * 3), N = new Int8Array(n * 3), C = new Uint8Array(n * 3);
     for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) { P[i * 3 + j] = Math.round(m.pos[i][j] / e * 32767); N[i * 3 + j] = Math.round(m.nor[i][j] * 127); C[i * 3 + j] = Math.round(Math.sqrt(Math.max(0, Math.min(1, m.cor[i][j]))) * 255); }
     cab[nome] = { n, i: m.idx.length, escala: e, pos: poe(P), nor: poe(N), cor: poe(C), idx: poe(new Uint16Array(m.idx)) };
+    if (m.uv) cab[nome].uv = poe(new Uint16Array(m.uv.flat().map((v) => Math.round(Math.max(0, Math.min(1, v)) * 65535))));
     if (m.oss.length) { cab[nome].oss = poe(new Uint8Array(m.oss.flat())); cab[nome].pes = poe(new Uint8Array(m.pes.map((w) => { const q = w.map((x) => Math.round(x * 255)); q[0] += 255 - q.reduce((a, b) => a + b); return q; }).flat())); cab[nome].ossos = m.ossos; }
   }
   let t = Buffer.from(JSON.stringify(cab)); t = Buffer.concat([t, Buffer.alloc((4 - t.length % 4) % 4, 32)]); const l = Buffer.alloc(4); l.writeUInt32LE(t.length); return Buffer.concat([l, t, ...partes]);
