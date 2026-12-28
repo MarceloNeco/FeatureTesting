@@ -45,8 +45,8 @@ Nada fica guardado. Cada aparelho desenha tudo sozinho (dono: "a renderização.
 - **CA-119** Com os dois na tela, a cena continua com menos de 45 desenhos e até 320 mil triângulos.
 
 ## Desempenho e gasto
-Um boneco a mais na tela. Uma partida gasta cerca de 1.300 recados, dentro da franquia grátis do serviço; o total do mês é acompanhado junto com
-o das salas do Bolinho de Chuva.
+Um boneco a mais na tela. Uma partida passa cerca de 1.300 recados. Antes de construir, conferir na página do serviço a franquia grátis do mês e
+escrever aqui quantas partidas cabem, somando o que as salas do Bolinho de Chuva já usam.
 
 ## Fora desta versão
 Três ou mais pessoas, dois no mesmo aparelho, conversa por voz, ranking na internet, jogar em dupla com cada um numa TV.

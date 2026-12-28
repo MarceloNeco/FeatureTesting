@@ -9,7 +9,7 @@ const VAZIA = { dir: 0, pulando: false, agachado: false, arremessos: 0, lado: 1,
 const DESCE = 0.2, DESCE_OMBRO = 0.24, ENCOLHE = 0.1, SOBE = 0.13, IMPULSO = 0.7;     // em troncos: quanto o quadril ou os ombros descem; quanto o corpo encolhe com os pés à vista; quanto sobe no pulo, e a que velocidade (por segundo)
 const SOBE_REGUA = 0.35, DESCE_REGUA = 2.5, SEGURADO = 40, IMOVEL = 1.6, ESPERA = 6, SUMIU_BAIXO = 0.7, NO_AR = 0.9;   // segundos: a régua acompanhando para cima, para baixo e com a pessoa agachada; imóvel assim é a altura nova (ou ESPERA, se abaixou depressa); quem saiu da câmera descendo; pulo mais longo
 function reguaDoCorpo(LIM) {
-  const r = { agachado: false, pulando: false }; let em = null, tAnt = 0, T = 0, historia = [], some = -9, largura = 0, corpo0 = 0, mexeu = 0, oMexeu = 0, emPe = 0, depressa = false, larguraEmPe = 0, subiu = 0;
+  const r = { agachado: false, pulando: false }; let em = null, tAnt = 0, T = 0, historia = [], some = -9, largura = 0, corpo0 = 0, mexeu = 0, oMexeu = 0, emPe = 0, depressa = false, larguraEmPe = 0, subiu = -9;
   return (corpo) => {
     const l = corpo.pontos, t = corpo.t, ve = (i) => l[i].visibility === undefined || l[i].visibility >= LIM.visivel;
     if (!l || !ve(11) || !ve(12)) {                                         // sumiu: se vinha descendo depressa, agachou para fora da câmera
