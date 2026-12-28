@@ -12,8 +12,9 @@ function sorteio(n) { let a = n >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0
 export function criarDescida(aj, semente, partida = false) {
   return { dist: 0, x: 0, vx: 0, vel: aj.vel * 0.4, t: 0, livreAte: 0, batidas: 0, filas: [], sorte: sorteio(semente), semObstaculos: false,
     partida, acabou: false, pontos: 0, sequencia: 0, melhorSequencia: 0, limpas: 0, estrelas: 0, proxima: 0,
-    y: 0, vy: 0, noAr: false, pousou: -9, agachado: false, agachaAte: 0, pendente: null, sacola: [], ultimo: null, gestos: { tronco: [0, 0], galho: [0, 0], rampa: [0, 0] } };
+    municao: partida ? TIROS : 0, tiros: [], quebras: [], jogouEm: -9, jogouLado: 1, y: 0, vy: 0, noAr: false, pousou: -9, agachado: false, agachaAte: 0, pendente: null, sacola: [], ultimo: null, gestos: { tronco: [0, 0], galho: [0, 0], rampa: [0, 0] } };
 }
+export const TIROS = 5;                          // coisas para jogar em cada partida (FICHA-CAMADA-4.md)
 export const PARTIDA = 60;                       // segundos
 const DIFICIL_EM = 750, PONTO = 10;              // metros até a dificuldade cheia; pontos de cada fileira limpa ou estrela
 // Pulo de 0,9 s e 1 m. A rampa tem 3 m, larga da borda a 0,9 m do chão e lança por mais de 1 s.
@@ -74,7 +75,7 @@ function sortearTipo(d, n, seg) {
 export function proximoGesto(d, aj) {
   if (!d.partida || d.semObstaculos || d.acabou) return null;
   for (let i = primeiraDesde(d, aj, d.dist); fileira(d, aj, i).z < d.dist + 45; i++) {
-    const { tipo, z } = d.filas[i]; if (tipo !== 'tronco' && tipo !== 'galho') continue;
+    const { tipo, z } = d.filas[i]; if ((tipo !== 'tronco' && tipo !== 'galho') || d.filas[i].mirado) continue;
     const em = (z - d.dist) / Math.max(1, d.vel); return { i, tipo, em, avisar: em < AVISO[tipo] };
   }
   return null;
@@ -89,14 +90,41 @@ function piso(d, aj) {
 /** A primeira fileira que ainda não ficou para trás do ponto z. */
 export function primeiraDesde(d, aj, z) { let i = Math.max(0, Math.floor((z - PRIMEIRA) / (aj.espaco * 1.1))); while (fileira(d, aj, i).z < z) i++; return i; }
 
+/** O primeiro obstáculo no caminho dela: a fileira e o que quebra nela. No paredão, o bastante para passar. */
+function alvoDoTiro(d, aj) {
+  let reserva = null;
+  for (let i = primeiraDesde(d, aj, d.dist + 1.6); fileira(d, aj, i).z < d.dist + 45; i++) {
+    const f = d.filas[i]; if (f.mirado || f.tipo === 'rampa') continue;
+    if (f.tipo === 'tronco' || f.tipo === 'galho') return { f, itens: [], x: d.x };
+    const vivos = f.itens.filter((o) => !o.mirado); if (!vivos.length) continue;
+    const o = vivos.reduce((a, b) => (Math.abs(b.x - d.x) < Math.abs(a.x - d.x) ? b : a)), alvo = { f, itens: f.muro ? vivos.filter((q) => Math.abs(q.x - o.x) < 2.3) : [o], x: o.x };
+    if (Math.abs(o.x - d.x) < 1.9) return alvo; reserva = reserva || alvo;
+  }
+  return reserva;
+}
+/** Arremesso: sai da mão dela e chega ao alvo antes dela. */
+function arremessar(d, aj, eventos, gesto) {
+  if (gesto.joga && d.municao > 0 && !d.semObstaculos) {
+    const a = alvoDoTiro(d, aj);
+    if (a) {
+      d.municao--; d.jogouEm = d.t; d.jogouLado = gesto.lado || 1; const reto = !a.itens.length; if (reto) a.f.mirado = true; for (const o of a.itens) o.mirado = true;
+      d.tiros.push({ ...a, z: a.f.z, y: a.f.tipo === 'galho' ? VAO + 0.25 : reto ? 0.3 : 0.7, xDe: d.x + 0.35 * d.jogouLado, yDe: d.y + 1.1, t: d.t, dura: Math.min(0.45, 0.45 * (a.f.z - d.dist) / Math.max(6, d.vel)) }); eventos.push('jogou');
+    }
+  }
+  d.tiros = d.tiros.filter((q) => {
+    if (d.t < q.t + q.dura) return true;
+    if (q.itens.length) for (const o of q.itens) o.quebrado = true; else q.f.quebrado = true;
+    d.quebras.push({ tipo: q.itens.length ? q.itens[0].tipo : q.f.tipo, x: q.x, y: q.y, z: q.z, xs: q.itens.map((o) => o.x) }); ganhar(d, eventos, 'quebrou'); return false;
+  });
+}
 function bater(d, aj, eventos) { d.vel = aj.vel * 0.35; d.livreAte = d.t + SEM_BATER; d.batidas++; d.sequencia = 0; d.pendente = null; eventos.push('bateu'); }
 /** Anda dt segundos com a direção dir (-1 a 1) e o gesto { pulo, agacha }. Devolve o que aconteceu: 'bateu', 'borda' e, na partida,
-    'pulou', 'rampa', 'gesto' (tronco ou galho vencido), 'limpa', 'estrela', 'fim'. */
+    'pulou', 'rampa', 'gesto' (tronco ou galho vencido), 'jogou', 'quebrou', 'limpa', 'estrela', 'fim'. */
 export function passo(d, aj, dir, dt, gesto = {}) {
   if (d.acabou) return [];
   const eventos = [], antes = d.dist, xAntes = d.x;
   d.t += dt;
-  d.vx += (dir * aj.lateral - d.vx) * (1 - Math.exp(-dt / 0.12));
+  d.vx += (dir * aj.lateral - d.vx) * (1 - Math.exp(-dt / (gesto.agil ? 0.06 : 0.12)));   // com o corpo, a câmera já atrasa: o boneco responde mais depressa
   d.x += d.vx * dt;
   const lim = aj.largura / 2 - RAIO.boneco;
   let alvo = velocidade(d, aj);
@@ -104,9 +132,10 @@ export function passo(d, aj, dir, dt, gesto = {}) {
   d.vel += (alvo - d.vel) * (1 - Math.exp(-dt / 0.8));
   d.dist += d.vel * dt;
   const em = (z) => (d.dist > antes ? Math.max(0, Math.min(1, (z - antes) / (d.dist - antes))) : 1);   // em que ponto do quadro cruzou z
-  if (d.partida) mover(d, aj, eventos, antes, dt, gesto);
+  if (d.partida) { mover(d, aj, eventos, antes, dt, gesto); arremessar(d, aj, eventos, gesto); }
   if (!d.semObstaculos && d.t >= d.livreAte) {
     procura: for (let i = primeiraDesde(d, aj, antes - 2); fileira(d, aj, i).z <= d.dist + 2; i++) for (const o of d.filas[i].itens) {
+      if (o.quebrado) continue;
       const r = RAIO.boneco + RAIO[o.tipo], z = d.filas[i].z;
       if (z + r < antes || z - r > d.dist || d.y > ALTO[o.tipo]) continue;                       // passou longe, na descida
       const k = em(z), x = xAntes + (d.x - xAntes) * k, dz = z - (antes + (d.dist - antes) * k);
@@ -144,7 +173,7 @@ function barreiras(d, aj, eventos, antes) {
     if (tipo === 'tronco' ? eventos.includes('pulou') : d.agachado) venceu(tipo); else if (d.t >= ate) bater(d, aj, eventos);
   }
   const f = fileira(d, aj, primeiraDesde(d, aj, antes + 1e-9));
-  if ((f.tipo !== 'tronco' && f.tipo !== 'galho') || f.z > d.dist || d.t < d.livreAte) return;
+  if ((f.tipo !== 'tronco' && f.tipo !== 'galho') || f.quebrado || f.z > d.dist || d.t < d.livreAte) return;
   d.gestos[f.tipo][1]++;
   if (passou(f.tipo)) venceu(f.tipo); else d.pendente = { tipo: f.tipo, ate: d.t + ATRASO };
 }
