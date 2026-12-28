@@ -1,0 +1,51 @@
+# Ficha: Descida 3D, camada 1 (caixa cinza)
+
+28/Dez/2026. "Pode" do dono em 28/Dez/2026. Protótipo no laboratório; onde o jogo vai morar é decisão posterior dele.
+
+## Para que serve
+Acertar, com formas simples, a sensação de descer controlando com o corpo num celular só, e provar que o 3D e a leitura do
+corpo cabem juntos a 30 quadros por segundo.
+
+## Regras
+- **RN-1** Só inclinar. Pulo e agachamento não fazem nada nesta camada.
+- **RN-2** A leitura do corpo é a do `camtv-inclina/jogo.js`, copiada sem mudança (limites: folga 3°, cheio 13°).
+- **RN-3** Descida sem fim, sem pontos. Bater freia para 35 % da velocidade e dá 1,2 s sem nova batida. A borda segura e freia para 70 %.
+- **RN-4** Toda fileira de obstáculos tem uma passagem, e dá tempo de ir de uma passagem à seguinte. Ficar parado no meio não basta.
+- **RN-5** Ajustes na tela: velocidade, largura da pista, espaço entre obstáculos, distância da câmera, força da inclinação e
+  boneco em pé ou sentado. Ficam no aparelho. Abrir os ajustes pausa.
+- **RN-6** Três jeitos de ler: junto do desenho sem limite, junto com até 15 leituras por segundo, e separado (outra fila).
+  "Medir a velocidade" compara os três com o desenho sozinho, mostra os números e guarda o melhor. Sem medição, vale o separado.
+  Se o separado não abrir, usa o junto com 15.
+- **RN-7** Abaixo de 28 quadros por segundo, a nitidez cai um degrau. Na medição ela fica fixa, para comparar igual com igual.
+- **RN-8** Sem ver a pessoa por 5 s, pausa. Câmera negada ou ausente: aviso claro e jogo com o dedo ou o teclado.
+- **RN-9** Imagem da câmera não é gravada nem enviada; nenhuma conexão para fora do site. O relatório só tem números.
+- **RN-10** Three.js vem do Motor PIXEL (`/motor-pixel/1.0/`), cópia única da plataforma, sem CDN.
+
+## Critérios de aceite
+- **CA-1** Dado o arquivo do Inclina!, quando comparo a leitura, então os dois textos são iguais.
+- **CA-2** Dada qualquer combinação extrema dos ajustes, quando gero 300 fileiras, então todas têm passagem alcançável.
+- **CA-3** Dado o boneco parado no meio, quando desce 60 s, então bate ao menos uma vez.
+- **CA-4** Dada uma inclinação para a direita, então o boneco vai para a direita, na física e na tela.
+- **CA-5** Dada uma batida, então a velocidade cai, volta sozinha, e não há segunda batida em 1,2 s.
+- **CA-6** Dado um quadro lento (0,05 s) na velocidade máxima, então o boneco não atravessa obstáculo.
+- **CA-7** Dada a tecla ou o dedo, então o boneco vira, e volta ao centro da direção ao soltar.
+- **CA-8** Dada a câmera negada, então aparece o aviso e o jogo com o dedo abre.
+- **CA-9** Dado um ajuste mudado, então vale na hora e continua depois de recarregar; "voltar ao padrão" desfaz.
+- **CA-10** Dados os resultados da medição, então escolhe o jeito com 30 quadros e mais leituras; sem nenhum em 30, o de mais quadros.
+- **CA-11** Dada a página inteira em uso, então nenhum pedido sai do site, nem pela fila separada.
+- **CA-12** Dada a leitura separada, então ela alimenta a mesma regra de leitura do Inclina!.
+- **CA-13** Dada a pessoa fora da câmera por 5 s, então pausa, e volta quando ela volta.
+- **CA-14** No celular do dono: 30 quadros por segundo ou mais com a leitura ligada. **Sem teste automático**: só o aparelho dele responde.
+
+## Desempenho desde o desenho
+Um aparelho, sem banco nem rede. Teto: 33 ms por quadro. Objetos repetidos num desenho só (menos de 25 desenhos por quadro).
+
+## Fora desta versão
+Pontos, recorde, fim de partida, dificuldade crescente (camada 2); modelos, cenários, neve, personagem, sons próprios (camada 3);
+pulo, agachamento, curvas na pista, TV, inglês e espanhol (página de teste).
+
+## Referências do dono para a camada 3 (só texto; as imagens não entram neste repositório público)
+Cinco esportes (esqui, surfe, skate, sandboard e patins), vistos de frente e de costas, em seis poses: base, esquerda, direita,
+agachado, pernas abertas e pulo. E uma menina descendo de papelão numa ladeira de grama de sítio, vista de costas, sentada, com
+21 poses (inclinações, curva forte, freio com os pés, equilíbrio, salto no calombo, chegada com os braços para cima). Por causa
+dela, a caixa cinza já testa o boneco sentado: ele é mais baixo e muda a câmera.
