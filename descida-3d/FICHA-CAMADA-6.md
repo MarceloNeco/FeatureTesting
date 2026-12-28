@@ -60,3 +60,13 @@ senão é sacanagem ficar digitando aquele endereço grande inteiro, né?"
 - **RN-86** Em qualquer tela, "Jogar na TV" tem o botão "Esta tela é a TV". O endereço ensinado é o curto, solverone.com.br/kids.
 - **CA-130** Dado o endereço comum aberto numa TV, então aparecem as 4 letras. Celular, tablet e computador continuam na tela inicial.
 - **CA-131** Dada uma TV que não foi reconhecida, quando se toca em "Jogar na TV" e "Esta tela é a TV", então aparecem as 4 letras.
+
+## Acréscimo 0.10.2: começar sem depender do gesto
+Primeira vez na TV de verdade, com a família (28/12/2026): "Minha filha levanta o braço, eu tento levantar o braço, o negócio não funciona." O gesto exigia um braço
+alto e o outro embaixo, os dois bem vistos.
+- **RN-87** Ligado o celular e vista a pessoa por 3 segundos, a primeira descida começa sozinha, com a contagem escrita na TV. Quem saiu com Voltar não é puxado de volta.
+- **RN-88** Para começar ou repetir vale qualquer braço para cima, um ou os dois, mesmo com o outro mal visto; o OK do controle; ou o botão "Começar" no celular.
+- **RN-89** O celular ligado mostra o que a câmera vê, com o desenho do corpo por cima. A TV diz quando não vê a pessoa e o que fazer.
+- **CA-132** Dada a pessoa vista e parada, então a descida começa sem gesto nenhum; depois do Voltar, não.
+- **CA-133** Dado o fim, quando levanta os dois braços, ou um com o outro mal visto, então joga de novo.
+- **CA-134** Dado o botão "Começar" no celular, então a descida começa na TV. Dada a pessoa fora da câmera, então a TV diz.
