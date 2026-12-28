@@ -82,7 +82,7 @@ function quadro() {
     M.quadro(ms); J.tempo += passou; J.quadrosJogo++; if (J.modo === 'corpo' && !L.corpo.valido) J.semValido++;
     J.dir = direcao(ms / 1000);
     let ev = []; const g = gesto(ms);
-    if (J.contagem > 0) { const n = Math.ceil(J.contagem); J.contagem -= dt; const m = Math.ceil(J.contagem); if (m !== n) efeitos.tocar(m > 0 ? 'conta' : 'vai'); } else { const voava = J.d.noAr, caindo = J.d.vy; ev = passo(J.d, aj, J.dir, dt, g); if (voava && !J.d.noAr) efeitos.tocar('pouso', Math.min(1, 0.4 - caindo / 12)); }
+    if (J.contagem > 0) { const n = J.contagem === CONTAGEM ? 0 : Math.ceil(J.contagem); J.contagem -= dt; const m = Math.ceil(J.contagem); if (m !== n) efeitos.tocar(m > 0 ? 'conta' : 'vai'); } else { const voava = J.d.noAr, caindo = J.d.vy; ev = passo(J.d, aj, J.dir, dt, g); if (voava && !J.d.noAr) efeitos.tocar('pouso', Math.min(1, 0.4 - caindo / 12)); }
     if (ev.includes('pulou')) { J.puloAte = 0; efeitos.tocar('pulo'); }
     if (ev.includes('rampa')) efeitos.tocar('rampa');
     if (ev.includes('estrela')) { J.colar = J.tempo - J.ultimaEstrela < 4 ? Math.min(6, J.colar + 1) : 1; J.ultimaEstrela = J.tempo; efeitos.tocar('estrela' + J.colar); }   // estrelas seguidas sobem de nota
@@ -123,7 +123,7 @@ const NOME_MODO = { desenho: 'Só o desenho', junto: 'Leitura junto', junto15: '
 let resultado = null;
 const jeito = () => { const m = ler(GUARDA_MODO); return m in NOME_MODO && m !== 'desenho' ? m : 'separadaCPU'; };
 async function jogar(modo) {
-  const vale = sessao(); $('erroInicio').textContent = ''; resultado = null; letreiro.ate = Math.max(letreiro.ate, performance.now() + 6000); musica.comecar();
+  const vale = sessao(); $('erroInicio').textContent = ''; resultado = null; letreiro.ate = musica.ligada() ? performance.now() + 6000 : 0; musica.comecar();
   try {
     if (modo === 'corpo') {
       L.video.classList.remove('ver'); mostrar('posicao'); $('posTitulo').textContent = 'Carregando…'; $('posTexto').textContent = 'Permita o uso da câmera. Na primeira vez demora alguns segundos.';
@@ -242,7 +242,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && J.medindo) { pararTudo('A medição parou porque a tela apagou ou você saiu da página. Meça de novo, sem trocar de app.'); ficarSoCom(jeito()); }
 });
 function botoesDeSom() { $('btMusica').textContent = musica.ligada() ? '🎵 Música ligada' : '🎵 Música desligada'; $('btEfeitos').textContent = efeitos.ligados() ? '🔔 Efeitos ligados' : '🔕 Efeitos desligados'; $('btOutra').hidden = !musica.ligada(); }
-$('btMusica').onclick = () => { musica.ligada(!musica.ligada()); botoesDeSom(); }; $('btEfeitos').onclick = () => { efeitos.ligados(!efeitos.ligados()); botoesDeSom(); }; $('btOutra').onclick = () => musica.outra(); botoesDeSom();
+$('btMusica').onclick = () => { if (!musica.ligada(!musica.ligada())) letreiro.ate = 0; botoesDeSom(); }; $('btEfeitos').onclick = () => { efeitos.ligados(!efeitos.ligados()); botoesDeSom(); }; $('btOutra').onclick = () => musica.outra(); botoesDeSom();
 $('creditos').textContent = 'Músicas da Bolinho FM: ' + [...new Set(MUSICAS.map((m) => m.autor))].map((a) => { const s = MUSICAS.filter((m) => m.autor === a); return a + ' (' + (s[0].licenca === 'own work' ? 'nossas' : s[0].licenca) + '): ' + s.map((m) => m.nome).join(', '); }).join('. ') + '.';
 preparar().catch(() => { /* a partida tenta de novo e avisa */ });
 API = window.Descida = { J, L, aj, SEG_MEDIDA: 7, naTela: () => mundo.naTela(), leitoresAbertos, fileira: (i) => fileira(J.d, aj, i), desenhos: () => mundo.desenhos(), triangulos: () => mundo.triangulos(), enfeites: () => mundo.enfeites(), nitidez: (n) => mundo.nitidez(n), assento: () => mundo.assento(), camadas: (x, dist, seg) => mundo.camadas(x, dist, seg), revoada: (k, em) => mundo.revoada(k, em), som, escuta };

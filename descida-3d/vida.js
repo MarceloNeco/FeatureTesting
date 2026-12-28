@@ -45,8 +45,8 @@ export function fazerVida({ THREE, scene, ladeira, altura, sorteio }) {
 
   // ---------- pétalas de jacarandá: caem e voltam a cair em volta da câmera ----------
   const PETALAS = 46, gp = new THREE.InstancedBufferGeometry(); gp.setAttribute('position', new THREE.Float32BufferAttribute([-0.045, 0, 0, 0, 0, -0.075, 0.045, 0, 0, 0, 0, 0.075], 3)); gp.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); gp.setIndex([0, 1, 2, 0, 2, 3]); gp.instanceCount = PETALAS;
-  gp.setAttribute('aSorte', new THREE.InstancedBufferAttribute(Float32Array.from({ length: PETALAS * 4 }, (_, i) => sorteio(i, 21)), 4)); const uD = { value: 0 }, matPetala = new THREE.MeshBasicMaterial({ color: '#b58be6', side: THREE.DoubleSide });
-  matPetala.onBeforeCompile = (s) => { s.uniforms.uT = uT; s.uniforms.uD = uD; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aSorte; uniform float uT, uD;').replace('#include <begin_vertex>', `vec3 transformed; { float a = uT * (1.5 + aSorte.w * 2.) + aSorte.x * 6.283, y = 5. - mod(aSorte.y * 5. + uT * (.45 + .3 * aSorte.z), 5.), z = mod(aSorte.z * 26. + uD, 26.) - 25.; vec3 q = position; q.yz = mat2(cos(a), sin(a), -sin(a), cos(a)) * q.yz; q.xy = mat2(cos(a * .7), sin(a * .7), -sin(a * .7), cos(a * .7)) * q.xy; transformed = q * smoothstep(0., .4, y) + vec3((aSorte.x - .5) * 17. + sin(uT * 1.1 + aSorte.w * 6.) * .7, y, z); }`); };
+  gp.setAttribute('aSorte', new THREE.InstancedBufferAttribute(Float32Array.from({ length: PETALAS * 4 }, (_, i) => sorteio(i, 21)), 4)); const uD = { value: 0 }, uL = { value: 10 }, matPetala = new THREE.MeshBasicMaterial({ color: '#b58be6', side: THREE.DoubleSide });
+  matPetala.onBeforeCompile = (s) => { s.uniforms.uT = uT; s.uniforms.uD = uD; s.uniforms.uL = uL; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aSorte; uniform float uT, uD, uL;').replace('#include <begin_vertex>', `vec3 transformed; { float a = uT * (1.5 + aSorte.w * 2.) + aSorte.x * 6.283, y = 5. - mod(aSorte.y * 5. + uT * (.45 + .3 * aSorte.z), 5.), z = mod(aSorte.z * 26. + uD, 26.) - 25.; vec3 q = position; q.yz = mat2(cos(a), sin(a), -sin(a), cos(a)) * q.yz; q.xy = mat2(cos(a * .7), sin(a * .7), -sin(a * .7), cos(a * .7)) * q.xy; float x = (aSorte.x - .5) * (uL + 9.) + sin(uT * 1.1 + aSorte.w * 6.) * .7; transformed = q * smoothstep(0., .4, y) * max(step(uL * .5 + .2, abs(x)), smoothstep(2.5, 2.9, y)) + vec3(x, y, z); }`); };
   const petalas = new THREE.Mesh(gp, matPetala); petalas.frustumCulled = false; ladeira.add(petalas);
 
   // ---------- passarinhos da cerca ----------
@@ -65,7 +65,7 @@ export function fazerVida({ THREE, scene, ladeira, altura, sorteio }) {
     revoada, nivel(l) { leve = l; borboletas.m.visible = petalas.visible = !l; },
     /** Devolve verdadeiro no quadro em que um bando levanta voo. */
     atualizar({ d, larg, tempo, camera, giro }) {
-      uT.value = tempo; uD.value = d.dist; passaros.zera(); garcas.zera(); borboletas.zera(); let levantou = false;
+      uT.value = tempo; uD.value = d.dist; uL.value = larg; passaros.zera(); garcas.zera(); borboletas.zera(); let levantou = false;
       for (let k = Math.max(0, Math.floor((d.dist - 60) / ENTRE) - 1); metros(k) - d.dist < 75; k++) {
         const em = metros(k) - d.dist; if (em < -32) continue; if (em < 17 && k > ultimo) { ultimo = k; levantou = em > 0; }
         revoada(k, em, larg).forEach((a, j) => { const pula = a.voando ? 0 : Math.max(0, Math.sin(tempo * 5 + j * 2.1 + k)) ** 12 * 0.05; passaros.poe(a.x, a.y + pula, d.dist - a.s, a.voando ? -a.l * 0.25 + Math.max(0, a.u - 0.75) * a.l * 0.7 : (sorteio(j, k + 37) - 0.5) * 3 + 0.3 * Math.sin(tempo * 0.7 + j), a.voando ? 0.25 : 0.15, a.voando ? -a.l * 0.2 : 0, 0.42, 5.5 + sorteio(j, 38) * 2, j * 1.7, a.abre, TINTAS[(j + k) % 5]); });
