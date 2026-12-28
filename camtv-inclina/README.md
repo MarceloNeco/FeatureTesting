@@ -34,6 +34,7 @@ têm só números. O recorde do dia fica só neste aparelho e não tem nome.
 - Uma medição num celular Android (28/Dez/2026): inclinação boa; pulo e agachamento ainda sem confirmação.
 - Só português (página de teste).
 - Uma pessoa por vez. Quem passa atrás pode confundir.
+- Versão 0.2.0 (28/Dez/2026): gesto novo "braço para cima" (no jogo, quebra a pedra à frente; na medição, 5 vezes); altura do quadril medida em pixels (a régua mudando criava subida ou descida falsa); alvos com 5 s; pulo, agachamento e braço terminam assim que a contagem fecha.
 - Versão 0.1.4 (28/Dez/2026): limite do agachamento de 0,35 para 0,28 (quarta medição: 1 de 3, com descida máxima de 0,39).
 - Versão 0.1.3 (28/Dez/2026): na medição, a inclinação confortável é medida sem a bolinha (ela fazia a pessoa parar na ponta) e os alvos ganharam palavra grande (ESQUERDA, DIREITA, CENTRO).
 - Versão 0.1.2 (28/Dez/2026): direção cheia em 10° (segunda medição: 10° confortáveis; pulo 6 de 5 e agachamento 3 de 3) e o relatório separa o tempo de começar a se mexer do tempo de chegar no alvo.
