@@ -1,6 +1,6 @@
-# Descida 3D, camada 6: Jogar na TV (PROPOSTA, nada ligado)
+# Descida 3D, camada 6: Jogar na TV
 
-Estado: **espera o "pode" do dono**, porque liga uma conversa entre dois aparelhos (regra zero). Pedido: recado do motor de
+Estado: **aprovada pelo dono em 28/Dez/2026** ("Pode ligar o Jogar na TV e construir"). Pedido: recado do motor de
 câmera de 28/Dez/2026 ("O dono quer a opção 'Jogar na TV' já neste jogo... Não use espelhamento de tela").
 
 ## Em uma frase
@@ -12,21 +12,22 @@ A TV abre o jogo no navegador dela, mostra 4 letras e desenha tudo; o celular di
 | Serviço de recados | o das salas do Bolinho de Chuva (Supabase Realtime, projeto SolverONE Central) | já existe; nada novo é criado |
 | Endereço | `wss://qvdvkqydhnadhewcidia.supabase.co` | a página passa a aceitar conexão só para ele |
 | Chave | a chave **pública** das salas, a mesma de `kids/sala-rede.js` | é pública por definição e não abre tabela; fica no jogo, nunca no motor |
-| O que passa | direção (-1 a 1), pulo, agacho, braço, um número de ordem e a hora do envio | nunca imagem, pontos do corpo ou nome |
+| O que passa | direção (-1 a 1), pulo, agacho, braço (quantos e de que lado), se o corpo está à vista, o cenário escolhido, um número de ordem, a hora do envio, o atraso medido e um apelido sorteado para o celular | nunca imagem, pontos do corpo ou nome |
 | Custo | zero | franquia grátis de 2 milhões de recados por mês; cada envio conta 2 (sai e chega) |
 
 A 20 envios por segundo são 40 recados por segundo: a franquia dá cerca de **14 horas de jogo por mês**, divididas com os
-outros jogos de sala. Por isso o celular só manda quando algo muda (e um sinal de vida por segundo).
-Isto muda uma regra de hoje, "nenhuma conexão para fora do site": passaria a valer "só na opção TV, só para este endereço".
+outros jogos de sala. Por isso o celular só manda quando algo muda (e um sinal de vida a cada 0,4 s; com 1 por segundo a TV pausaria à toa).
+Isto muda uma regra de hoje, "nenhuma conexão para fora do site": passa a valer "só na opção TV, só para este endereço".
 
-## Regras propostas
+## Regras
 | # | Regra |
 |---|---|
 | RN-49 | "Jogar na TV" na tela inicial. Sem tocar nela, nenhuma conexão é aberta |
-| RN-50 | A TV abre `descida-3d/tv.html`, mostra 4 letras grandes e o endereço, e funciona com o controle remoto |
+| RN-50 | A TV abre `descida-3d/tv.html`, mostra 4 letras grandes, e funciona com o controle remoto (OK começa e liga o som; Voltar sai da descida) |
+| RN-57 | Com o celular ligado e o corpo à vista, a descida começa levantando um braço, ou com OK no controle; no fim, do mesmo jeito, joga de novo |
 | RN-51 | O celular mostra só: ligado ou não, o aviso do momento e "Sair". Não desenha o jogo; a tela não apaga |
 | RN-52 | A TV usa a porta única dos comandos (`usarFonte`); regras, obstáculos e pontos são os mesmos |
-| RN-53 | Sem recado por 1 s, a descida pausa e a TV diz o porquê; volta sozinha quando o celular volta |
+| RN-53 | Sem recado por 1,2 s, a descida pausa e a TV diz o porquê; volta sozinha quando o celular volta |
 | RN-54 | A TV mostra na tela os quadros por segundo e o atraso do celular até ela |
 | RN-55 | O que chega é conferido: número fora da faixa ou recado estranho é ignorado; o primeiro celular que entra fica dono da sala |
 | RN-56 | O lado da TV roda no Chromium 79: sem `?.`, `??`, `:has()`, `gap` em flex, `inset`, `:is()` |
@@ -39,6 +40,8 @@ Isto muda uma regra de hoje, "nenhuma conexão para fora do site": passaria a va
 - CA-91: dado o Chromium 79, então a página da TV abre sem erro e os dois cenários desenham.
 - CA-92: dada uma partida, então o que saiu do celular são só os campos da tabela acima (o teste lê cada recado).
 - CA-93: dada a TV ligada, então ela mostra quadros por segundo e atraso.
+- CA-94: dado o corpo à vista, quando a pessoa levanta um braço (ou aperta OK), então a descida começa; no fim, começa outra.
+- CA-95: dado um segundo celular ou um recado estranho, então a partida de quem está jogando não muda.
 
 ## Medido em laboratório (28/Dez/2026)
 - O three.js do Motor PIXEL, como está, **não abre** no Chromium 79. Uma cópia convertida para esse navegador, com um pequeno
@@ -48,4 +51,4 @@ Isto muda uma regra de hoje, "nenhuma conexão para fora do site": passaria a va
 
 ## Fora desta versão
 Dois jogadores, canal direto entre os aparelhos, aplicativo instalado na TV, espelhamento de tela.
-Antes de construir: a cópia convertida do three.js é do Motor PIXEL (pedido em `frentes/recados/`).
+A cópia convertida do three.js fica em `tv2021/` só até o Motor PIXEL publicar a dele (pedido em `frentes/recados/`); aí esta pasta sai.

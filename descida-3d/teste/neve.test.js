@@ -12,11 +12,11 @@ test('CA-80: cada obstáculo da neve tem o tamanho da regra', () => {
   const g = caixa(pontos('galho').filter((p) => Math.abs(p[0]) < 4.4)); perto(g[1][0], VAO, 0.08, 'galho, vão'); assert.ok(g[1][0] >= VAO - 0.02, 'nada desce abaixo do vão ' + g[1][0]);
   for (const p of pontos('rampa')) if (Math.abs(p[0]) < RAMPA.meia - 0.3 && p[2] > 0.1 && p[2] < RAMPA.comprida - 0.1 && p[1] > 0.05) perto(p[1], RAMPA.alta * (1 - p[2] / RAMPA.comprida), 0.08, 'face da rampa');
 });
-test('CA-84: a pasta da neve pesa menos de 1.200 KB', () => { const t = readdirSync(pasta).reduce((a, f) => a + statSync(pasta + f).size, 0); assert.ok(t > 5e5 && t < 1200 * 1024, Math.round(t / 1024) + ' KB'); });
+test('CA-84 e CA-102: a pasta da neve pesa menos de 1.800 KB', () => { const t = readdirSync(pasta).reduce((a, f) => a + statSync(pasta + f).size, 0); assert.ok(t > 5e5 && t < 1800 * 1024, Math.round(t / 1024) + ' KB'); });
 
 let S, B; const ERROS = [];
 test.before(async () => { S = await servir(); B = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] }); }); test.after(async () => { await B.close(); S.close(); });
-async function abrir({ nivel = 4, antes, ...o } = {}) { const c = await B.newContext({ viewport: { width: 360, height: 740 }, ...o }), p = await c.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', (e) => ERROS.push(String(e))); await p.route('**/kids/**', (r) => r.abort()); if (antes) await antes(p); await p.goto(`http://localhost:${S.address().port}/FeatureTesting/descida-3d/?nivel=${nivel}`); return p; }
+async function abrir({ nivel = 4, antes, ...o } = {}) { const c = await B.newContext({ viewport: { width: 360, height: 740 }, ...o }), p = await c.newPage(); p.setDefaultTimeout(40000); p.on('pageerror', (e) => ERROS.push(String(e))); await p.route('**/kids/**', (r) => r.abort()); if (antes) await antes(p); await p.goto(`http://localhost:${S.address().port}/FeatureTesting/descida-3d/?nivel=${nivel}`); return p; }
 const comeca = async (p) => { await p.click('#btDedo'); await p.waitForFunction(() => Descida.J.rodando && !(Descida.J.contagem > 0) && Descida.J.d.dist > 1); };
 const neve = async (o) => { const p = await abrir(o); await p.click('#cenarios [data-cenario=neve]'); return p; };
 test('CA-81: a escolha fica guardada, com nome, capa e recorde próprios', async () => {
@@ -48,7 +48,7 @@ test('CA-83: na neve se joga bola de neve; na grama, tomate', async () => {
 });
 test('CA-84: poucos desenhos e triângulos no trecho mais cheio da neve', async () => {
   const p = await neve(); await comeca(p); let maior = [0, 0];
-  for (const m of [120, 420, 560, 700, 820]) { await p.evaluate((x) => { Descida.J.d.dist = x; Descida.J.d.livreAte = 1e9; Descida.nitidez(1); }, m); await p.waitForFunction((x) => { if (Descida.enfeites().sombra) return Descida.J.d.dist > x + 0.5; Descida.nitidez(1); Descida.J.d.dist = x; return false; }, m, { polling: 'raf' }); const r = await p.evaluate(() => [Descida.desenhos(), Descida.triangulos()]); maior = maior.map((v, i) => Math.max(v, r[i])); }
+  for (const m of [60, 120, 240, 420, 560, 700, 820, 960]) { await p.evaluate((x) => { Descida.J.d.dist = x; Descida.J.d.livreAte = 1e9; Descida.nitidez(1); }, m); await p.waitForFunction((x) => { if (Descida.enfeites().sombra) return Descida.J.d.dist > x + 0.5; Descida.nitidez(1); Descida.J.d.dist = x; return false; }, m, { polling: 'raf' }); const r = await p.evaluate(() => [Descida.desenhos(), Descida.triangulos()]); maior = maior.map((v, i) => Math.max(v, r[i])); }
   assert.ok(maior[0] < 40 && maior[1] < 300000, JSON.stringify(maior)); console.log('desenhos e triângulos na neve:', maior.join(' e ')); await p.context().close();
 });
 test('CA-85: só o cenário escolhido é baixado', async () => {

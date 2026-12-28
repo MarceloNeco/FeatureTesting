@@ -9,6 +9,7 @@ export async function abrirModelos(url) {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(cor, 3));
     g.setAttribute('normal', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(nor, 4), 3, 0, true));
     g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, base + m.idx, m.i), 1));
+    if (m.uv != null) g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(b, base + m.uv, m.n * 2), 2, true));
     if (m.ossos) { g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(b, base + m.oss, m.n * 4), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(b, base + m.pes, m.n * 4), 4, true)); g.userData.ossos = m.ossos; }
     r[nome] = g;
   }
