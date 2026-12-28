@@ -37,6 +37,8 @@ Virar jogo: uma descida curta, com começo, meio e fim, que dá vontade de tenta
 - **CA-37** Dada uma pausa, então o tempo da partida para.
 - **CA-38** Dado o celular pequeno, em pé ou deitado, então placar e fim cabem na tela.
 - **CA-39** Dado o fim com o corpo, então a câmera desliga.
+- **CA-40** Dado um paredão, em qualquer largura de pista, então há uma abertura só, a da passagem.
+- **CA-41** Dado "Voltar ao padrão" sem nada mudado, então a partida continua.
 
 ## Desempenho
 Continua em menos de 25 desenhos por quadro: estrelas e paredões são objetos repetidos num desenho só.

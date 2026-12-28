@@ -45,10 +45,22 @@ test('CA-33: a dificuldade cresce, e o paredão só vem na metade final', () => 
     ini += media(f.slice(0, 8).map((x) => x.itens.length)); fim += media(f.slice(30).map((x) => x.itens.length)); assert.ok(f[39].z - f[38].z < f[1].z - f[0].z); }
   assert.ok(muros >= 20); assert.ok(fim > ini * 1.3, ini + ' ' + fim);
 });
+test('CA-40: o paredão tem uma abertura só, a da passagem, em qualquer largura', () => {
+  for (let largura = FAIXAS.largura[0]; largura <= FAIXAS.largura[1]; largura++) for (const s of vinte) {
+    const aj = { ...PADRAO, largura }, d = criarDescida(aj, s, true), lim = largura / 2 - RAIO.boneco;
+    for (let i = 0; i < 48; i++) { const f = fileira(d, aj, i); if (!f.muro) continue; let abertas = 0, antes = false;
+      for (let x = -lim; x <= lim; x += 0.02) { const livre = f.itens.every((o) => Math.abs(o.x - x) >= RAIO.boneco + RAIO[o.tipo]); if (livre && !antes) abertas++; antes = livre; }
+      assert.equal(abertas, 1, JSON.stringify([largura, s, f])); }
+  }
+});
+test('CA-31: fileira cruzada com a proteção ligada não conta', () => {
+  const d = criarDescida(PADRAO, 4, true); d.livreAte = 20; while (d.t < 19.9) passo(d, PADRAO, mira(d, PADRAO), DT); assert.deepEqual([d.limpas, d.estrelas, d.pontos], [0, 0, 0]);
+});
 test('CA-34: quem desvia ganha de quem fica parado ou na borda, e gente comum consegue', () => {
   const m = (c) => vinte.map((s) => jogar(PADRAO, s, c(s)).d), g = m(gente), pts = (l) => media(l.map((d) => d.pontos));
   const nota = { gente: pts(g), batidas: media(g.map((d) => d.batidas)), parado: pts(m(() => () => 0)), direita: pts(m(() => () => 1)), esquerda: pts(m(() => () => -1)) };
-  assert.ok(nota.batidas <= 4, JSON.stringify(nota)); for (const k of ['parado', 'direita', 'esquerda']) assert.ok(nota.gente >= 3 * nota[k], JSON.stringify(nota));
+  assert.ok(nota.batidas <= 4, JSON.stringify(nota)); for (const k of ['direita', 'esquerda']) assert.ok(nota[k] < 200, JSON.stringify(nota));
+  for (const k of ['parado', 'direita', 'esquerda']) assert.ok(nota.gente >= 3 * nota[k], JSON.stringify(nota));
 });
 test('CA-36: o recorde só vale com a pista no padrão', () => {
   assert.ok(valeRecorde(PADRAO)); assert.ok(valeRecorde({ ...PADRAO, boneco: 'sentado', camera: 9 })); for (const k of ['vel', 'largura', 'espaco', 'lateral']) assert.ok(!valeRecorde({ ...PADRAO, [k]: PADRAO[k] + 1 }), k);

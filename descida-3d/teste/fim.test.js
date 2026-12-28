@@ -60,6 +60,10 @@ test('CA-37: a pausa não gasta o tempo, e mudar a pista recomeça', async () =>
   const p = await abrir(); await comeca(p); await p.click('#btAjustes'); const t = await p.evaluate(() => Descida.J.d.t); await p.waitForTimeout(1200); assert.equal(await p.evaluate(() => Descida.J.d.t), t);
   await p.click('#btFecharAjustes'); await ate(p, (x) => Descida.J.d.t > x, t); await p.click('#btAjustes'); await p.locator('#aj-largura').fill('12'); assert.deepEqual(await p.evaluate(() => [Descida.J.d.t, Descida.J.contagem]), [0, 3]); await p.context().close();
 });
+test('CA-41: voltar ao padrão sem nada mudado não recomeça a partida', async () => {
+  const p = await abrir(); await comeca(p); await p.click('#btAjustes'); await p.evaluate(() => { Descida.J.d.pontos = 900; }); await p.click('#btPadrao'); assert.equal(await p.evaluate(() => Descida.J.d.pontos), 900);
+  await p.locator('#aj-vel').fill('20'); await p.click('#btPadrao'); assert.deepEqual(await p.evaluate(() => [Descida.J.d.pontos, Descida.J.contagem, Descida.aj.vel]), [0, 3, 14]); await p.context().close();
+});
 test('CA-38: placar e fim cabem no celular pequeno e deitado', async () => {
   for (const viewport of [{ width: 320, height: 568 }, { width: 740, height: 360 }]) {
     const p = await abrir({ viewport }), dentro = async (id) => { const q = await p.locator(id).boundingBox(); assert.ok(q && q.x >= 0 && q.y >= 0 && q.x + q.width <= viewport.width && q.y + q.height <= viewport.height, id + JSON.stringify([viewport, q])); return q; };
