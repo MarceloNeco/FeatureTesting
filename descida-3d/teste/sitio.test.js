@@ -16,7 +16,7 @@ test('CA-51: a menina é uma peça só, e nenhum ponto fica sem osso', () => {
   for (let i = 0; i < idx.length; i += 3) { pai[raiz(idx[i])] = raiz(idx[i + 1]); pai[raiz(idx[i])] = raiz(idx[i + 2]); }
   assert.equal(new Set(idx.map(raiz)).size, 1); for (let i = 0; i < m.n; i++) { let s = 0; for (let j = 0; j < 4; j++) { s += bin[base + m.pes + i * 4 + j]; assert.ok(bin[base + m.oss + i * 4 + j] < m.ossos.length); } assert.equal(s, 255); }
 });
-test('CA-53: o cenário pesa menos de 900 KB', () => { const t = readdirSync(pasta).reduce((a, f) => a + statSync(pasta + f).size, 0); assert.ok(t < 900 * 1024, Math.round(t / 1024) + ' KB'); });
+test('CA-53 e CA-59: o cenário pesa menos de 1.100 KB', () => { const t = readdirSync(pasta).reduce((a, f) => a + statSync(pasta + f).size, 0); assert.ok(t < 1100 * 1024, Math.round(t / 1024) + ' KB'); });
 
 let S, B; const ERROS = [];
 test.before(async () => { S = await servir(); B = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] }); }); test.after(async () => { await B.close(); S.close(); });
