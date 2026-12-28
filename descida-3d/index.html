@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Descida 3D · protótipo</title>
+<title>Slide · protótipo</title>
 <!-- Só arquivos deste site. A única conexão para fora é a das salas, aberta só em "Jogar na TV" e em "Jogar de dois", e nela passam só números (FICHA-CAMADA-6.md e 7). Barra também as métricas da biblioteca de visão. -->
 <meta http-equiv="Content-Security-Policy" content="connect-src 'self' wss://qvdvkqydhnadhewcidia.supabase.co">
 <meta name="robots" content="noindex">
@@ -100,7 +100,7 @@ body[data-cenario=neve] #hud,body[data-cenario=neve] #contagem{text-shadow:0 2px
 </div>
 
 <div id="inicio" class="tela on">
-  <h1>Descida 3D</h1>
+  <h1>Slide</h1>
   <p><b>Incline</b>, <b>pule</b> o tronco, <b>agache</b> no galho e <b>voe</b> na rampa! Atrapalhou? <b>Jogue <span id="coisa">um tomate</span>!</b></p>
   <div id="cenarios" role="group" aria-label="Cenário"><button type="button" class="sec" data-cenario="sitio" aria-pressed="true">🌱 Papelão na grama</button><button type="button" class="sec" data-cenario="neve" aria-pressed="false">⛷️ Esqui na neve</button></div>
   <p id="recordes" class="ok" aria-label="Recordes" hidden></p>
@@ -124,11 +124,12 @@ body[data-cenario=neve] #hud,body[data-cenario=neve] #contagem{text-shadow:0 2px
 
 <div id="ligarTV" class="tela">
   <h2>📺 Jogar na TV</h2>
-  <p>1. Na TV, abra o navegador e entre em<br><b>solverone.com.br/<wbr>FeatureTesting/<wbr><span style="white-space:nowrap">descida-3d/tv.html</span></b></p>
-  <p>2. Digite aqui as 4 letras que aparecem nela:</p>
+  <p>1. Na TV, abra o navegador, entre em<br><b>solverone.com.br/kids</b><br>e abra este mesmo jogo. Aparecem 4 letras.</p>
+  <p>2. No celular, digite as 4 letras aqui:</p>
   <input id="tvLetras" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" aria-label="As 4 letras da TV">
   <p id="tvErro" role="alert"></p>
   <button id="btLigarTV" type="button">Ligar na TV</button>
+  <button id="btSouTV" type="button" class="sec">🖥️ Esta tela é a TV</button>
   <button id="btVoltarTV" type="button" class="peq sec">Voltar</button>
 </div>
 
@@ -179,7 +180,7 @@ body[data-cenario=neve] #hud,body[data-cenario=neve] #contagem{text-shadow:0 2px
 </div>
 
 <div id="sala" class="tela">
-  <p class="tit">Descida 3D · digite no celular:</p>
+  <p class="tit">Slide · digite no celular:</p>
   <div id="salaCodigo"></div>
   <p id="salaTexto" role="status"></p>
   <p id="salaEndereco">solverone.com.br/FeatureTesting/descida-3d</p>
