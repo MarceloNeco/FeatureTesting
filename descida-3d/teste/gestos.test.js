@@ -47,13 +47,14 @@ const diante = (p, tipo, em = 1.6) => p.evaluate(([tipo, em]) => { const d = Des
 const pista = (p) => p.evaluate(() => { Descida.J.d.semObstaculos = true; });
 test('CA-46: deslizar para cima pula, para baixo agacha, e as teclas também', async () => {
   const p = await abrir(); await comeca(p); await pista(p);
-  await p.mouse.move(180, 500); await p.mouse.down(); await p.mouse.move(180, 420, { steps: 4 }); await ate(p, () => Descida.J.d.noAr, null, 1000); await ate(p, () => !Descida.J.d.noAr, null, 3000);
-  await p.mouse.move(180, 520, { steps: 4 }); await ate(p, () => Descida.J.d.agachado, null, 1000); await ate(p, () => !Descida.J.d.agachado, null, 3000); await p.mouse.up();
+// poucos passos: o computador de teste entrega um passo do dedo a cada 3 quadros, e o deslize tem que caber em 250 ms
+  await p.mouse.move(180, 500); await p.mouse.down(); await p.mouse.move(180, 420, { steps: 2 }); await ate(p, () => Descida.J.d.noAr, null, 1000); await ate(p, () => !Descida.J.d.noAr, null, 3000);
+  await p.mouse.move(180, 520, { steps: 2 }); await ate(p, () => Descida.J.d.agachado, null, 1000); await ate(p, () => !Descida.J.d.agachado, null, 3000); await p.mouse.up();
   await p.keyboard.press('ArrowUp'); await ate(p, () => Descida.J.d.noAr, null, 1000); await ate(p, () => !Descida.J.d.noAr, null, 3000); await p.keyboard.press(' '); await ate(p, () => Descida.J.d.noAr, null, 1000);
   await p.keyboard.down('ArrowDown'); await ate(p, () => Descida.J.d.agachado, null, 1000); await p.keyboard.up('ArrowDown'); await ate(p, () => !Descida.J.d.agachado, null, 1500);
   // de lado: arrastar para o lado não pula, e depois de deslizar a direção segue onde o dedo está
   await ate(p, () => !Descida.J.d.noAr); await p.mouse.move(180, 500); await p.mouse.down(); await p.mouse.move(320, 505, { steps: 5 }); await p.waitForTimeout(150); assert.deepEqual(await p.evaluate(() => [Descida.J.d.noAr, Descida.J.dir > 0.8]), [false, true]);
-  await p.mouse.move(320, 420, { steps: 4 }); await ate(p, () => Descida.J.d.noAr && Descida.J.dir > 0.8, null, 1000); await p.mouse.up(); await p.context().close();
+  await p.mouse.move(320, 420, { steps: 2 }); await ate(p, () => Descida.J.d.noAr && Descida.J.dir > 0.8, null, 1000); await p.mouse.up(); await p.context().close();
 });
 test('CA-46: deslize rápido nunca se perde, e voltar o dedo não faz o gesto contrário', async () => {
   const p = await abrir(); await comeca(p); await pista(p);
@@ -83,7 +84,7 @@ test('CA-48: o aviso aparece antes e some depois; o relatório conta os gestos',
   const p = await abrir(); await comeca(p);
   for (const [tipo, re] of [['tronco', /PULE/], ['galho', /AGACHE/]]) {
     await diante(p, tipo); assert.equal(await p.isVisible('#dica'), false); await p.waitForSelector('#dica.on', { timeout: 3000 }); assert.match(await p.textContent('#dica'), re);
-    if (tipo === 'tronco') { await p.waitForTimeout(500); await p.keyboard.press('ArrowUp'); } await p.waitForSelector('#dica:not(.on)', { state: 'attached', timeout: 3000 }); await p.waitForTimeout(400);
+    if (tipo === 'tronco') { await ate(p, () => { const d = Descida.J.d; return (Descida.fileira(d.proxima).z - d.dist) / d.vel < 0.45; }, null, 3000); await p.keyboard.press('ArrowUp'); } await p.waitForSelector('#dica:not(.on)', { state: 'attached', timeout: 3000 }); await p.waitForTimeout(400);
   }
   await p.click('#sair'); const r = JSON.parse(await p.inputValue('#relTexto')).descida.gestos; assert.deepEqual([r.tronco, r.galho], [[1, 1], [0, 1]], JSON.stringify(r)); await p.context().close();
 });
