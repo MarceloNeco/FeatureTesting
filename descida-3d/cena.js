@@ -38,6 +38,7 @@ export async function criarMundo(tela) {
     for (const [p, l] of [[pernaE, -1], [pernaD, 1]]) { if (s) { p.scale.set(0.18, 0.18, 0.8); p.position.set(l * 0.17, 0.24, -0.42); } else { p.scale.set(0.18, 0.82, 0.2); p.position.set(l * 0.16, 0.54, 0); } }
   }
 
+  const VAO = 1.02;                                                       // altura livre debaixo do galho: só agachado cabe, em pé ou sentado
   let nivel = 1, aspecto = 0, camX = 0, camY = 0, baixo = 0, atras = -Infinity;
   const olho = new THREE.Vector3(), alvo = new THREE.Vector3();
   const nitidez = (n) => { nivel = Math.max(0, Math.min(NITIDEZ.length - 1, n)); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, NITIDEZ[nivel])); };
@@ -55,7 +56,7 @@ export async function criarMundo(tela) {
       for (const s of f.estrelas) if (!s.pega && s.z > d.dist && ne < 30) estrelas.setMatrixAt(ne++, M.makeRotationY(d.t * 3).setPosition(s.x, s.y, d.dist - s.z));
       if (z > 1.2) continue;             // já passou: sumir, senão tapa o boneco
       if (f.tipo === 'tronco' && nt < 6) por(troncos, nt++, 0, 0, z, aj.largura, 1, 1);
-      if (f.tipo === 'galho' && ng < 18) { por(galhos, ng++, 0, 1.45, z, aj.largura + 0.6, 0.45, 0.4); for (const l of [-1, 1]) por(galhos, ng++, l * (aj.largura / 2 + 0.3), 0.7, z, 0.3, 1.5, 0.3); }
+      if (f.tipo === 'galho' && ng < 18) { por(galhos, ng++, 0, VAO + 0.225, z, aj.largura + 0.6, 0.45, 0.4); for (const l of [-1, 1]) por(galhos, ng++, l * (aj.largura / 2 + 0.3), 0.7, z, 0.3, 1.4, 0.3); }
       if (f.tipo === 'rampa' && nr < 6) rampas.setMatrixAt(nr++, M.copy(SUBIDA).setPosition(f.passagem, RAMPA.alta / 2, z + RAMPA.comprida / 2));
       for (const o of f.itens) { atras = Math.max(atras, z); M.makeTranslation(o.x, 0, z); if (o.tipo === 'cone') { if (nc < 60) cones.setMatrixAt(nc++, M); } else if (nq < 120) cubos.setMatrixAt(nq++, M); }
     }
@@ -79,7 +80,7 @@ export async function criarMundo(tela) {
   const p = new THREE.Vector3(), cx = new THREE.Box3();
   return {
     atualizar, nitidez, get nivel() { return nivel; }, aCadaQuadro: c.aCadaQuadro, desenhos: () => renderer.info.render.calls,
-    naTela() { const x = (v) => p.set(v, 0.8, 0).applyMatrix4(ladeira.matrixWorld).project(camera).x;       const r = { boneco: x(boneco.position.x), meio: x(0), esquerda: 9, direita: -9, baixo: 9, cima: -9, atras };
+    naTela() { const x = (v) => p.set(v, 0.8, 0).applyMatrix4(ladeira.matrixWorld).project(camera).x;       const r = { boneco: x(boneco.position.x), meio: x(0), esquerda: 9, direita: -9, baixo: 9, cima: -9, atras, vao: VAO, cabeca: (tronco.position.y + 0.97) * corpo.scale.y };
       cx.setFromObject(corpo);                                          // sem a sombra, que fica no chão
       for (const a of [cx.min.x, cx.max.x]) for (const b of [cx.min.y, cx.max.y]) for (const c2 of [cx.min.z, cx.max.z]) { p.set(a, b, c2).project(camera); r.esquerda = Math.min(r.esquerda, p.x); r.direita = Math.max(r.direita, p.x); r.baixo = Math.min(r.baixo, p.y); r.cima = Math.max(r.cima, p.y); }
       return r; },

@@ -51,15 +51,16 @@ Não vale para celular: lá a placa e o processador são outros. Por isso a pág
 
 | Quem joga | Pontos, em média | Batidas |
 |---|---|---|
-| Perfeito | 2.110 | 0 |
-| Gente (0,25 s de atraso, erra um pouco) | 1.119 | 2,5 |
-| Quem demora 0,5 s e erra mais | 474 | 8,1 |
-| Parado | 244 | 13,7 |
-| Encostado na borda direita | 175 | 7,6 |
+| Perfeito | 3.097 | 0 |
+| Gente (reage ao aviso em meio segundo, erra um pouco) | 1.896 | 1,6 |
+| Gente, e a câmera perde 1 gesto em cada 4 | 1.302 | 3,9 |
+| Criança (demora mais, erra mais, câmera perde 1 em 4) | 599 | 8,2 |
+| Só inclina, nunca pula nem agacha | 518 | 8,8 |
+| Parado | 250 | 16,5 |
 
 ## Não testado
 
-A camada 2 em celular de verdade, tela apagada de verdade, calor, bateria, iPhone, criança, pessoa de lado, gente passando atrás, sala escura.
+Pulo, agachamento e rampas em celular de verdade (o relatório conta quantos deram certo), tela apagada de verdade, calor, bateria, iPhone, criança, pessoa de lado, gente passando atrás, sala escura.
 
 ## O que falta no Motor PIXEL (achado aqui, nada foi mudado lá)
 

@@ -12,7 +12,7 @@ function sorteio(n) { let a = n >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0
 export function criarDescida(aj, semente, partida = false) {
   return { dist: 0, x: 0, vx: 0, vel: aj.vel * 0.4, t: 0, livreAte: 0, batidas: 0, filas: [], sorte: sorteio(semente), semObstaculos: false,
     partida, acabou: false, pontos: 0, sequencia: 0, melhorSequencia: 0, limpas: 0, estrelas: 0, proxima: 0,
-    y: 0, vy: 0, noAr: false, agachado: false, agachaAte: 0, pendente: null, sacola: [], ultimo: null, gestos: { tronco: [0, 0], galho: [0, 0], rampa: [0, 0] } };
+    y: 0, vy: 0, noAr: false, pousou: -9, agachado: false, agachaAte: 0, pendente: null, sacola: [], ultimo: null, gestos: { tronco: [0, 0], galho: [0, 0], rampa: [0, 0] } };
 }
 export const PARTIDA = 60;                       // segundos
 const DIFICIL_EM = 750, PONTO = 10;              // metros até a dificuldade cheia; pontos de cada fileira limpa ou estrela
@@ -35,7 +35,7 @@ export function fileira(d, aj, i) {
     const n = d.filas.length, r = d.sorte, ant = n ? d.filas[n - 1] : { passagem: 0, z: PRIMEIRA - aj.espaco }, antes = ant.passagem;
     const k = dificuldade(d, ant.z), espaco = n && d.partida ? aj.espaco * (1.1 - 0.2 * k) : aj.espaco, z = ant.z + espaco;
     const lim = aj.largura / 2 - RAIO.boneco, alcance = aj.lateral * (espaco / velocidade({ partida: d.partida, dist: z }, aj)) * 0.6;
-    const folga = d.partida ? 0.9 - 0.25 * k : FOLGA, min = (t) => RAIO.boneco + RAIO[t] + folga;
+    const folga = d.partida ? 0.9 - 0.25 * k : FOLGA, min = (t) => RAIO.boneco + RAIO[t] + (tipo === 'rampa' ? RAMPA.meia + 0.05 : folga);   // a rampa inteira fica livre
     // muda de lado quando dá; perto da borda, volta para dentro
     const lado = antes > lim * 0.5 ? -1 : antes < -lim * 0.5 ? 1 : r() < 0.5 ? -1 : 1;
     const tipo = d.partida ? sortearTipo(d, n, espaco / velocidade({ partida: true, dist: z }, aj)) : 'desvio', reto = tipo === 'tronco' || tipo === 'galho';
@@ -130,12 +130,13 @@ function mover(d, aj, eventos, antes, dt, gesto) {
     }
   }
   const chao = piso(d, aj);
-  if (!d.noAr || (d.vy <= 0 && d.y <= chao)) { d.noAr = false; d.vy = 0; d.y = chao; }
+  if (!d.noAr || (d.vy <= 0 && d.y <= chao)) { if (d.noAr) d.pousou = d.t; d.noAr = false; d.vy = 0; d.y = chao; }
 }
 const ganhar = (d, eventos, e, vezes = 1) => { d.pontos += PONTO * vezes * multiplicador(d.sequencia); eventos.push(e); };
-/** Tronco e galho vão de borda a borda: só o gesto passa. Quem se atrasou um pouquinho ainda se salva. */
+/** Tronco e galho vão de borda a borda: só o gesto passa. No tronco vale o pulo inteiro, do
+    primeiro quadro ao pouso; quem se atrasou ou se adiantou um pouquinho ainda se salva. */
 function barreiras(d, aj, eventos, antes) {
-  const passou = (tipo) => (tipo === 'tronco' ? d.y > ALTO.tronco : d.agachado || d.y > ALTO.galho);
+  const passou = (tipo) => (tipo === 'tronco' ? d.noAr || d.t - d.pousou < ATRASO : d.agachado || d.y > ALTO.galho);
   const venceu = (tipo) => { d.gestos[tipo][0]++; ganhar(d, eventos, 'gesto'); d.pendente = null; };
   if (d.pendente) {
     const { tipo, ate } = d.pendente;
@@ -150,7 +151,7 @@ function pontuar(d, aj, eventos, antes, xEm) {
   if (!d.semObstaculos) {
     barreiras(d, aj, eventos, antes);
     for (let i = primeiraDesde(d, aj, antes - 45); fileira(d, aj, i).z < d.dist; i++) for (const s of d.filas[i].estrelas) {
-      if (s.z > antes && s.z <= d.dist && d.t >= d.livreAte && Math.abs(xEm(s.z) - s.x) < 0.9 && Math.abs(d.y - s.y) < 0.9) { s.pega = true; d.estrelas++; ganhar(d, eventos, 'estrela'); }
+      if (s.z > antes && s.z <= d.dist && d.t >= d.livreAte && !d.pendente && Math.abs(xEm(s.z) - s.x) < 0.9 && Math.abs(d.y - s.y) < 0.9) { s.pega = true; d.estrelas++; ganhar(d, eventos, 'estrela'); }
     }
     // na proteção depois da batida nada conta, e ela dura mais do que sair da fileira batida; a fileira só conta depois que o boneco saiu inteiro dela
     for (; !d.pendente && fileira(d, aj, d.proxima).z < d.dist - 1.2; d.proxima++) {

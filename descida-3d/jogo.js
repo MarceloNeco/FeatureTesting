@@ -196,18 +196,28 @@ $('btFimNumeros').onclick = relatorio; mostrarRecordes();
 $('btCopiar').onclick = async () => { const t = $('relTexto'); try { await navigator.clipboard.writeText(t.value); } catch (e) { t.select(); document.execCommand('copy'); } $('btCopiar').textContent = '✔ Copiado'; setTimeout(() => { $('btCopiar').textContent = '📋 Copiar os números'; }, 2000); };
 const dedoEm = (ev) => { const m = innerWidth * 0.15; J.dedo = Math.max(-1, Math.min(1, ((ev.clientX - m) / (innerWidth - 2 * m)) * 2 - 1)); };
 // O primeiro dedo vira. Qualquer dedo que desliza depressa para cima pula; para baixo, agacha.
-const riscos = new Map();
+// Cada dedo guarda o caminho dos últimos 250 ms. Depois de um gesto, voltar o dedo até onde ele começou não faz o contrário.
+const riscos = new Map(), DESLIZE = 36;
 addEventListener('pointerdown', (ev) => {
   if (!J.rodando || ev.target.id !== 'mundo') return;
   if (J.ponteiro == null) { J.ponteiro = ev.pointerId; dedoEm(ev); }
-  riscos.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, t: ev.timeStamp });
+  riscos.set(ev.pointerId, { pontos: [{ x: ev.clientX, y: ev.clientY, t: ev.timeStamp }], volta: null });
 });
 addEventListener('pointermove', (ev) => {
   const r = riscos.get(ev.pointerId); if (!J.rodando || !r) return;
   if (ev.pointerId === J.ponteiro) dedoEm(ev);
-  const dx = ev.clientX - r.x, dy = ev.clientY - r.y, desliza = Math.abs(dy) > 36 && Math.abs(dy) > 1.5 * Math.abs(dx);
-  if (desliza) { const ms = performance.now(); if (dy < 0) J.puloAte = ms + 150; else J.agachaAte = ms + 700; }
-  if (desliza || ev.timeStamp - r.t > 250) Object.assign(r, { x: ev.clientX, y: ev.clientY, t: ev.timeStamp });
+  const aqui = { x: ev.clientX, y: ev.clientY, t: ev.timeStamp };
+  r.pontos = r.pontos.filter((p) => aqui.t - p.t <= 250);
+  if (r.volta && aqui.t - r.volta.t > 600) r.volta = null;
+  const de = r.pontos.find((p) => {
+    const dy = aqui.y - p.y, s = Math.sign(dy), inicio = r.volta && s !== r.volta.s ? r.volta.y : p.y;
+    return Math.abs(dy) > DESLIZE && Math.abs(dy) > 1.5 * Math.abs(aqui.x - p.x) && s * (aqui.y - inicio) > DESLIZE;
+  });
+  if (de) {
+    const s = Math.sign(aqui.y - de.y), ms = performance.now(); if (s < 0) J.puloAte = ms + 150; else J.agachaAte = ms + 700;
+    r.volta = { s, y: de.y, t: aqui.t }; r.pontos = [];
+  }
+  r.pontos.push(aqui);
 });
 for (const e of ['pointerup', 'pointercancel']) addEventListener(e, (ev) => { riscos.delete(ev.pointerId); if (ev.pointerId === J.ponteiro) { J.ponteiro = null; J.dedo = 0; } });
 addEventListener('keydown', (ev) => {
