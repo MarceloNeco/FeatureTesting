@@ -2,14 +2,14 @@
    Página de teste. Limites de gesto tirados das medições do motor-camtv (rodadas 4 e 5).
    A imagem da câmera não é gravada nem enviada; os relatórios têm só números. */
 
-const VERSAO = '0.1.1';
+const VERSAO = '0.1.2';
 const $ = (id) => document.getElementById(id);
 const nv = navigator;
 
 // ---------- limites (o que a medição serve para afinar) ----------
 const LIM = {
   folga: 3,          // graus de tronco que ainda contam como "em pé" (no celular real o balanço parado foi 0,8°)
-  cheio: 13,         // graus para direção total (inclinação confortável medida: 13° e 18°)
+  cheio: 10,         // graus para direção total (inclinação confortável medida: 13°/18° e depois 10°/10°)
   suave: 0.08,       // s, suavização do ângulo
   pulo: 0.12,        // troncos que o quadril sobe
   puloPe: 0.08,      // troncos que os tornozelos sobem (quando aparecem)
@@ -331,14 +331,16 @@ async function medir() {
   e = await etapa('Incline para a ESQUERDA', 'e segure', 4); REL.esquerda = { mediana: r1(med(e.dados.slice(Math.floor(e.dados.length / 2)).map((d) => d.s))), maximo: r1(Math.min(...e.dados.map((d) => d.s), 0)) };
   e = await etapa('Incline para a DIREITA', 'e segure', 4); REL.direita = { mediana: r1(med(e.dados.slice(Math.floor(e.dados.length / 2)).map((d) => d.s))), maximo: r1(Math.max(...e.dados.map((d) => d.s), 0)) };
   // 4. seguir a bolinha: tempo de resposta e erro parado no alvo
-  const alvos = [0.6, -0.6, 0, 1, -1, 0.3], tempos = [], erros = [];
+  const alvos = [0.6, -0.6, 0, 1, -1, 0.3], tempos = [], erros = [], saidas = [];
   for (const a of alvos) {
     e = await etapa('Leve a bolinha verde', 'até a bolinha amarela, e segure', 3, a);
     const chegou = e.dados.find((d) => Math.abs(d.d - a) < 0.2);
     if (chegou) tempos.push(chegou.t - e.ini);
+    const d0 = e.dados.length ? e.dados[0].d : 0, saiu = e.dados.find((d) => Math.abs(d.d - d0) > 0.15);   // quando a pessoa começou a se mexer
+    if (saiu) saidas.push(saiu.t - e.ini);
     const finais = e.dados.filter((d) => d.t - e.ini > 1.8).map((d) => Math.abs(d.d - a)); if (finais.length) erros.push(med(finais));
   }
-  REL.alvo = { chegouEm: tempos.length + ' de ' + alvos.length, tempoMediano: tempos.length ? Math.round(med(tempos) * 100) / 100 : null, erroMediano: erros.length ? Math.round(med(erros) * 100) / 100 : null };
+  REL.alvo = { chegouEm: tempos.length + ' de ' + alvos.length, tempoMediano: tempos.length ? Math.round(med(tempos) * 100) / 100 : null, comecouAMexer: saidas.length ? Math.round(med(saidas) * 100) / 100 : null, erroMediano: erros.length ? Math.round(med(erros) * 100) / 100 : null };
   // 5 e 6. pulo e agachamento: quantos o leitor contou
   const r2 = (n) => Math.round(n * 100) / 100;
   eventos.pulo = 0; e = await etapa('Pule 5 vezes', corpo.pes ? 'no seu ritmo' : 'não vejo seus pés: pode falhar', 9); REL.pulo = { pedidos: 5, contados: eventos.pulo, viaOsPes: corpo.pes, subidaMaxima: r2(Math.max(0, ...e.dados.map((d) => d.h))), vistoPct: e.validoPct };
