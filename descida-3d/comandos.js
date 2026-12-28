@@ -4,37 +4,52 @@
 const ALTO = 0.35, ANTECIPA = 0.1, SALTO = 6, JANELA = 0.09, MEXE = 3.5;   // troncos acima do ombro; segundos à frente; graus que a antecipação pode somar; quanto muda em quantos segundos para valer como movimento
 const VAZIA = { dir: 0, pulando: false, agachado: false, arremessos: 0, lado: 1, vendo: false, motivo: '', ultimoVisto: 0 };
 
-/** Agachar, visto pelos ombros e pelo quadril: abaixar de qualquer jeito vale, dobrando o joelho ou o tronco. A altura de quem está em pé acompanha a pessoa
-    o tempo todo (depressa para cima, devagar para baixo): dar um passo não estraga a régua, como estragava. Devolve se está agachado. */
-const DESCE = 0.2, DESCE_OMBRO = 0.24, SOBE_REGUA = 0.35, DESCE_REGUA = 2.5, SUMIU_BAIXO = 0.7, IMOVEL = 1.6, ENCOLHE = 0.1;
-// troncos que o quadril ou os ombros descem; segundos para a régua acompanhar; quanto vale quem saiu da câmera descendo; imóvel esse tempo é a altura nova; troncos que o corpo encolhe, com os pés à vista
-function reguaDeAgachar(LIM) {
-  let em = null, tAnt = 0, T = 0, agachado = false, historia = [], some = -9, largura = 0, corpo0 = 0, mexeu = 0, dMexeu = 0;
+/** Agachar e pular, vistos pelos ombros e pelo quadril. Abaixar de qualquer jeito vale, dobrando o joelho ou o tronco. A altura de quem está em pé acompanha a pessoa
+    o tempo todo (depressa para cima, devagar para baixo): dar um passo não estraga a régua, como estragava na da leitura.js. Devolve { agachado, pulando }. */
+const DESCE = 0.2, DESCE_OMBRO = 0.24, ENCOLHE = 0.1, SOBE = 0.13, IMPULSO = 0.7;     // em troncos: quanto o quadril ou os ombros descem; quanto o corpo encolhe com os pés à vista; quanto sobe no pulo, e a que velocidade (por segundo)
+const SOBE_REGUA = 0.35, DESCE_REGUA = 2.5, SEGURADO = 40, IMOVEL = 1.6, ESPERA = 6, SUMIU_BAIXO = 0.7, NO_AR = 0.9;   // segundos: a régua acompanhando para cima, para baixo e com a pessoa agachada; imóvel assim é a altura nova (ou ESPERA, se abaixou depressa); quem saiu da câmera descendo; pulo mais longo
+function reguaDoCorpo(LIM) {
+  const r = { agachado: false, pulando: false }; let em = null, tAnt = 0, T = 0, historia = [], some = -9, largura = 0, corpo0 = 0, mexeu = 0, oMexeu = 0, emPe = 0, depressa = false, larguraEmPe = 0, subiu = 0;
   return (corpo) => {
     const l = corpo.pontos, t = corpo.t, ve = (i) => l[i].visibility === undefined || l[i].visibility >= LIM.visivel;
-    if (!l || !ve(11) || !ve(12)) { const h = historia[historia.length - 1]; if (agachado && t - tAnt > SUMIU_BAIXO) agachado = false; else if (h && h.d > 0.1 && t - tAnt < 0.3 && some !== tAnt) { some = tAnt; agachado = true; } return agachado; }
-    const dt = Math.min(0.25, t - tAnt), o = (l[11].y + l[12].y) / 2, temQuadril = ve(23) && ve(24), q = (l[23].y + l[24].y) / 2, tronco = q - o; tAnt = t;
-    if (!em) { if (!temQuadril || tronco < 0.07) return false; em = { o, q }; T = tronco; largura = Math.hypot(l[11].x - l[12].x, 0); mexeu = t; }
-    const segue = (de, para, s) => de + (para - de) * (1 - Math.exp(-dt / s)), anda = (de, para) => segue(de, para, para < de || andou || parou ? SOBE_REGUA : DESCE_REGUA);
+    if (!l || !ve(11) || !ve(12)) {                                         // sumiu: se vinha descendo depressa, agachou para fora da câmera
+      const h = historia[historia.length - 1]; r.pulando = false;
+      if (r.agachado && t - tAnt > SUMIU_BAIXO) r.agachado = false; else if (h && h.d > 0.3 && h.vel > 1.5 && t - tAnt < 0.3 && some !== tAnt) { some = tAnt; r.agachado = true; }
+      return r;
+    }
+    const dt = Math.min(0.25, t - tAnt), o = (l[11].y + l[12].y) / 2, temQuadril = ve(23) && ve(24), q = (l[23].y + l[24].y) / 2, tronco = q - o, ombros = Math.abs(l[11].x - l[12].x); if (t - tAnt > 1) em = null; tAnt = t;                                  // ficou fora mais de um segundo: a régua recomeça
+    if (!em) { if (!temQuadril || tronco < 0.07) return r; em = { o, q }; T = tronco; largura = larguraEmPe = ombros; mexeu = emPe = t; }
+    const segue = (de, para, s) => de + (para - de) * (1 - Math.exp(-dt / s));
     // com os pés à vista: do ombro ao pé, medido em larguras de ombro. Andar não muda; agachar encolhe
-    largura = segue(largura, Math.abs(l[11].x - l[12].x), 0.4); const pes = temQuadril && ve(27) && ve(28) && Math.max(l[27].y, l[28].y) < 0.99 && largura > 0.03, inteiro = pes ? ((l[27].y + l[28].y) / 2 - o) / largura : 0;
-    if (pes) corpo0 = corpo0 ? segue(corpo0, inteiro, inteiro > corpo0 ? 0.6 : 4) : inteiro;
-    const andou = pes && (corpo0 - inteiro) * largura / T < ENCOLHE;
+    largura = segue(largura, ombros, 0.4); const pes = temQuadril && ve(27) && ve(28) && Math.max(l[27].y, l[28].y) < 0.99 && largura > 0.03, inteiro = pes ? ((l[27].y + l[28].y) / 2 - o) / largura : 0;
+    const chegou = largura > larguraEmPe * 1.1;                             // ombros maiores que os de pé: veio para perto, não se abaixou
+    const encolheu = !chegou && pes && corpo0 > 0 && (corpo0 - inteiro) * largura / T >= ENCOLHE;
+    if (pes) corpo0 = corpo0 ? segue(corpo0, inteiro, inteiro > corpo0 ? 0.6 : encolheu ? SEGURADO : chegou ? 0.6 : 4) : inteiro;
     // inclinar para o lado também abaixa os ombros: esse tanto não conta
-    const torto = 1 - Math.cos((corpo.valido ? corpo.ang : 0) * Math.PI / 180), dq = temQuadril ? (q - em.q) / T : 0, dom = (o - em.o) / T - torto, d = Math.max(dq / DESCE, dom / DESCE_OMBRO);
-    historia = historia.filter((h) => t - h.t < 0.3); const antes = historia.filter((h) => t - h.t >= 0.08).pop(), vel = antes ? (d - antes.d) / (t - antes.t) : 0; historia.push({ t, d });
-    if (Math.abs(d - dMexeu) > 0.35) { dMexeu = d; mexeu = t; } const parou = t - mexeu > IMOVEL;
-    if (andou || parou) agachado = false; else if (d > 1 || (d > 0.6 && d + Math.min(4, vel) * ANTECIPA > 1)) agachado = true; else if (d < 0.45) agachado = false;
-    if (!corpo.pulando) { em.o = anda(em.o, o); if (temQuadril) em.q = anda(em.q, q); if (!agachado && temQuadril && tronco > 0.07) T = segue(T, tronco, 1); }
-    return agachado;
+    const torto = 1 - Math.cos((corpo.valido ? corpo.ang : 0) * Math.PI / 180), dq = temQuadril ? (q - em.q) / T : 0, dom = (o - em.o) / T - torto, d = Math.max(dq / DESCE, dom / DESCE_OMBRO), alto = -Math.max(dq, dom);
+    historia = historia.filter((h) => t - h.t < 0.3); const antes = historia.filter((h) => t - h.t >= 0.08).pop(), vel = antes ? (d - antes.d) / (t - antes.t) : 0, sobe = antes ? (alto - antes.alto) / (t - antes.t) : 0; historia.push({ t, d, vel, alto });
+    // pulo: o corpo inteiro acima da altura em pé, subindo depressa
+    if (!r.pulando && temQuadril && alto > SOBE && sobe > IMPULSO && t - subiu > 0.4) { r.pulando = true; subiu = t; } else if (r.pulando && (alto < SOBE * 0.4 || t - subiu > NO_AR)) r.pulando = false;
+    // agachado
+    if (d < 0.35) { emPe = t; larguraEmPe = largura; }
+    if (Math.abs(o - oMexeu) > 0.08 * T) { oMexeu = o; mexeu = t; }          // pela posição, e não pela régua, que também anda
+    const andou = pes && !encolheu, parou = !encolheu && t - mexeu > (r.agachado && depressa && !chegou ? ESPERA : IMOVEL);
+    if (parou && r.agachado && temQuadril) { em = { o, q }; T = tronco; r.agachado = false; }          // esta é a altura nova, de uma vez
+    else if (andou || parou || r.pulando) r.agachado = false;
+    else if (d > 1 || (d > 0.6 && d + Math.min(4, vel) * ANTECIPA > 1)) { if (!r.agachado) depressa = t - emPe < 0.7; r.agachado = true; } else if (d < 0.45) r.agachado = false;
+    if (!r.pulando) {
+      const anda = (de, para) => segue(de, para, para < de || andou || parou ? SOBE_REGUA : r.agachado && (encolheu || (depressa && !chegou)) ? SEGURADO : DESCE_REGUA);
+      em.o = anda(em.o, o); if (temQuadril) em.q = anda(em.q, q); if (!r.agachado && temQuadril && tronco > 0.07) T = segue(T, tronco, 1);
+    }
+    return r;
   };
 }
 
 /** Do corpo lido (leitura.js) para a fonte. */
 export function leitorDeCorpo(corpo, LIM) {
-  const r = { ...VAZIA }; let tAnt = null, historia = [], solto = false; const baixou = reguaDeAgachar(LIM); let lida = null;
+  const r = { ...VAZIA }; let tAnt = null, historia = [], solto = false; const regua = reguaDoCorpo(LIM); let lida = null;
   return () => {
-    r.pulando = corpo.pulando; if (corpo.t !== lida) { lida = corpo.t; r.agachado = baixou(corpo); } r.vendo = corpo.valido; r.motivo = corpo.motivo; r.ultimoVisto = corpo.ultimoVisto * 1000;
+    if (corpo.t !== lida) { lida = corpo.t; const c = regua(corpo); r.agachado = c.agachado; r.pulando = c.pulando; } r.vendo = corpo.valido; r.motivo = corpo.motivo; r.ultimoVisto = corpo.ultimoVisto * 1000;
     if (!corpo.valido || !corpo.pontos) { r.dir = corpo.dir; tAnt = null; historia = []; return r; }
     if (corpo.t === tAnt) return r;                                       // a mesma leitura de antes
     tAnt = corpo.t;
@@ -50,7 +65,7 @@ export function leitorDeCorpo(corpo, LIM) {
     const acima = (i, o) => Math.min(o.y + caida * (l[i].x - o.x), (E.y + D.y) / 2) - l[i].y, ve = (i) => l[i].visibility >= LIM.visivel, alto = (punho, cotovelo, o) => (ve(punho) ? acima(punho, o) / T : ve(cotovelo) ? 2 * acima(cotovelo, o) / T : null), e = alto(15, 13, E), d = alto(16, 14, D);
     const embaixo = (v) => v !== null && v < 0.1;
     if (embaixo(e) && embaixo(d)) solto = true;
-    else if (solto && (e > ALTO || d > ALTO)) { solto = false; if ((embaixo(e) || embaixo(d)) && !corpo.pulando) { r.arremessos++; r.lado = d > e ? 1 : -1; } }
+    else if (solto && (e > ALTO || d > ALTO)) { solto = false; if ((embaixo(e) || embaixo(d)) && !r.pulando) { r.arremessos++; r.lado = d > e ? 1 : -1; } }
     return r;
   };
 }

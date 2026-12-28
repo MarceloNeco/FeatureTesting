@@ -4,7 +4,7 @@ import { leitorDeCorpo } from '../comandos.js';
 const texto = readFileSync(new URL('../leitura.js', import.meta.url), 'utf8'), corte = (a, b) => texto.slice(texto.indexOf(a), texto.indexOf(b));
 const W = 480, H = 640, FOCO = 560;                                        // celular em pé
 /** cam: altura da câmera e inclinação; o que a pessoa faz vem de move(t) = { baixa (m que o quadril desce), dobra (graus para a frente), sobe (pulo, m), z (distância), lado (graus) }. */
-export function filma({ altura = 1.7, cam = 0.9, ang = 0, ruido = 0.004, porSegundo = 20, dur, move, semente = 1, some = () => false }) {
+export function filma({ altura = 1.7, cam = 0.9, ang = 0, ruido = 0.004, porSegundo = 20, dur, move = () => ({}), semente = 1, some = () => false }) {
   let agora = 1000, s = semente * 7919 % 2147483647; const sorte = () => ((s = s * 48271 % 2147483647) / 2147483647 - 0.5) * 2, k = altura / 1.7;
   const cria = new Function('performance', 'video', 'mostrar', `${corte('const LIM = {', "const BIB =")} ${corte('const corpo = {', 'const leituras = []')} const leituras = []; const eventos = { pulo: 0, agacho: 0, braco: 0 }; let aoLer = null, gravando = null; ${corte('function ler(res)', 'const porSegundo')} return { LIM, corpo, ler, zerar() { quadril0 = null; pe0 = null; Tref = null; troncos.length = 0; } };`);
   const L = cria({ now: () => agora }, { videoWidth: W, videoHeight: H }), fonte = leitorDeCorpo(L.corpo, L.LIM), saida = [];
