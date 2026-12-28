@@ -38,7 +38,7 @@ $('btFecharAjustes').onclick = () => { J.ajustando = false; $('ajustes').classLi
 // ---------- o cenário ----------
 let cenario = 'sitio', tema = TEMAS.sitio;
 function escolher(qual) {
-  if (!Object.hasOwn(TEMAS, qual)) qual = 'sitio'; cenario = qual; tema = TEMAS[qual]; document.body.dataset.cenario = qual; $('coisa').textContent = (qual === 'neve' ? 'uma ' : 'um ') + tema.coisas;
+  if (!Object.keys(TEMAS).includes(qual)) qual = 'sitio'; cenario = qual; tema = TEMAS[qual]; document.body.dataset.cenario = qual; $('coisa').textContent = (qual === 'neve' ? 'uma ' : 'um ') + tema.coisas;
   for (const b of document.querySelectorAll('#cenarios button')) b.setAttribute('aria-pressed', b.dataset.cenario === qual);
   mostrarRecordes(); preparar(qual).catch(() => { /* a partida tenta de novo e avisa */ });
 }
