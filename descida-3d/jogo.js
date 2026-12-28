@@ -49,7 +49,7 @@ function escolher(qual) {
 // ---------- a descida ----------
 const J = { rodando: false, modo: 'dedo', d: null, dir: 0, dedo: 0, teclas: { ArrowLeft: false, ArrowRight: false, ArrowDown: false }, ponteiro: null, puloAte: 0, agachaAte: 0, joga: false, ajustando: false, medindo: false, contagem: 0, tempo: 0, semValido: 0, quadrosJogo: 0, colar: 0, ultimaEstrela: -9, canto: 3, semente: 1, ant: 0, olhou: 0, vez: 0 };
 const M = medidor(), CONTAGEM = 3, TECNICO = new URLSearchParams(location.search).has('medir');   // números na tela só com ?medir no endereço
-const NA_TV = new URLSearchParams(location.search).has('tv');                // esta página é a TV: desenha com os comandos que vêm do celular
+const NA_TV = new URLSearchParams(location.search).has('tv') || /Web0S|SMART-?TV|SmartTV|Tizen.*TV|Android ?TV|Google ?TV|BRAVIA|\bAFT[A-Z0-9]+/i.test(navigator.userAgent);                // esta página é a TV: desenha com os comandos que vêm do celular
 let nivelBom = Math.min(4, +new URLSearchParams(location.search).get('nivel') || (NA_TV ? 3 : 1));                                                         // o que este aparelho aguentou na última partida
 let mundo = null, saiDoLaco = null, API = null, TV = null, cel = null, sala = null, naDupla = false;   // sala: a ligação com o outro jogador; naDupla: esta descida é a de dois
 function mostrar(id) { for (const t of document.querySelectorAll('.tela')) t.classList.toggle('on', t.id === id); }
@@ -280,6 +280,7 @@ if (NA_TV) {
 function largarTV() { if (cel) { cel.sair(); cel = null; } }
 const erroTV = (t) => { $('tvErro').textContent = t; $('btLigarTV').disabled = false; };
 $('btTV').onclick = () => { $('tvErro').textContent = ''; $('tvLetras').value = ''; mostrar('ligarTV'); $('tvLetras').focus(); };
+$('btSouTV').onclick = () => { location.search = '?tv'; };
 $('btVoltarTV').onclick = () => { largarTV(); $('btLigarTV').disabled = false; mostrar('inicio'); };
 $('tvLetras').onkeydown = (ev) => { if (ev.key === 'Enter') $('btLigarTV').click(); };
 $('btLigarTV').onclick = () => {
@@ -333,8 +334,8 @@ $('btDupla').onclick = () => { erroDeDois(''); $('duplaConvite').hidden = true; 
 $('btVoltarDupla').onclick = () => { largarSala(); mostrar('inicio'); };
 $('btConvidar').onclick = () => { abrirSala(null); $('duplaCodigo').textContent = sala.codigo; $('duplaEntrada').hidden = true; $('duplaConvite').hidden = false; $('btMandarConvite').textContent = '📤 Mandar o convite'; };
 $('btMandarConvite').onclick = async () => {
-  const url = location.origin + location.pathname + '?dupla=' + sala.codigo, texto = 'Vem descer a ladeira comigo na Descida 3D! Toque no link e entre. As letras são ' + sala.codigo + '.';
-  try { if (navigator.share) { await navigator.share({ title: 'Descida 3D', text: texto, url }); return; } await navigator.clipboard.writeText(texto + ' ' + url); $('btMandarConvite').textContent = '✔ Convite copiado: cole na conversa'; } catch (e) { /* a pessoa fechou, ou o aparelho não deixa: as letras estão na tela */ }
+  const url = location.origin + location.pathname + '?dupla=' + sala.codigo, texto = 'Vem descer a ladeira comigo no Slide! Toque no link e entre. As letras são ' + sala.codigo + '.';
+  try { if (navigator.share) { await navigator.share({ title: 'Slide', text: texto, url }); return; } await navigator.clipboard.writeText(texto + ' ' + url); $('btMandarConvite').textContent = '✔ Convite copiado: cole na conversa'; } catch (e) { /* a pessoa fechou, ou o aparelho não deixa: as letras estão na tela */ }
 };
 $('btEntrarDupla').onclick = () => { const c = $('duplaLetras').value.trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) { erroDeDois('São 4 letras, sem número.'); return; } abrirSala(c); $('btEntrarDupla').disabled = $('btConvidar').disabled = true; $('duplaErro').textContent = 'Procurando…'; };
 $('duplaLetras').onkeydown = (ev) => { if (ev.key === 'Enter') $('btEntrarDupla').click(); };

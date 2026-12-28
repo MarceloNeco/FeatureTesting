@@ -52,3 +52,11 @@ Isto muda uma regra de hoje, "nenhuma conexão para fora do site": passa a valer
 ## Fora desta versão
 Dois jogadores, canal direto entre os aparelhos, aplicativo instalado na TV, espelhamento de tela.
 A cópia convertida do three.js fica em `tv2021/` só até o Motor PIXEL publicar a dele (pedido em `frentes/recados/`); aí esta pasta sai.
+
+## Acréscimo 0.10.1: a TV se reconhece sozinha
+O dono abriu o jogo na TV e parou na tela do celular (28/12/2026): "Devia ter uma opção para dizer que esse daqui é a TV, ou até detectar, que
+senão é sacanagem ficar digitando aquele endereço grande inteiro, né?"
+- **RN-85** Navegador de TV (LG, Samsung, Android TV, Fire TV) abre direto na tela das 4 letras; a sala é ligada sem toque só nesse caso.
+- **RN-86** Em qualquer tela, "Jogar na TV" tem o botão "Esta tela é a TV". O endereço ensinado é o curto, solverone.com.br/kids.
+- **CA-130** Dado o endereço comum aberto numa TV, então aparecem as 4 letras. Celular, tablet e computador continuam na tela inicial.
+- **CA-131** Dada uma TV que não foi reconhecida, quando se toca em "Jogar na TV" e "Esta tela é a TV", então aparecem as 4 letras.
