@@ -20,6 +20,11 @@ corpo cabem juntos a 30 quadros por segundo.
 - **RN-7** Abaixo de 28 quadros por segundo, a nitidez cai um degrau. Na medição ela fica fixa, para comparar igual com igual.
 - **RN-8** Sem ver a pessoa por 5 s, pausa. Câmera negada ou ausente: aviso claro e jogo com o dedo ou o teclado.
 - **RN-9** Imagem da câmera não é gravada nem enviada; nenhuma conexão para fora do site. O relatório só tem números.
+- **RN-11** Entrar e sair com a câmera: cancelar ou sair vale na hora e desliga a câmera, mesmo com a permissão ou o modelo
+  ainda chegando; nada de uma sessão antiga mexe na nova. Jogar de novo não acumula leituras.
+- **RN-12** Tela apagada ou outro app durante a medição: ela para, avisa e não guarda nada. Voltando ao jogo, a tela volta a
+  ficar acesa. Câmera que cai no meio: solta a direção, avisa e volta ao início.
+- **RN-13** Leituras por segundo contam só o tempo de jogo, sem as pausas.
 - **RN-10** Three.js vem do Motor PIXEL (`/motor-pixel/1.0/`), cópia única da plataforma, sem CDN.
 
 ## Critérios de aceite
@@ -38,6 +43,13 @@ corpo cabem juntos a 30 quadros por segundo.
 - **CA-13** Dada a pessoa fora da câmera por 5 s, então pausa, e volta quando ela volta.
 - **CA-15** Dado o boneco na borda, em pé ou sentado, com a tela em pé ou deitada, então aparece inteiro; obstáculo que já
   passou some e não tapa o boneco.
+- **CA-16** Dadas três sessões seguidas com o corpo, então a terceira faz tantas leituras por segundo quanto a primeira.
+- **CA-17** Dado "Voltar" com a permissão pendente, então a câmera não fica ligada e "Descer com o dedo" abre na hora.
+- **CA-18** Dado "Sair" no meio da medição, então a câmera desliga e "Descer com o dedo" abre na hora.
+- **CA-19** Dada a tela apagada na medição, então ela para, avisa, desliga a câmera e não guarda jeito nenhum.
+- **CA-20** Dada a volta ao jogo com a câmera ligada, então a trava de tela é pedida de novo.
+- **CA-21** Dada a câmera caída no meio do jogo, então volta ao início com o aviso.
+- **CA-22** Dada uma pausa longa nos ajustes, então as leituras por segundo do relatório não passam das da câmera.
 - **CA-14** No celular do dono: 30 quadros por segundo ou mais com a leitura ligada. **Sem teste automático**: só o aparelho dele responde.
 
 ## Desempenho desde o desenho

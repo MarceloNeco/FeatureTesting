@@ -47,12 +47,12 @@ test('CA-5: bater freia, a velocidade volta e não bate de novo em 1,2 s', () =>
   assert.ok(batidas.length > 1); for (let i = 1; i < batidas.length; i++) assert.ok(batidas[i] - batidas[i - 1] >= 1.2 - 1e-6);
   d.semObstaculos = true; for (let i = 0; i < 300; i++) passo(d, aj, 0, 1 / 60); assert.ok(d.vel > aj.vel * 0.95);
 });
-test('CA-6: quadro lento na velocidade máxima não atravessa obstáculo', () => {
+test('CA-6: quadro muito lento na velocidade máxima não atravessa obstáculo', () => {
   const aj = { ...PADRAO, vel: FAIXAS.vel[1] };
   for (let s = 1; s < 40; s++) {
     const d = criarDescida(aj, s), f = fileira(d, aj, 0), o = f.itens[0];
     d.x = o.x; d.vel = aj.vel; d.dist = f.z - 10 + s * 0.03; let bateu = false;
-    for (let i = 0; i < 20; i++) if (passo(d, aj, 0, 0.05).includes('bateu')) bateu = true;
+    for (let i = 0; i < 6; i++) if (passo(d, aj, 0, 0.25).includes('bateu')) bateu = true;
     assert.ok(bateu, 'semente ' + s);
   }
 });
