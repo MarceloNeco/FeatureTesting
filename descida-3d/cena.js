@@ -1,7 +1,7 @@
 /* Descida 3D: o desenho da caixa cinza (só formas simples), sobre a cena pronta do Motor PIXEL.
    A pista inteira mora no grupo "ladeira", inclinado; dentro dele, descer é ir para -z. */
 import { Motor } from '../../motor-pixel/1.0/motor.js';
-import { RAIO, fileira } from './regras.js';
+import { RAIO, fileira, primeiraDesde } from './regras.js';
 const VISAO = 110, LADEIRA = 13 * Math.PI / 180, NITIDEZ = [2, 1.5, 1, 0.75], FUNDO = '#c9ced6';
 
 export async function criarMundo(tela) {
@@ -16,7 +16,9 @@ export async function criarMundo(tela) {
   const varios = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; ladeira.add(m); return m; };
   const riscos = varios(caixa, cor('#c3c9d2'), 32), postes = varios(caixa, cor('#5f6773'), 64);
   const cones = varios(new THREE.ConeGeometry(RAIO.cone, 1.3, 10).translate(0, 0.65, 0), cor('#e07a2f'), 60);
-  const cubos = varios(new THREE.BoxGeometry(RAIO.cubo * 1.8, 1.2, RAIO.cubo * 1.6).translate(0, 0.6, 0), cor('#4d5562'), 60);
+  const cubos = varios(new THREE.BoxGeometry(RAIO.cubo * 1.8, 1.2, RAIO.cubo * 1.6).translate(0, 0.6, 0), cor('#4d5562'), 120);
+
+  const estrelas = varios(new THREE.OctahedronGeometry(0.42).translate(0, 0.9, 0), cor('#ffc400'), 24);
 
   // boneco de blocos: em pé numa prancha ou sentado num papelão
   const boneco = new THREE.Group(), corpo = new THREE.Group(); ladeira.add(boneco);
@@ -44,13 +46,15 @@ export async function criarMundo(tela) {
     for (let i = 0; i < 32; i++) por(riscos, i, 0, 0.03, 8 - i * 4 + d.dist % 4, aj.largura, 0.02, 0.35);
     for (let i = 0; i < 32; i++) for (const l of [0, 1]) por(postes, i * 2 + l, (l ? 1 : -1) * (aj.largura / 2 + 0.35), 0.4, 8 - i * 4 + d.dist % 4, 0.14, 0.8, 0.14);
     riscos.instanceMatrix.needsUpdate = postes.instanceMatrix.needsUpdate = true;
-    let nc = 0, nq = 0; atras = -Infinity;
-    if (!d.semObstaculos) for (let i = Math.max(0, Math.floor((d.dist - 2 - 40) / aj.espaco)); ; i++) {
+    let nc = 0, nq = 0, ne = 0; atras = -Infinity;
+    if (!d.semObstaculos) for (let i = primeiraDesde(d, aj, d.dist - 2); ; i++) {
       const f = fileira(d, aj, i), z = d.dist - f.z; if (z < -VISAO) break; if (z > 1.2) continue;             // já passou: sumir, senão tapa o boneco
-      for (const o of f.itens) { atras = Math.max(atras, z); M.makeTranslation(o.x, 0, z); if (o.tipo === 'cone') { if (nc < 60) cones.setMatrixAt(nc++, M); } else if (nq < 60) cubos.setMatrixAt(nq++, M); }
+      if (f.estrela && z < 0 && ne < 24) estrelas.setMatrixAt(ne++, M.makeRotationY(d.t * 3).setPosition(f.passagem, 0, z));
+      for (const o of f.itens) { atras = Math.max(atras, z); M.makeTranslation(o.x, 0, z); if (o.tipo === 'cone') { if (nc < 60) cones.setMatrixAt(nc++, M); } else if (nq < 120) cubos.setMatrixAt(nq++, M); }
     }
-    while (nc < 60) cones.setMatrixAt(nc++, sumir); while (nq < 60) cubos.setMatrixAt(nq++, sumir);
-    cones.instanceMatrix.needsUpdate = cubos.instanceMatrix.needsUpdate = true;
+    while (nc < 60) cones.setMatrixAt(nc++, sumir); while (nq < 120) cubos.setMatrixAt(nq++, sumir);
+    while (ne < 24) estrelas.setMatrixAt(ne++, sumir);
+    estrelas.instanceMatrix.needsUpdate = cones.instanceMatrix.needsUpdate = cubos.instanceMatrix.needsUpdate = true;
     // o boneco inclina para onde vai; na batida, balança
     const curva = d.vx / aj.lateral, tonto = d.t < d.livreAte && d.batidas ? Math.sin(d.t * 28) * 0.22 * (d.livreAte - d.t) : 0;
     boneco.position.x = d.x; corpo.rotation.set(0, -curva * 0.35, -curva * 0.38 + tonto); tronco.rotation.z = -dir * 0.18;

@@ -1,12 +1,12 @@
-/* Descida 3D: protótipo, camada 1 (caixa cinza). Um aparelho só: lê o corpo e desenha. Ficha: FICHA.md.
+/* Descida 3D: protótipo, camadas 1 e 2 (caixa cinza). Um aparelho só: lê o corpo e desenha. Fichas: FICHA.md e FICHA-CAMADA-2.md.
    A imagem da câmera não é gravada nem enviada; o relatório tem só números. */
 import * as L from './leitura.js';
-import { PADRAO, FAIXAS, criarDescida, passo, medidor, escolherModo } from './regras.js';
+import { PADRAO, FAIXAS, PARTIDA, criarDescida, passo, multiplicador, valeRecorde, medidor, escolherModo } from './regras.js';
 import { usarModo, modoAtual, contagem, contar, ficarSoCom, leitoresAbertos, resumoLeitura, zerarLeituras } from './modos.js';
 import { criarMundo } from './cena.js';
 
 const $ = (id) => document.getElementById(id);
-const GUARDA = 'descida3d-ajustes', GUARDA_MODO = 'descida3d-leitura';
+const GUARDA = 'descida3d-ajustes', GUARDA_MODO = 'descida3d-leitura', GUARDA_RECORDE = 'descida3d-recorde';
 const ler = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem armazenamento */ } };
 
@@ -26,36 +26,37 @@ function mostrarAjustes() {
 }
 function mudouAjuste(k) {
   guardar(GUARDA, aj); mostrarAjustes();
-  if (J.d && ['vel', 'largura', 'espaco', 'lateral'].includes(k)) { const v = J.d; J.d = criarDescida(aj, J.semente); J.d.semObstaculos = v.semObstaculos; J.d.batidas = v.batidas; J.metros += v.dist; }   // pista nova: a antiga podia ficar sem passagem
+  if (J.d && ['vel', 'largura', 'espaco', 'lateral'].includes(k)) recomecar();   // pista nova: a antiga podia ficar sem passagem
   if (mundo && J.d) mundo.atualizar(J.d, aj, 0, 0);
 }
 $('boneco-pe').onclick = () => { aj.boneco = 'pe'; mudouAjuste('boneco'); };
 $('boneco-sentado').onclick = () => { aj.boneco = 'sentado'; mudouAjuste('boneco'); };
-$('btPadrao').onclick = () => { Object.assign(aj, PADRAO); mudouAjuste('vel'); };
+$('btPadrao').onclick = () => { const igual = valeRecorde(aj); Object.assign(aj, PADRAO); mudouAjuste(igual ? 'camera' : 'vel'); };
 $('btAjustes').onclick = () => { J.ajustando = true; mostrarAjustes(); $('ajustes').classList.add('on'); };
 $('btFecharAjustes').onclick = () => { J.ajustando = false; $('ajustes').classList.remove('on'); };
 
 // ---------- a descida ----------
-const J = { rodando: false, modo: 'dedo', d: null, dir: 0, dedo: 0, teclas: { ArrowLeft: false, ArrowRight: false }, ajustando: false, medindo: false, metros: 0, tempo: 0, semValido: 0, quadrosJogo: 0, semente: 1, ant: 0, olhou: 0, vez: 0 };
-const M = medidor();
+const J = { rodando: false, modo: 'dedo', d: null, dir: 0, dedo: 0, teclas: { ArrowLeft: false, ArrowRight: false }, ajustando: false, medindo: false, contagem: 0, tempo: 0, semValido: 0, quadrosJogo: 0, semente: 1, ant: 0, olhou: 0, vez: 0 };
+const M = medidor(), CONTAGEM = 3;
 let mundo = null, saiDoLaco = null, API = null;
 function mostrar(id) { for (const t of document.querySelectorAll('.tela')) t.classList.toggle('on', t.id === id); }
 
 /** Começa uma sessão: a anterior deixa de valer. Devolve a conferência que lança erro quando esta já foi cancelada. */
 function sessao() { const vez = ++J.vez; return () => { if (vez !== J.vez) throw new Error('cancelado'); }; }
-async function abrirMundo(modo, vale) {
+function recomecar() { J.d = criarDescida(aj, J.semente, true); J.contagem = CONTAGEM; }
+async function abrirMundo(modo, vale, partida) {
   const velha = $('mundo'), nova = velha.cloneNode(); velha.replaceWith(nova); nova.classList.add('on'); mostrar('');
   const m = await criarMundo(nova);
   try { vale(); } catch (e) { m.destruir(); throw e; }
   mundo = m; J.semente = Math.floor(Math.random() * 1e9);
-  Object.assign(J, { rodando: true, modo, d: criarDescida(aj, J.semente), dir: 0, dedo: 0, ajustando: false, medindo: false, metros: 0, tempo: 0, semValido: 0, quadrosJogo: 0, ant: 0, olhou: 0 });
-  M.zerar(); zerarLeituras(); $('barra').classList.add('on'); $('placa').classList.add('on'); $('btAjustes').hidden = false;
+  Object.assign(J, { rodando: true, modo, d: criarDescida(aj, J.semente, partida), contagem: partida ? CONTAGEM : 0, dir: 0, dedo: 0, ajustando: false, medindo: false, tempo: 0, semValido: 0, quadrosJogo: 0, ant: 0, olhou: 0 });
+  M.zerar(); zerarLeituras(); $('barra').classList.add('on'); $('placa').classList.add('on'); $('btAjustes').hidden = false; $('hud').classList.toggle('on', partida);
   saiDoLaco = mundo.aCadaQuadro(quadro);
 }
 function fecharMundo() {
   J.vez++; J.rodando = false; J.medindo = false; L.cancelar();
   if (saiDoLaco) { saiDoLaco(); saiDoLaco = null; } if (mundo) { mundo.destruir(); mundo = null; }
-  for (const id of ['mundo', 'barra', 'placa', 'aviso', 'ajustes']) $(id).classList.remove('on');
+  for (const id of ['mundo', 'barra', 'placa', 'aviso', 'ajustes', 'hud', 'contagem']) $(id).classList.remove('on');
   document.body.classList.remove('bateu');
 }
 /** Para tudo e volta ao início, com ou sem recado. */
@@ -74,10 +75,15 @@ function quadro() {
   if (parado) M.parar(); else {
     M.quadro(ms); J.tempo += passou; J.quadrosJogo++; if (J.modo === 'corpo' && !L.corpo.valido) J.semValido++;
     J.dir = direcao(ms / 1000);
-    const ev = passo(J.d, aj, J.dir, dt);
+    let ev = [];
+    if (J.contagem > 0) { const n = Math.ceil(J.contagem); J.contagem -= dt; const m = Math.ceil(J.contagem); if (m !== n) L.apito(m > 0 ? 440 : 880, 0.15); } else ev = passo(J.d, aj, J.dir, dt);
+    if (ev.includes('estrela')) L.apito(1175, 0.12);
+    if (ev.includes('limpa') && J.d.sequencia % 5 === 0 && J.d.sequencia <= 15) L.apito(784, 0.2, 'triangle');   // o multiplicador subiu
+    if (ev.includes('fim')) { terminar(); return; }
     if (ev.includes('bateu')) { L.apito(140, 0.3, 'sawtooth'); document.body.classList.add('bateu'); setTimeout(() => document.body.classList.remove('bateu'), 250); }
   }
   mundo.atualizar(J.d, aj, J.dir, dt);
+  if (J.d.partida) placar();
   if (!J.medindo) aviso(semPessoa ? 'Volte para a frente da câmera' : '');
   if (ms - J.olhou > 1000) {                                                // uma vez por segundo: a placa e a nitidez
     J.olhou = ms;
@@ -86,6 +92,11 @@ function quadro() {
     $('placa').textContent = r.quadros.toFixed(0) + ' quadros/s' + (J.modo === 'corpo' ? ' · ' + L.porSegundo().toFixed(0) + ' leituras/s' + (L.corpo.valido || J.medindo ? '' : ' · não te vejo bem: ' + L.corpo.motivo) : '');
     if (!J.medindo && !parado && J.tempo > 3 && r.quadros < 28) mundo.nitidez(mundo.nivel + 1);
   }
+}
+const escrever = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; }, milhar = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
+function placar() {
+  escrever('hudTempo', Math.ceil(Math.max(0, PARTIDA - J.d.t)) + 's'); escrever('hudPontos', milhar(J.d.pontos)); escrever('hudVezes', 'x' + multiplicador(J.d.sequencia));
+  escrever('contagem', J.contagem > 0 ? String(Math.ceil(J.contagem)) : ''); $('contagem').classList.toggle('on', J.contagem > 0);
 }
 function aviso(t) { if ($('aviso').textContent !== t) $('aviso').textContent = t; $('aviso').classList.toggle('on', !!t); }
 
@@ -100,14 +111,14 @@ async function jogar(modo) {
       L.video.classList.remove('ver'); mostrar('posicao'); $('posTitulo').textContent = 'Carregando…'; $('posTexto').textContent = 'Permita o uso da câmera. Na primeira vez demora alguns segundos.';
       await L.abrirCamera(vale); await usarModo(jeito(), vale); await L.prepararCorpo(); vale();
     }
-    await abrirMundo(modo, vale);
+    await abrirMundo(modo, vale, true);
   } catch (e) { falhou(e, vale); }
 }
 async function medir() {
   const vale = sessao(), med = {}, espera = async (s) => { await new Promise((ok) => setTimeout(ok, s * 1000)); vale(); }; $('erroInicio').textContent = ''; resultado = null;
   try {
     mostrar('posicao'); $('posTitulo').textContent = 'Ligando a câmera…'; $('posTexto').textContent = 'Permita o uso da câmera. Depois fique em pé na frente do celular: o boneco desce sozinho.';
-    await L.abrirCamera(vale); await usarModo('desenho', vale); L.comecarLeitura(); await abrirMundo('corpo', vale); J.medindo = true; $('btAjustes').hidden = true;
+    await L.abrirCamera(vale); await usarModo('desenho', vale); L.comecarLeitura(); await abrirMundo('corpo', vale, false); J.medindo = true; $('btAjustes').hidden = true;
     let n = 0;
     for (const m of ['desenho', 'junto', 'junto15', 'separada', 'separadaCPU']) {
       aviso('Medindo ' + (++n) + ' de 5: preparando'); const ficou = await usarModo(m, vale);
@@ -122,11 +133,26 @@ async function medir() {
     fecharMundo(); L.soltarCamera(); ficarSoCom(melhor); L.apito(1047, 0.3); relatorio();
   } catch (e) { falhou(e, vale); }
 }
+// ---------- fim da partida e recorde ----------
+function recordes() { const r = ler(GUARDA_RECORDE) || {}, ok = {}; for (const k of ['corpo', 'dedo']) if (Number.isFinite(r[k]) && r[k] > 0) ok[k] = r[k]; return ok; }
+function mostrarRecordes() { const r = recordes(); $('recordes').textContent = [r.corpo && '🤸 ' + milhar(r.corpo), r.dedo && '👆 ' + milhar(r.dedo)].filter(Boolean).join(' · '); $('recordes').hidden = !r.corpo && !r.dedo; }
+function terminar() {
+  const d = J.d, modo = J.modo, r = recordes(), antes = r[modo] || 0, vale = valeRecorde(aj), novo = vale && d.pontos > antes;
+  guardarNumeros(); fecharMundo(); L.soltarCamera(); L.apito(novo ? 1319 : 988, 0.5);
+  if (novo) guardar(GUARDA_RECORDE, { ...r, [modo]: d.pontos });
+  mostrarRecordes();
+  $('fimPontos').textContent = milhar(d.pontos);
+  $('fimRecorde').textContent = !vale ? 'Com a pista mudada nos ajustes, o recorde não vale.' : novo ? '🏆 Novo recorde!' : 'Seu recorde: ' + milhar(antes);
+  $('fimDetalhes').textContent = '⭐ ' + d.estrelas + ' estrelas · ' + d.limpas + ' fileiras limpas · maior sequência ' + d.melhorSequencia + ' · ' + d.batidas + (d.batidas === 1 ? ' batida' : ' batidas');
+  $('btDeNovo').onclick = () => jogar(modo); mostrar('fim');
+}
 function sair() {
   if (!J.rodando) return;
   if (J.medindo) { pararTudo(); ficarSoCom(jeito()); return; }
-  resultado = { descida: { modo: J.modo, leitura: J.modo === 'corpo' ? modoAtual() : null, segundos: Math.round(J.tempo), metros: Math.round(J.metros + J.d.dist), batidas: J.d.batidas, ...M.resumo(), ...(J.modo === 'corpo' ? resumoLeitura(J.tempo) : {}), semTeVerPct: Math.round(100 * J.semValido / Math.max(1, J.quadrosJogo)), nitidez: mundo.nivel } };
-  fecharMundo(); L.soltarCamera(); relatorio();
+  guardarNumeros(); fecharMundo(); L.soltarCamera(); relatorio();
+}
+function guardarNumeros() {
+  resultado = { descida: { modo: J.modo, leitura: J.modo === 'corpo' ? modoAtual() : null, segundos: Math.round(J.d.t), metros: Math.round(J.d.dist), pontos: J.d.pontos, estrelas: J.d.estrelas, limpas: J.d.limpas, melhorSequencia: J.d.melhorSequencia, batidas: J.d.batidas, terminou: J.d.acabou, ...M.resumo(), ...(J.modo === 'corpo' ? resumoLeitura(J.tempo) : {}), semTeVerPct: Math.round(100 * J.semValido / Math.max(1, J.quadrosJogo)), nitidez: mundo.nivel } };
 }
 function relatorio() {
   const linhas = [], r = resultado;
@@ -136,7 +162,7 @@ function relatorio() {
   } else {
     const d = r.descida; linhas.push(['Quadros por segundo (meta: 30)', d.quadros, d.quadros >= 29.5], ['Quadros que engasgaram', d.engasgos + ' %', d.engasgos <= 3]);
     if (d.modo === 'corpo') linhas.push(['Leituras por segundo (meta: 15)', d.leituras, d.leituras >= 14.5], ['Tempo sem te ver bem', d.semTeVerPct + ' %', d.semTeVerPct <= 5]);
-    linhas.push(['Desceu', d.metros + ' m em ' + d.segundos + ' s', true], ['Batidas', d.batidas, true]);
+    linhas.push(['Desceu', d.metros + ' m em ' + d.segundos + ' s', true], ['Pontos', milhar(d.pontos), true], ['Batidas', d.batidas, true]);
   }
   $('relTabela').innerHTML = ''; for (const [a, b, ok] of linhas) { const tr = $('relTabela').insertRow(); tr.insertCell().textContent = a; const c = tr.insertCell(); c.textContent = b; c.className = ok ? 'ok' : 'ruim'; }
   $('relTexto').value = JSON.stringify({ ...L.INFO, jogo: 'descida-3d', quando: new Date().toISOString(), ...r, ajustes: aj, limites: L.LIM });
@@ -154,7 +180,8 @@ function falhou(e, vale) {
 $('versao').textContent = L.VERSAO;
 $('btCorpo').onclick = () => jogar('corpo'); $('btDedo').onclick = () => jogar('dedo'); $('btMedir').onclick = medir; $('sair').onclick = sair;
 $('btCancelar').onclick = () => pararTudo();
-$('btRelInicio').onclick = () => mostrar('inicio');
+$('btRelInicio').onclick = $('btFimInicio').onclick = () => mostrar('inicio');
+$('btFimNumeros').onclick = relatorio; mostrarRecordes();
 $('btCopiar').onclick = async () => { const t = $('relTexto'); try { await navigator.clipboard.writeText(t.value); } catch (e) { t.select(); document.execCommand('copy'); } $('btCopiar').textContent = '✔ Copiado'; setTimeout(() => { $('btCopiar').textContent = '📋 Copiar os números'; }, 2000); };
 const dedoEm = (ev) => { const m = innerWidth * 0.15; J.dedo = Math.max(-1, Math.min(1, ((ev.clientX - m) / (innerWidth - 2 * m)) * 2 - 1)); };
 addEventListener('pointerdown', (ev) => { if (J.rodando && ev.target.id === 'mundo') dedoEm(ev); });
