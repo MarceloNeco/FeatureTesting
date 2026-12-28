@@ -1,25 +1,25 @@
-# Descida 3D: protótipo, camada 1 (caixa cinza)
+# Descida 3D: protótipo, camadas 1 e 2 (caixa cinza)
 
-Descida sem fim controlada pela inclinação do corpo, num celular só. Só formas simples: serve para acertar a câmera, a
-velocidade, a largura da pista e o controle, e para medir se o 3D e a leitura do corpo cabem juntos. Regras: `FICHA.md`.
+Descida em 3D controlada pela inclinação do corpo, num celular só. A camada 1 acertou o controle; a camada 2 fez dela um jogo:
+60 segundos, pontos, estrelas, multiplicador, dificuldade crescente, fim e recorde. Ainda só formas simples. Regras: `FICHA.md`
+(camada 1) e `FICHA-CAMADA-2.md`.
 
 Endereço: `https://solverone.com.br/FeatureTesting/descida-3d/`
 
 ## Como testar (5 minutos)
 
 1. Abra o endereço no Chrome do celular. Apoie o celular em pé, a uns 2 metros, na altura da cintura.
-2. Toque em **1. Medir a velocidade**, permita a câmera e fique em pé na frente. O boneco desce sozinho por 1 minuto.
-3. Toque em **Copiar os números** e cole na conversa.
-4. Toque em **2. Descer com o corpo**, fique parado até o apito e incline para desviar.
-5. Toque em **⚙ Ajustes** para mudar velocidade, pista, câmera, força e o boneco (em pé ou sentado). Desça de novo.
-6. Toque em **✕ Sair** e copie os números outra vez: eles levam os ajustes que você escolheu.
+2. Toque em **Descer com o corpo**, fique parado até o apito. Vem a contagem 3, 2, 1.
+3. Incline para desviar e pegar as estrelas amarelas: elas ficam na passagem livre. São 60 segundos.
+4. No fim, veja os pontos e toque em **Jogar de novo**. Tente passar do recorde.
+5. Toque em **Ver os números**, depois em **Copiar os números**, e cole na conversa.
 
 ## Arquivos
 
 | Arquivo | O que faz |
 |---|---|
-| `regras.js` | A descida sem tela: direção, batida, fileiras sempre com passagem, medidor de quadros |
-| `leitura.js` | A leitura do corpo, cópia idêntica do `../camtv-inclina/jogo.js` (um teste compara) |
+| `regras.js` | A descida sem tela: direção, batida, fileiras sempre com passagem, pontos, dificuldade, fim, medidor de quadros |
+| `leitura.js` | A leitura do corpo, cópia do `../camtv-inclina/jogo.js`, igual menos a direção cheia, que aqui é 13° (um teste compara) |
 | `modos.js` | Os jeitos de ler: junto do desenho, até 15 por segundo, em fila separada, em fila separada no processador |
 | `cena.js` | O desenho, sobre o módulo `cena3d` do Motor PIXEL (`/motor-pixel/1.0/`, Three.js sem CDN) |
 | `jogo.js`, `index.html` | Telas, ajustes, dedo, teclado, medição e relatório |
@@ -42,9 +42,23 @@ fora do site, inclusive na fila separada. O relatório tem só números. Os ajus
 
 Não vale para celular: lá a placa e o processador são outros. Por isso a página mede.
 
+## Medido no celular do dono (Android, 28/Dez/2026, camada 1)
+
+60 quadros por segundo sem engasgo, 11,4 leituras por segundo (separada, no processador), 0 % do tempo sem ver o corpo.
+
+## Equilíbrio da partida (60 pistas simuladas, sem gente de verdade)
+
+| Quem joga | Pontos, em média | Batidas |
+|---|---|---|
+| Perfeito | 2.121 | 0 |
+| Gente (0,25 s de atraso, erra um pouco) | 1.095 | 2,7 |
+| Quem demora 0,5 s e erra mais | 399 | 9,2 |
+| Parado | 252 | 13,7 |
+| Encostado na borda | 126 | 10,8 |
+
 ## Não testado
 
-Celular de verdade (quadros, tela apagada de verdade, calor, bateria), iPhone, criança, pessoa de lado, gente passando atrás, sala escura.
+A camada 2 em celular de verdade, tela apagada de verdade, calor, bateria, iPhone, criança, pessoa de lado, gente passando atrás, sala escura.
 
 ## Limite conhecido
 
