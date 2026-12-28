@@ -15,8 +15,8 @@ corpo cabem juntos a 30 quadros por segundo.
   boneco em pé ou sentado. Ficam no aparelho. Abrir os ajustes pausa.
 - **RN-6** Quatro jeitos de ler: junto do desenho sem limite, junto com até 15 leituras por segundo, separado (outra fila, na
   placa de vídeo) e separado no processador (não disputa a placa com o desenho). Cada um aquece até a leitura engrenar.
-  "Medir a velocidade" compara os quatro com o desenho sozinho, mostra os números e guarda o melhor. Sem medição, vale o separado.
-  Se o separado não abrir, usa o junto com 15.
+  "Medir a velocidade" compara os quatro com o desenho sozinho, mostra os números e guarda o melhor. Sem medição, vale o separado no
+  processador (o melhor no laboratório). Se o separado não abrir, usa o junto com 15.
 - **RN-7** Abaixo de 28 quadros por segundo, a nitidez cai um degrau. Na medição ela fica fixa, para comparar igual com igual.
 - **RN-8** Sem ver a pessoa por 5 s, pausa. Câmera negada ou ausente: aviso claro e jogo com o dedo ou o teclado.
 - **RN-9** Imagem da câmera não é gravada nem enviada; nenhuma conexão para fora do site. O relatório só tem números.
