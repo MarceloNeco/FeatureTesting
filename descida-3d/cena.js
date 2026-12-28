@@ -191,7 +191,7 @@ export async function criarMundo(tela, qual = 'sitio') {
   // ---------- cada quadro ----------
   let nivel = 1, ralo = false, aspecto = 0, camX = 0, camY = 0, atras = -Infinity, tempo = 0;
   const olho = new THREE.Vector3(), alvo = new THREE.Vector3();
-  const nitidez = (n) => { nivel = Math.max(0, Math.min(NITIDEZ.length - 1, n)); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, NITIDEZ[nivel])); sol.castShadow = nivel < 2 && !c.leve; capim.instanceCount = nivel > 3 ? 0 : nivel < 2 && !c.leve ? TOUCEIRAS : TOUCEIRAS / 2; ralo = nivel > 3; altas.visible = !ralo; vida.nivel(ralo); if (filme) { filme.ligar(nivel < 3); uso.uFino.value = nivel < 3 ? 1 : 0; scene.environment = nivel < 3 ? luzDoCeu.texture : null; doCeu.intensity = tema.luz[2] * (nivel < 3 ? 1 : 1.9); } };
+  const nitidez = (n) => { nivel = Math.max(0, Math.min(NITIDEZ.length - 1, n)); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, NITIDEZ[nivel])); sol.castShadow = nivel < 2 && !c.leve; capim.instanceCount = nivel > 3 ? 0 : nivel < 2 && !c.leve ? TOUCEIRAS : TOUCEIRAS / 2; ralo = nivel > 3; altas.visible = !ralo; vida.nivel(ralo); if (filme) { const fino = nivel < 3 && !c.leve && filme.pode; filme.ligar(fino); uso.uFino.value = fino ? 1 : 0; scene.environment = fino ? luzDoCeu.texture : null; doCeu.intensity = tema.luz[2] * (fino ? 1 : 1.9); } };
   nitidez(1);
 
   function atualizar(d, aj, dir, dt) {

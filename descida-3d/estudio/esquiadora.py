@@ -1,6 +1,6 @@
 """A menina de esqui, em duas versões: uma escultura de milhões de pontos e o modelo leve do jogo, que recebe o detalhe dela em textura (Blender).
 Rodar da pasta descida-3d: python estudio/esquiadora.py [passo fino, 0.005]   (precisa de bpy, scikit-image, pillow e xatlas). Grava estudio/esquiadora.json e neve/menina-*.webp
-Ossos iguais aos de esqui.mjs. Frente = -z, y para cima, metros."""
+Os nomes dos ossos são os que o esqui.js e o cena.js usam. Frente = -z, y para cima, metros."""
 import bpy, json, sys, math, os
 import numpy as np
 from skimage.measure import marching_cubes

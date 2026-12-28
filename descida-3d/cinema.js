@@ -57,7 +57,8 @@ export function cinema({ THREE, renderer, scene, camera }) {
     junta.uniforms.t.value = cheio.texture; junta.uniforms.g.value = a.texture; junta.uniforms.g2.value = a2.texture; passar(junta, null); info.autoReset = auto; info.render.calls = n[0]; info.render.triangles = n[1];
   };
   // sem o tratamento, a conta de cor é a do próprio three.js
-  return { get ligado() { return ligado; }, ligar(v) { ligado = v; renderer.toneMapping = v ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.76; }, velocidade(v) { junta.uniforms.vel.value += (v - junta.uniforms.vel.value) * 0.1; }, destruir() { for (const x of [cheio, a, b, a2, b2, claro, borra, junta, tela.geometry]) x.dispose(); } };
+  const tem = (n) => !!renderer.getContext().getExtension(n), pode = tem('EXT_color_buffer_float') || tem('EXT_color_buffer_half_float');   // sem isto a placa não guarda a imagem do tratamento
+  return { pode, get ligado() { return ligado; }, ligar(v) { ligado = v; renderer.toneMapping = v ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.76; }, velocidade(v) { junta.uniforms.vel.value += (v - junta.uniforms.vel.value) * 0.1; }, destruir() { for (const x of [cheio, a, b, a2, b2, claro, borra, junta, tela.geometry]) x.dispose(); } };
 }
 
 /** A menina: a cor, o relevo e o quanto cada parte é lisa vêm da escultura fina (estudio/esquiadora.py), guardados em duas imagens. */

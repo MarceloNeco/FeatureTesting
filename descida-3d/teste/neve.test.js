@@ -48,7 +48,7 @@ test('CA-83: na neve se joga bola de neve; na grama, tomate', async () => {
 });
 test('CA-84: poucos desenhos e triângulos no trecho mais cheio da neve', async () => {
   const p = await neve(); await comeca(p); let maior = [0, 0];
-  for (const m of [120, 420, 560, 700, 820]) { await p.evaluate((x) => { Descida.J.d.dist = x; Descida.J.d.livreAte = 1e9; Descida.nitidez(1); }, m); await p.waitForFunction((x) => { if (Descida.enfeites().sombra) return Descida.J.d.dist > x + 0.5; Descida.nitidez(1); Descida.J.d.dist = x; return false; }, m, { polling: 'raf' }); const r = await p.evaluate(() => [Descida.desenhos(), Descida.triangulos()]); maior = maior.map((v, i) => Math.max(v, r[i])); }
+  for (const m of [60, 120, 240, 420, 560, 700, 820, 960]) { await p.evaluate((x) => { Descida.J.d.dist = x; Descida.J.d.livreAte = 1e9; Descida.nitidez(1); }, m); await p.waitForFunction((x) => { if (Descida.enfeites().sombra) return Descida.J.d.dist > x + 0.5; Descida.nitidez(1); Descida.J.d.dist = x; return false; }, m, { polling: 'raf' }); const r = await p.evaluate(() => [Descida.desenhos(), Descida.triangulos()]); maior = maior.map((v, i) => Math.max(v, r[i])); }
   assert.ok(maior[0] < 40 && maior[1] < 300000, JSON.stringify(maior)); console.log('desenhos e triângulos na neve:', maior.join(' e ')); await p.context().close();
 });
 test('CA-85: só o cenário escolhido é baixado', async () => {

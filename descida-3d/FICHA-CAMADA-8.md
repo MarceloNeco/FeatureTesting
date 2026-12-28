@@ -18,8 +18,9 @@ verdade fotografada em panorama. Nada de fora, nenhum crédito gasto, tudo refei
 
 ## Critérios de aceite
 - **CA-96** Dado o jogo na neve, quando abre, então a menina tem as duas imagens (cor e relevo) e o modelo não está do avesso (volume positivo).
-- **CA-97** Dada a descida, quando medida em 8 pontos, então há menos de 40 desenhos e até 300 mil triângulos.
+- **CA-97** Dada a descida, quando medida em 8 pontos, então a cena tem menos de 40 desenhos (fora as 6 passadas do tratamento, que são um retângulo cada) e até 300 mil triângulos.
 - **CA-98** Dado o aparelho lento, quando a nitidez cai para o nível 3 ou mais, então o tratamento da imagem desliga e a cena continua desenhada, sem tela preta.
+- **CA-98b** Dado o aparelho que o motor já conhece como fraco, ou sem o recurso da placa de vídeo que o tratamento usa, então ele nem começa ligado.
 - **CA-99** Dado o sítio, quando abre, então nada do acabamento novo é baixado nem ligado.
 - **CA-100** Dada a pista larga e a estreita, quando desce 600 metros, então nenhuma árvore nasce dentro da pista nem no caminho das cadeirinhas.
 - **CA-101** Dada a imagem da pista, quando medida, então a neve não estoura em branco (menos de 5 % dos pontos no máximo) nem fica cinza (claridade média acima de 60 %).
