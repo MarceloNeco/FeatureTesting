@@ -1,7 +1,7 @@
 /* Descida 3D: o cenário, sobre a cena pronta do Motor PIXEL. Fichas: FICHA-CAMADA-3.md (sítio) e FICHA-CAMADA-5.md (neve); o que muda de um para o outro está em temas.js.
    A ladeira inteira mora no grupo "ladeira", inclinado; dentro dele, descer é ir para -z. A menina não sai do lugar: o mundo passa por ela.
    Os modelos vêm prontos da pasta do cenário (feitos em estudio/); aqui só se põe cada coisa no lugar. */
-import { Motor } from '../../motor-pixel/1.0/motor.js';
+import { abrirCena3d } from './motor.js';
 import { VAO, fileira, primeiraDesde } from './regras.js';
 import { fazerVida } from './vida.js';
 import { abrirModelos } from './modelos.js';
@@ -16,7 +16,7 @@ const prontos = {};                                                       // cad
 function baixar(THREE, qual) {
   const AQUI = new URL(`./${qual}/`, import.meta.url).href;
   const imagem = (n) => new THREE.TextureLoader().loadAsync(AQUI + n).then((t) => { t.colorSpace = THREE.SRGBColorSpace; return t; }, () => { throw new Error('o cenário não chegou'); });
-  if (!prontos[qual]) { prontos[qual] = Promise.all([abrirModelos(AQUI + 'modelos.bin'), imagem(TEMAS[qual].textura), imagem('mata.webp'), imagem('morros.webp'), imagem('nuvens.webp'), ...(TEMAS[qual].vivo ? [imagem('menina-cor.webp'), imagem('menina-relevo.webp')] : [])]); prontos[qual].catch(() => { delete prontos[qual]; }); }
+  if (!prontos[qual]) { prontos[qual] = Promise.all([abrirModelos(THREE, AQUI + 'modelos.bin'), imagem(TEMAS[qual].textura), imagem('mata.webp'), imagem('morros.webp'), imagem('nuvens.webp'), ...(TEMAS[qual].vivo ? [imagem('menina-cor.webp'), imagem('menina-relevo.webp')] : [])]); prontos[qual].catch(() => { delete prontos[qual]; }); }
   return prontos[qual];
 }
 const sorteio = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -29,10 +29,10 @@ float nuvem(float x, float s){ return smoothstep(.15, .95, sin(x * .055 + s * .0
 float altura(float x, float s){ float a = abs(x) - uLarg * .5 - 1.3; return a <= 0. ? 0. : smoothstep(0., 1., a / 9.) * (1.3 + .9 * sin(s * ${TAU / 48} + (x > 0. ? 2. : 0.)) + .5 * sin(s * ${TAU / 24} + x * .3)) + a * .05; }`;
 
 /** Baixa tudo o que o cenário precisa. Chamado já na entrada, para a partida abrir na hora. */
-export async function preparar(qual = 'sitio') { const { cena3d } = await Motor.usar('cena3d'); return baixar(cena3d.THREE, qual); }
+export async function preparar(qual = 'sitio') { const cena3d = await abrirCena3d(); return baixar(cena3d.THREE, qual); }
 
 export async function criarMundo(tela, qual = 'sitio') {
-  const tema = TEMAS[qual], { cena3d } = await Motor.usar('cena3d'), [G, grama, mata, morros, nuvens, corMenina, relevoMenina] = await baixar(cena3d.THREE, qual);
+  const tema = TEMAS[qual], cena3d = await abrirCena3d(), [G, grama, mata, morros, nuvens, corMenina, relevoMenina] = await baixar(cena3d.THREE, qual);
   const c = cena3d.criarCena(tela, { fundo: tema.fundo, neblina: [tema.neblina, VISAO + 12], sombra: true }), { THREE, scene, camera, renderer, sol } = c;
   renderer.shadowMap.type = THREE.PCFShadowMap; scene.fog.color.set(tema.bruma); camera.near = 0.2; camera.far = 170;
   let doCeu; scene.traverse((o) => { if (o.isHemisphereLight) { doCeu = o; o.color.set(tema.luz[0]); o.groundColor.set(tema.luz[1]); o.intensity = tema.luz[2]; } });
