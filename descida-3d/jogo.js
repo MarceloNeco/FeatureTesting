@@ -31,7 +31,7 @@ function mudouAjuste(k) {
 }
 $('boneco-pe').onclick = () => { aj.boneco = 'pe'; mudouAjuste('boneco'); };
 $('boneco-sentado').onclick = () => { aj.boneco = 'sentado'; mudouAjuste('boneco'); };
-$('btPadrao').onclick = () => { Object.assign(aj, PADRAO); mudouAjuste('vel'); };
+$('btPadrao').onclick = () => { const igual = valeRecorde(aj); Object.assign(aj, PADRAO); mudouAjuste(igual ? 'camera' : 'vel'); };
 $('btAjustes').onclick = () => { J.ajustando = true; mostrarAjustes(); $('ajustes').classList.add('on'); };
 $('btFecharAjustes').onclick = () => { J.ajustando = false; $('ajustes').classList.remove('on'); };
 

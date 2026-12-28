@@ -35,14 +35,16 @@ export function fileira(d, aj, i) {
     const itens = [], muro = d.partida && z > DIFICIL_EM / 2 && n % 4 === 0;
     const livre = (x, tipo) => Math.abs(x) <= aj.largura / 2 && Math.abs(x - passagem) >= min(tipo);
     const por = (x, tipo) => { if (livre(x, tipo) && itens.every((o) => Math.abs(o.x - x) > 1.5)) itens.push({ x, tipo }); };
-    if (muro) { for (let x = RAIO.cubo - aj.largura / 2; x <= aj.largura / 2 - RAIO.cubo + 1e-9; x += 1.45) if (livre(x, 'cubo')) itens.push({ x, tipo: 'cubo' }); }
+    if (muro) {                                                          // de borda a borda, sem fresta: a única abertura é a passagem
+      const meio = aj.largura / 2 - RAIO.cubo, blocos = Math.ceil(2 * meio / 1.45);
+      for (let j = 0; j <= blocos; j++) { const x = -meio + 2 * meio * j / blocos; if (livre(x, 'cubo')) itens.push({ x, tipo: 'cubo' }); }
+    }
     else {
       por(antes, 'cubo'); por(antes, 'cone');
-      if (d.partida) por(r() < 0.5 ? -lim : lim, 'cone');                 // ninguém passa a partida encostado na borda
       for (let j = d.partida ? 1 + Math.round(3 * k) : 3; j > 0; j--) por((r() * 2 - 1) * aj.largura / 2, r() < 0.5 ? 'cone' : 'cubo');
     }
     if (!itens.length) por(passagem > 0 ? passagem - min('cone') : passagem + min('cone'), 'cone');
-    d.filas.push({ z, passagem, itens, muro, estrela: d.partida && r() < 0.67, bateu: false });
+    d.filas.push({ z, passagem, itens, muro, estrela: d.partida && r() < 0.67 });
   }
   return d.filas[i];
 }
@@ -67,7 +69,7 @@ export function passo(d, aj, dir, dt) {
       const r = RAIO.boneco + RAIO[o.tipo], z = d.filas[i].z;
       if (z + r < antes || z - r > d.dist) continue;                       // passou longe, na descida
       const k = em(z), x = xAntes + (d.x - xAntes) * k, dz = z - (antes + (d.dist - antes) * k);
-      if ((x - o.x) ** 2 + dz * dz < r * r) { d.vel = aj.vel * 0.35; d.livreAte = d.t + SEM_BATER; d.batidas++; d.sequencia = 0; d.filas[i].bateu = true; eventos.push('bateu'); break procura; }
+      if ((x - o.x) ** 2 + dz * dz < r * r) { d.vel = aj.vel * 0.35; d.livreAte = d.t + SEM_BATER; d.batidas++; d.sequencia = 0; eventos.push('bateu'); break procura; }
     }
   }
   if (d.partida) pontuar(d, aj, eventos, antes, (z) => xAntes + (d.x - xAntes) * em(z));
@@ -79,9 +81,9 @@ function pontuar(d, aj, eventos, antes, xEm) {
     for (let i = primeiraDesde(d, aj, antes); fileira(d, aj, i).z < d.dist; i++) {
       const f = d.filas[i]; if (f.estrela && d.t >= d.livreAte && Math.abs(xEm(f.z) - f.passagem) < 0.9) { f.estrela = false; d.estrelas++; ganha('estrela'); }
     }
-    // a fileira só conta depois que o boneco saiu inteiro dela
+    // na proteção depois da batida nada conta, e ela dura mais do que sair da fileira batida; a fileira só conta depois que o boneco saiu inteiro dela
     for (; fileira(d, aj, d.proxima).z < d.dist - 1.2; d.proxima++) {
-      if (d.filas[d.proxima].bateu || d.t < d.livreAte) continue;
+      if (d.t < d.livreAte) continue;
       ganha('limpa'); d.limpas++; d.sequencia++; d.melhorSequencia = Math.max(d.melhorSequencia, d.sequencia);
     }
   }

@@ -50,11 +50,11 @@ Não vale para celular: lá a placa e o processador são outros. Por isso a pág
 
 | Quem joga | Pontos, em média | Batidas |
 |---|---|---|
-| Perfeito | 2.121 | 0 |
-| Gente (0,25 s de atraso, erra um pouco) | 1.095 | 2,7 |
-| Quem demora 0,5 s e erra mais | 399 | 9,2 |
-| Parado | 252 | 13,7 |
-| Encostado na borda | 126 | 10,8 |
+| Perfeito | 2.110 | 0 |
+| Gente (0,25 s de atraso, erra um pouco) | 1.119 | 2,5 |
+| Quem demora 0,5 s e erra mais | 474 | 8,1 |
+| Parado | 244 | 13,7 |
+| Encostado na borda direita | 175 | 7,6 |
 
 ## Não testado
 
