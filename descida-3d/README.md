@@ -44,7 +44,11 @@ Não vale para celular: lá a placa e o processador são outros. Por isso a pág
 
 ## Não testado
 
-Celular de verdade (quadros, calor, bateria), iPhone, criança, pessoa de lado, gente passando atrás, sala escura.
+Celular de verdade (quadros, tela apagada de verdade, calor, bateria), iPhone, criança, pessoa de lado, gente passando atrás, sala escura.
+
+## Limite conhecido
+
+Na tela de posição aparece "pular e agachar ligados": o texto é do Inclina! e vem junto com a cópia. Aqui só vale inclinar.
 
 ## O que falta no Motor PIXEL (achado aqui, nada foi mudado lá)
 

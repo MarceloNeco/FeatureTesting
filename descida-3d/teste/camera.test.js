@@ -28,7 +28,7 @@ const ate = (p, f, arg, ms = 15000) => p.waitForFunction(f, arg, { timeout: ms }
 const dedoAbre = async (p) => { await p.click('#btDedo'); await ate(p, () => Descida.J.rodando && Descida.J.modo === 'dedo' && Descida.J.d.dist > 0.5, null, 3000); };
 // Uma pessoa em pé feita de números, para passar da calibração; depois volta o leitor de verdade.
 async function jogarComCorpo(p) {
-  await p.click('#btCorpo'); await ate(p, () => T.pedidos > 3, null, 30000);
+  const antes = await p.evaluate(() => T.pedidos); await p.click('#btCorpo'); await ate(p, (a) => T.pedidos > a + 3, antes, 30000);
   await p.evaluate(() => {
     const l = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 1 })), por = (i, x, y) => { l[i].x = x; l[i].y = y; };
     por(0, 0.5, 0.15); por(11, 0.58, 0.28); por(12, 0.42, 0.28); por(23, 0.55, 0.52); por(24, 0.45, 0.52); por(25, 0.55, 0.7); por(26, 0.45, 0.7); por(27, 0.55, 0.88); por(28, 0.45, 0.88);

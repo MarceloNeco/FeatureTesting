@@ -179,9 +179,28 @@ async function prepararCorpo() {
 
 // ---------- o jogo ----------
 // (fim da cópia) O jogo usa daqui para baixo.
-export { VERSAO, LIM, INFO, corpo, video, guia, ligarCamera, desligarCamera, ligarLeitor, comecarLeitura, prepararCorpo, ler, porSegundo, apito };
+export { VERSAO, LIM, INFO, corpo, video, guia, ligarLeitor, comecarLeitura, prepararCorpo, ler, porSegundo, apito };
 export const cancelar = () => { cancelado = true; };
-export const cameraLigada = () => !!fluxo;
+export const cameraLigada = () => !!fluxo && fluxo.getVideoTracks()[0].readyState === 'live';
+// O pedido de quadro sobrevive à câmera desligada e voltaria a rodar na sessão seguinte: guarda o número para cancelar.
+let pedido = 0;
+if (video.requestVideoFrameCallback) { const pedir = video.requestVideoFrameCallback.bind(video); video.requestVideoFrameCallback = (f) => (pedido = pedir(f)); }
+export function soltarCamera() { desligarCamera(); if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(pedido); }
+// Uma abertura de cada vez. Quem foi cancelado enquanto esperava a permissão solta a câmera assim que ela chega.
+let abrindo = Promise.resolve();
+export function abrirCamera(vale) {
+  const vez = abrindo.then(async () => {
+    vale();
+    try { await ligarCamera(); vale(); } catch (e) { soltarCamera(); vale(); throw e; }
+  });
+  abrindo = vez.catch(() => {});
+  return vez;
+}
+// Ao sair da página o navegador solta a trava de tela; ao voltar, pede de novo.
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !fluxo || !('wakeLock' in nv)) return;
+  try { const nova = await nv.wakeLock.request('screen'); if (fluxo) trava = nova; else nova.release(); } catch (e) { /* sem trava de tela */ }
+});
 /** Troca quem lê o corpo sem mexer na regra. Quem lê tem detectForVideo(video, ms); se lançar erro, aquele quadro é pulado. */
 export const trocarLeitor = (novo) => { leitor = novo; };
 export const leitorAtual = () => leitor;

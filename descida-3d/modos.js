@@ -9,7 +9,8 @@ const PULA = new Error('quadro pulado');
 const BIB = new URL('../camtv-fase0/libs/mediapipe-1.5.0/', location.href).href;
 const MODELO = new URL('../../kids/libs/mediapipe/pose_landmarker_lite.task', location.href).href;
 const filas = {};
-let real = null, ocupada = 0, modo = null, tempos = [], contadas = 0;
+const abrindo = {};                              // o que ainda está carregando: dois pedidos esperam o mesmo
+let real = null, atual = null, contando = true, ocupada = 0, modo = null, tempos = [], contadas = 0;
 
 // Nasce de um texto (blob) de propósito: assim herda a regra da página que barra conexão para fora.
 const CODIGO = `let L;
@@ -30,13 +31,15 @@ onmessage = async (e) => {
   d.imagem.close(); postMessage({ r, ms: performance.now() - a });
 };`;
 
-function anotar(ms) { contadas++; tempos.push(ms); if (tempos.length > 600) tempos.shift(); }
-async function abrirReal() {
-  if (real) return;
-  L.trocarLeitor(null); await L.ligarLeitor(); real = L.leitorAtual();
+/** Na pausa a câmera continua, mas a leitura não entra na conta. */
+export const contar = (sim) => { contando = sim; };
+function anotar(ms) { if (!contando) return; contadas++; tempos.push(ms); if (tempos.length > 600) tempos.shift(); }
+const umaVez = (k, f) => abrindo[k] || (abrindo[k] = f().finally(() => { delete abrindo[k]; }));
+async function carregarReal() {
+  L.trocarLeitor(null); const chega = L.ligarLeitor(); L.trocarLeitor(atual);   // ligarLeitor só carrega se não houver leitor
+  try { await chega; real = L.leitorAtual(); } finally { L.trocarLeitor(atual); }
 }
-function abrirFila(m) {
-  if (filas[m]) return Promise.resolve();
+function carregarFila(m) {
   return new Promise((ok, falha) => {
     if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') { falha(new Error('sem fila separada')); return; }
     const end = URL.createObjectURL(new Blob([CODIGO], { type: 'text/javascript' })), w = new Worker(end);
@@ -65,11 +68,13 @@ const separada = (m) => ({ detectForVideo(v, t) {
     throw PULA;                                  // a resposta chega depois, pela fila
   }
 });
-/** Liga um jeito de ler. Se a fila separada não abrir, fica o junto15. Devolve o que ficou valendo. */
-export async function usarModo(m) {
-  if (m === 'separada' || m === 'separadaCPU') { try { await abrirFila(m); } catch (e) { L.INFO.semFila = String(e.message || e).slice(0, 120); m = 'junto15'; } }
-  if (m === 'junto' || m === 'junto15') await abrirReal();
-  modo = m; ocupada = 0; tempos = []; contadas = 0; L.zerarContagem(); L.trocarLeitor(LEITORES[m]());
+/** Liga um jeito de ler. Se a fila separada não abrir, fica o junto15. Devolve o que ficou valendo.
+    vale() lança erro se a sessão que pediu já foi cancelada: aí nada muda. */
+export async function usarModo(m, vale) {
+  if (m === 'separada' || m === 'separadaCPU') { try { if (!filas[m]) await umaVez(m, () => carregarFila(m)); } catch (e) { L.INFO.semFila = String(e.message || e).slice(0, 120); m = 'junto15'; } }
+  if ((m === 'junto' || m === 'junto15') && !real) await umaVez('junto', carregarReal);
+  vale();
+  modo = m; contando = true; ocupada = 0; tempos = []; contadas = 0; L.zerarContagem(); atual = LEITORES[m](); L.trocarLeitor(atual);
   return m;
 }
 /** Depois da medição, solta da memória os leitores que não vão ser usados. */
