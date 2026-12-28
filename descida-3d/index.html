@@ -24,6 +24,7 @@ button:disabled{opacity:.45}
 #guia.ver{display:block}
 #posicao{justify-content:flex-end;background:transparent;z-index:2;pointer-events:none}
 #posicao>*{pointer-events:auto}
+#controle{justify-content:flex-end;z-index:2;background:linear-gradient(rgba(8,28,14,0) 30%,rgba(8,28,14,.85) 62%)}
 #faixa{background:rgba(11,16,38,.88);border-radius:18px;padding:12px 16px;margin-bottom:10px;max-width:520px}
 #faixa b{font-size:22px;display:block}
 textarea{width:min(560px,94vw);height:34vh;background:#060a1c;color:#bfe3ff;border:1px solid #33407e;border-radius:12px;padding:10px;font:12px/1.35 ui-monospace,monospace}
@@ -173,7 +174,8 @@ body[data-cenario=neve] #hud,body[data-cenario=neve] #contagem{text-shadow:0 2px
 
 <div id="controle" class="tela">
   <h2>✅ Ligado na TV</h2>
-  <p>Deixe o celular apoiado e olhe para a TV. Levante um braço para começar.</p>
+  <p>Deixe o celular apoiado e olhe para a TV. Quando ela te vir, começa sozinho. Para jogar de novo, levante um braço.</p>
+  <button id="btComecarTV" type="button">▶ Começar</button>
   <p id="controleAviso" role="status"></p>
   <div id="cenariosTV" role="group" aria-label="Cenário"><button type="button" class="sec" data-cenario="sitio">🌱 Papelão na grama</button><button type="button" class="sec" data-cenario="neve">⛷️ Esqui na neve</button></div>
   <button id="btSairTV" type="button" class="peq sec">✕ Sair</button>

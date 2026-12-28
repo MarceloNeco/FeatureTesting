@@ -301,12 +301,13 @@ async function virarControle() {
   try {
     L.video.classList.remove('ver'); mostrar('posicao'); $('posTitulo').textContent = 'Carregando…'; $('posTexto').textContent = 'Permita o uso da câmera. Na primeira vez demora alguns segundos.'; mostrarCenarioTV();
     await L.abrirCamera(vale); await usarModo(jeito(), vale); await L.prepararCorpo(); vale();
-    const f = leitorDeCorpo(L.corpo, L.LIM); mostrar('controle'); cel.usar(() => (document.hidden || performance.now() / 1000 - L.corpo.t > 1.2 ? null : f()));   // câmera parada ou celular guardado: a TV pausa em vez de repetir a última pose
-    while (true) { await new Promise((ok) => setTimeout(ok, 500)); vale(); if (!L.cameraLigada()) { pararTudo('A câmera parou. Toque em Jogar na TV para ligar de novo.'); return; } escrever('controleAviso', avisoTV || (L.corpo.valido ? '' : 'Não te vejo bem: ' + L.corpo.motivo)); }
+    const f = leitorDeCorpo(L.corpo, L.LIM); mostrar('controle'); L.video.classList.add('ver'); L.guia.classList.add('ver'); let levantado = L.corpo.braco; cel.usar(() => (document.hidden || performance.now() / 1000 - L.corpo.t > 1.2 ? null : f()));   // câmera parada ou celular guardado: a TV pausa em vez de repetir a última pose
+    while (true) { await new Promise((ok) => setTimeout(ok, 100)); vale(); if (L.corpo.braco && !levantado) cel.vai(); levantado = L.corpo.braco; L.desenharGuia('', L.corpo.valido ? '#7dffb0' : '#ffb300'); if (!L.cameraLigada()) { pararTudo('A câmera parou. Toque em Jogar na TV para ligar de novo.'); return; } escrever('controleAviso', avisoTV || (L.corpo.valido ? '' : 'Não te vejo bem: ' + L.corpo.motivo)); }
   } catch (e) { falhou(e, vale); }
 }
 function mostrarCenarioTV() { if (cel) cel.cenario(cenario); for (const b of document.querySelectorAll('#cenariosTV button')) b.setAttribute('aria-pressed', b.dataset.cenario === cenario); }
 for (const b of document.querySelectorAll('#cenariosTV button')) b.onclick = () => { escolher(b.dataset.cenario); guardar(GUARDA_CENARIO, cenario); mostrarCenarioTV(); };
+$('btComecarTV').onclick = () => { if (cel) cel.vai(); };
 $('btSairTV').onclick = () => pararTudo();
 addEventListener('pagehide', () => { if (cel) pararTudo(); });              // saiu ou recarregou: a TV fica livre na hora
 // ---------- jogar de dois, cada um no seu aparelho (FICHA-CAMADA-7.md) ----------

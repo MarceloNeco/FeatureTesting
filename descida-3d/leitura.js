@@ -1,6 +1,6 @@
 /* Descida 3D: a leitura do corpo. Tudo entre as marcas "limites" e "o jogo" é cópia, letra por letra, de
    ../camtv-inclina/jogo.js (referência do motor de câmera). Não mexa aqui: um teste compara os dois. */
-const VERSAO = '0.10.1';
+const VERSAO = '0.10.2';
 const $ = (id) => document.getElementById(id);
 const nv = navigator;
 
@@ -183,7 +183,7 @@ async function prepararCorpo() {
 
 // ---------- o jogo ----------
 // (fim da cópia) O jogo usa daqui para baixo.
-export { VERSAO, LIM, INFO, corpo, video, guia, ligarLeitor, comecarLeitura, prepararCorpo, ler, porSegundo, apito };
+export { desenharGuia, VERSAO, LIM, INFO, corpo, video, guia, ligarLeitor, comecarLeitura, prepararCorpo, ler, porSegundo, apito };
 // Celular virado no meio do jogo: a imagem muda de forma e a régua do corpo recomeça (senão vira um agachamento falso).
 video.addEventListener('resize', () => { zerarGestos(); angSuave = null; });
 export const cancelar = () => { cancelado = true; };
