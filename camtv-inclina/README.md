@@ -1,0 +1,37 @@
+# Inclina! — protótipo do motor de câmera num aparelho só
+
+Página de teste, não é jogo do Bolinho de Chuva. Serve para sentir e **medir** a leitura do corpo pela câmera da frente
+do celular: inclinar, pular e agachar. O desenho é simples de propósito; o visual fica para o Motor PIXEL depois.
+
+Endereço: `https://solverone.com.br/FeatureTesting/camtv-inclina/`
+
+## Como testar (5 minutos)
+
+1. Abra o endereço no Chrome do celular.
+2. Apoie o celular **em pé**, na altura da cintura, e fique a uns **2 metros**, com luz na sua frente.
+3. Toque em **Jogar com o corpo** e permita a câmera. Fique parado até o apito: é a calibração.
+4. Incline o tronco para os lados para pegar estrelas e desviar das pedras. Quando aparecer a faixa, pule ou agache.
+5. Depois toque em **Medir a precisão**: a tela pede cada movimento. No fim, **Copiar o relatório** e cole na conversa.
+
+Se os pés não aparecem, o jogo funciona só inclinando (sem as faixas de pular e agachar).
+
+## O que tem aqui
+
+| Arquivo | O que faz |
+|---|---|
+| `index.html` | As telas. Barra qualquer conexão para fora do site (inclusive as métricas da biblioteca de visão). |
+| `jogo.js` | Câmera, leitura do corpo, os gestos, o jogo, a medição guiada e o relatório. Os limites ficam em `LIM`, no topo. |
+
+Usa a biblioteca e os modelos que já estão em `../camtv-fase0/libs/` e o modelo leve do `kids`. Nada vem da internet.
+
+## Privacidade
+
+A imagem da câmera é usada só na hora, dentro do aparelho: não é gravada nem enviada. O relatório e o arquivo de pontos
+têm só números. O recorde do dia fica só neste aparelho e não tem nome.
+
+## Limites conhecidos
+
+- Testado só em laboratório, com câmera de mentira. **Ainda não foi testado num celular de verdade.**
+- Só português (página de teste).
+- Uma pessoa por vez. Quem passa atrás pode confundir.
+- Os limites de pulo e agachamento são um ponto de partida; a medição serve para afinar.

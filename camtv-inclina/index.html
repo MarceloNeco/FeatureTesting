@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Inclina! · protótipo do motor de câmera</title>
+<!-- Nada sai do aparelho: só arquivos deste site. Barra também as métricas da biblioteca de visão. -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self'">
+<meta name="robots" content="noindex">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b1026;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;touch-action:none}
+.tela{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;padding:18px;text-align:center;overflow:auto}
+.tela.on{display:flex}
+h1{font-size:34px;margin:0 0 6px} h2{font-size:24px;margin:0 0 10px}
+p{margin:6px 0;line-height:1.4;color:#cfd6ff;max-width:520px}
+button{font:inherit;font-weight:700;font-size:20px;border:0;border-radius:18px;padding:16px 22px;margin:7px 0;width:min(440px,92vw);background:#ffb300;color:#1a1200;cursor:pointer}
+button.sec{background:#26305e;color:#fff} button.peq{font-size:15px;padding:10px 14px;width:auto}
+button:disabled{opacity:.45}
+.nota{font-size:13px;color:#9aa5dc}
+#video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;transform:scaleX(-1);background:#000;z-index:0;opacity:0;pointer-events:none}
+#video.ver{opacity:1}
+#guia{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;display:none}
+#guia.ver{display:block}
+#posicao{justify-content:flex-end;background:transparent;z-index:2;pointer-events:none}
+#posicao>*{pointer-events:auto}
+#faixa{background:rgba(11,16,38,.88);border-radius:18px;padding:12px 16px;margin-bottom:10px;max-width:520px}
+#faixa b{font-size:22px;display:block}
+#palco{position:fixed;inset:0;width:100%;height:100%;z-index:3;display:none;background:#0b1026}
+#palco.on{display:block}
+#botoesToque{position:fixed;right:10px;bottom:14px;z-index:4;display:none;flex-direction:column}
+#botoesToque.on{display:flex}
+#botoesToque button{width:76px;height:76px;border-radius:50%;font-size:30px;padding:0;margin:6px 0;background:rgba(255,255,255,.18);color:#fff}
+#sair{position:fixed;left:10px;bottom:34px;z-index:5;display:none;opacity:.7}
+#sair.on{display:block}
+textarea{width:min(560px,94vw);height:34vh;background:#060a1c;color:#bfe3ff;border:1px solid #33407e;border-radius:12px;padding:10px;font:12px/1.35 ui-monospace,monospace}
+table{border-collapse:collapse;margin:8px 0;font-size:15px} td{padding:4px 10px;border-bottom:1px solid #26305e;text-align:left} td+td{text-align:right;font-weight:700}
+.ok{color:#7dffb0}.ruim{color:#ff9d9d}
+</style>
+</head>
+<body>
+<video id="video" playsinline muted autoplay></video>
+<canvas id="guia"></canvas>
+<canvas id="palco"></canvas>
+<div id="botoesToque"><button id="btPular" type="button" aria-label="Pular">⬆</button><button id="btAgachar" type="button" aria-label="Agachar">⬇</button></div>
+<button id="sair" class="peq sec" type="button">✕ Sair</button>
+
+<div id="inicio" class="tela on">
+  <h1>🏂 Inclina!</h1>
+  <p>Protótipo do motor de câmera. Apoie o celular em pé, a uns 2 metros, na altura da cintura, e jogue com o corpo:
+     <b>incline</b> para os lados, <b>pule</b> e <b>agache</b>.</p>
+  <button id="btCorpo" type="button">🤸 Jogar com o corpo</button>
+  <button id="btMedir" type="button" class="sec">📏 Medir a precisão (1 minuto)</button>
+  <button id="btDedo" type="button" class="sec">👆 Jogar com o dedo (sem câmera)</button>
+  <p class="nota">A câmera é usada só na hora, dentro do aparelho. Nada é gravado nem enviado.<br>Página de teste · versão <span id="versao"></span></p>
+  <p id="erroInicio" class="ruim"></p>
+</div>
+
+<div id="posicao" class="tela">
+  <div id="faixa"><b id="posTitulo">Ligando a câmera…</b><span id="posTexto"></span></div>
+  <button id="btCancelar" type="button" class="peq sec">Voltar</button>
+</div>
+
+<div id="fim" class="tela">
+  <h2 id="fimTitulo">Fim!</h2>
+  <p style="font-size:54px;font-weight:800;color:#ffb300;margin:0" id="fimPontos">0</p>
+  <p id="fimRecorde"></p>
+  <table id="fimTabela"></table>
+  <button id="btDeNovo" type="button">▶ Jogar de novo</button>
+  <button id="btFimMedir" type="button" class="sec">📏 Medir a precisão</button>
+  <button id="btFimInicio" type="button" class="sec">Início</button>
+</div>
+
+<div id="relatorio" class="tela">
+  <h2>Resultado da medição</h2>
+  <table id="relTabela"></table>
+  <p class="nota">Copie o relatório e cole na conversa com o Claude. Ele tem só números, sem imagem.</p>
+  <textarea id="relTexto" readonly></textarea>
+  <button id="btCopiar" type="button">📋 Copiar o relatório</button>
+  <button id="btPontos" type="button" class="sec">⬇ Baixar os pontos do corpo (só números)</button>
+  <button id="btRelInicio" type="button" class="sec">Início</button>
+</div>
+<script type="module" src="jogo.js"></script>
+</body>
+</html>
