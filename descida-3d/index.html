@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Descida 3D · protótipo</title>
-<!-- Só arquivos deste site. A única conexão para fora é a das salas, aberta só em "Jogar na TV", e nela passam só números (FICHA-CAMADA-6.md). Barra também as métricas da biblioteca de visão. -->
+<!-- Só arquivos deste site. A única conexão para fora é a das salas, aberta só em "Jogar na TV" e em "Jogar de dois", e nela passam só números (FICHA-CAMADA-6.md e 7). Barra também as métricas da biblioteca de visão. -->
 <meta http-equiv="Content-Security-Policy" content="connect-src 'self' wss://qvdvkqydhnadhewcidia.supabase.co">
 <meta name="robots" content="noindex">
 <style>
@@ -67,11 +67,18 @@ body[data-cenario=neve] #inicio,body[data-cenario=neve] #fim,body[data-cenario=n
 body[data-cenario=neve] #hud,body[data-cenario=neve] #contagem{text-shadow:0 2px 0 #143a78,0 0 8px rgba(10,40,100,.9),0 0 3px #143a78} body[data-cenario=neve] #placa{text-shadow:0 0 4px #143a78,0 0 3px #143a78} body[data-cenario=neve] #inicio h1{text-shadow:0 4px 0 #1f58a8,0 0 14px rgba(8,30,80,.8)}
 @media (orientation:landscape) and (max-height:500px){#cenarios button{padding:6px;font-size:14px}}
 /* jogar na TV */
-#tvLetras{font:inherit;font-size:44px;font-weight:900;letter-spacing:.3em;text-align:center;text-transform:uppercase;width:min(320px,86vw);padding:10px 0 10px .3em;border-radius:18px;border:0;margin:10px 0;color:#14233f}
-#tvErro{color:#ffc2b0;font-weight:700;font-size:18px} #controle h2{font-size:30px} #controleAviso{font-size:22px;font-weight:800;color:#ffe066}
+#tvLetras,.letras{font:inherit;font-size:44px;font-weight:900;letter-spacing:.3em;text-align:center;text-transform:uppercase;width:min(320px,86vw);padding:10px 0 10px .3em;border-radius:18px;border:0;margin:10px 0;color:#14233f}
+#tvErro,#duplaErro{color:#ffc2b0;font-weight:700;font-size:18px} #controle h2{font-size:30px} #controleAviso{font-size:22px;font-weight:800;color:#ffe066}
 #sala{justify-content:space-around;padding:3vh 4vw} #sala p{max-width:none;color:#fff;text-shadow:0 2px 6px #06142e;font-weight:700;margin:0} #sala .tit{font-size:5vh} #salaEndereco{font-size:4vh}
 #salaCodigo{font-size:30vh;line-height:1;font-weight:900;letter-spacing:.12em;padding-left:.12em;color:#ffe066;text-shadow:0 .8vh 0 #7a4a00,0 0 3vh rgba(6,20,46,.9)} #salaTexto{font-size:5.4vh} #sala.ligada #salaCodigo{font-size:20vh}
 #fimTV{display:none;font-size:5vh;font-weight:800;color:#ffe066!important;max-width:none} body.tv #fimTV{display:block} body.tv #fim button,body.tv #barra,body.tv #btJoga{display:none!important} body.tv #hud.on~#placa{font-size:2.6vh;opacity:.9} body.tv{cursor:none}
+/* jogar de dois */
+.lado{display:flex;width:min(440px,92vw)} .lado button{flex:1 1 0;width:auto;font-size:17px;padding:14px 6px} .lado button+button{margin-left:8px}
+#dupla,#duplaPronto,#duplaFim{background:#17391d} body[data-cenario=neve] #dupla,body[data-cenario=neve] #duplaPronto,body[data-cenario=neve] #duplaFim{background:#16305c}
+#dupla p,#duplaPronto p,#duplaFim p{color:#fff} #duplaEntrada,#duplaConvite{display:flex;flex-direction:column;align-items:center} #duplaEntrada[hidden],#duplaConvite[hidden]{display:none}
+#duplaCodigo{font-size:min(24vw,26vh,130px);line-height:1.1;font-weight:900;letter-spacing:.1em;padding-left:.1em;color:#ffe066} #duplaRede{font-size:21px;font-weight:800} #duplaOutro{color:#ffe066!important;font-size:19px;font-weight:800;min-height:1.4em}
+#duplaVeredito{font-size:min(12vw,16vh,76px);line-height:1.1;font-weight:900;color:#ffe066;margin-bottom:10px} #duplaNumeros{white-space:pre-line;font-size:20px;font-weight:700}
+#placarOutro{position:fixed;left:100px;right:14px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:5;display:none;text-align:right;pointer-events:none;color:#fff;font-weight:800;font-size:17px;text-shadow:0 0 4px #14361d,0 0 3px #14361d} #placarOutro.on{display:block} body[data-cenario=neve] #placarOutro{text-shadow:0 0 4px #143a78,0 0 3px #143a78}
 </style>
 </head>
 <body>
@@ -80,6 +87,7 @@ body[data-cenario=neve] #hud,body[data-cenario=neve] #contagem{text-shadow:0 2px
 <canvas id="mundo"></canvas>
 <div id="hud"><span id="hudTempo"></span><span id="hudPontos"></span><span id="hudVezes"></span></div>
 <div id="placa"></div>
+<div id="placarOutro"></div>
 <div id="dica" role="status"></div>
 <button id="btJoga" type="button" aria-label="Jogar"></button>
 <div id="contagem"></div>
@@ -98,11 +106,11 @@ body[data-cenario=neve] #hud,body[data-cenario=neve] #contagem{text-shadow:0 2px
   <p id="recordes" class="ok" aria-label="Recordes" hidden></p>
   <button id="btCorpo" type="button">🤸 Descer com o corpo</button>
   <button id="btDedo" type="button" class="sec">👆 Descer com o dedo</button>
-  <button id="btTV" type="button" class="sec">📺 Jogar na TV</button>
+  <div class="lado"><button id="btDupla" type="button" class="sec">👯 Jogar de dois</button><button id="btTV" type="button" class="sec">📺 Jogar na TV</button></div>
   <button id="btMedir" type="button" class="peq sec">📏 Medir a velocidade (1 minuto)</button>
   <details class="nota"><summary>Como jogar e privacidade</summary>
   <p class="nota">Com o corpo: apoie o celular, em pé ou deitado, e afaste-se até aparecer da cabeça aos pés (uns 2 metros em pé; um pouco mais deitado). Levante um braço para jogar uma das 5 coisas que ela leva (tomate ou bola de neve). Com o dedo: arraste para virar, deslize para cima ou para baixo, toque no botão 🍅 ou ❄️. No teclado: setas e X.</p>
-  <p class="nota">A câmera é usada só na hora, dentro do aparelho: a imagem não é gravada nem enviada. Só em "Jogar na TV" o celular manda para a TV, pela internet, a inclinação, o pulo, o agacho e o braço: números, nunca imagem. O recorde fica neste aparelho.</p>
+  <p class="nota">A câmera é usada só na hora, dentro do aparelho: a imagem não é gravada nem enviada. Só em "Jogar na TV" o celular manda para a TV, pela internet, a inclinação, o pulo, o agacho e o braço: números, nunca imagem. Em "Jogar de dois", os dois aparelhos trocam só onde cada um está na ladeira, os pontos e os arremessos. O recorde fica neste aparelho.</p>
   <p class="nota" id="creditos"></p>
   </details>
   <p class="nota">Protótipo · versão <span id="versao"></span></p>
@@ -122,6 +130,43 @@ body[data-cenario=neve] #hud,body[data-cenario=neve] #contagem{text-shadow:0 2px
   <p id="tvErro" role="alert"></p>
   <button id="btLigarTV" type="button">Ligar na TV</button>
   <button id="btVoltarTV" type="button" class="peq sec">Voltar</button>
+</div>
+
+<div id="dupla" class="tela">
+  <h2>👯 Jogar de dois</h2>
+  <p>Cada um no seu aparelho, um contra o outro, na mesma ladeira.</p>
+  <div id="duplaEntrada">
+    <button id="btConvidar" type="button">✨ Convidar alguém</button>
+    <p><b>Recebeu um convite?</b> Digite as 4 letras:</p>
+    <input id="duplaLetras" class="letras" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" aria-label="As 4 letras do convite">
+    <button id="btEntrarDupla" type="button" class="sec">Entrar</button>
+  </div>
+  <div id="duplaConvite" hidden>
+    <p>Mande o convite, ou diga estas letras para a outra pessoa:</p>
+    <div id="duplaCodigo"></div>
+    <button id="btMandarConvite" type="button">📤 Mandar o convite</button>
+    <p role="status">Esperando a outra pessoa entrar…</p>
+  </div>
+  <p id="duplaErro" role="alert"></p>
+  <button id="btVoltarDupla" type="button" class="peq sec">Voltar</button>
+</div>
+
+<div id="duplaPronto" class="tela">
+  <h2>✅ Vocês estão ligados!</h2>
+  <p id="duplaRede" role="status"></p>
+  <button id="btRedeSim" type="button" hidden>Sim, vamos assim mesmo</button>
+  <button id="btProntoCorpo" type="button" disabled>🤸 Pronto, com o corpo!</button>
+  <button id="btProntoDedo" type="button" class="sec" disabled>👆 Pronto, com o dedo!</button>
+  <p id="duplaOutro" role="status"></p>
+  <p>Ganha quem chegar mais longe em 1 minuto. Jogue tomate ou bola de neve no outro. Para escapar: saia do lugar, pule ou agache!</p>
+  <button id="btSairDupla" type="button" class="peq sec">✕ Sair</button>
+</div>
+
+<div id="duplaFim" class="tela">
+  <div id="duplaVeredito" role="status"></div>
+  <p id="duplaNumeros"></p>
+  <button id="btDuplaDeNovo" type="button">🔁 De novo</button>
+  <button id="btDuplaSair" type="button" class="peq sec">✕ Sair</button>
 </div>
 
 <div id="controle" class="tela">

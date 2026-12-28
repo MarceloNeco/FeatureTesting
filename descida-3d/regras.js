@@ -102,15 +102,16 @@ function alvoDoTiro(d, aj) {
 }
 /** Arremesso: sai da mão dela e chega ao alvo antes dela. */
 function arremessar(d, aj, eventos, gesto) {
-  if (gesto.joga && d.municao > 0 && !d.semObstaculos) {
+  if (gesto.joga && d.municao > 0 && d.duelo && d.duelo.jogar(d, gesto.lado || 1)) { d.municao--; d.jogouEm = d.t; d.jogouLado = gesto.lado || 1; eventos.push('jogou'); }   // no jogo de dois, o outro é o primeiro alvo
+  else if (gesto.joga && d.municao > 0 && !d.semObstaculos) {
     const a = alvoDoTiro(d, aj);
     if (a) {
       d.municao--; d.jogouEm = d.t; d.jogouLado = gesto.lado || 1; const reto = !a.itens.length; if (reto) a.f.mirado = true; for (const o of a.itens) o.mirado = true;
-      d.tiros.push({ ...a, z: a.f.z, y: a.f.tipo === 'galho' ? VAO + 0.25 : reto ? 0.3 : 0.7, xDe: d.x + 0.35 * d.jogouLado, yDe: d.y + 1.1, t: d.t, dura: Math.min(0.45, 0.45 * (a.f.z - d.dist) / Math.max(6, d.vel)) }); eventos.push('jogou');
+      d.tiros.push({ ...a, z: a.f.z, y: a.f.tipo === 'galho' ? VAO + 0.25 : reto ? 0.3 : 0.7, xDe: d.x + 0.35 * d.jogouLado, yDe: d.y + 1.1, t: d.t, dura: Math.min(0.45, 0.45 * (a.f.z - d.dist) / Math.max(6, d.vel)) }); eventos.push('jogou'); if (d.duelo) d.duelo.anotar(d, a.f, a.itens, d.jogouLado);
     }
   }
   d.tiros = d.tiros.filter((q) => {
-    if (d.t < q.t + q.dura) return true;
+    if (d.t < q.t + q.dura) return true; if (q.rival) return false;
     if (q.itens.length) for (const o of q.itens) o.quebrado = true; else q.f.quebrado = true;
     d.quebras.push({ tipo: q.itens.length ? q.itens[0].tipo : q.f.tipo, x: q.x, y: q.y, z: q.z, xs: q.itens.map((o) => o.x) }); ganhar(d, eventos, 'quebrou'); return false;
   });
@@ -125,7 +126,7 @@ export function passo(d, aj, dir, dt, gesto = {}) {
   d.vx += (dir * aj.lateral - d.vx) * (1 - Math.exp(-dt / (gesto.agil ? 0.06 : 0.12)));   // com o corpo, a câmera já atrasa: o boneco responde mais depressa
   d.x += d.vx * dt;
   const lim = aj.largura / 2 - RAIO.boneco;
-  let alvo = velocidade(d, aj);
+  let alvo = velocidade(d, aj) * (d.vacuo || 1);
   if (Math.abs(d.x) >= lim) { d.x = Math.sign(d.x) * lim; d.vx = 0; alvo *= 0.7; eventos.push('borda'); }
   d.vel += (alvo - d.vel) * (1 - Math.exp(-dt / 0.8));
   d.dist += d.vel * dt;

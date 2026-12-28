@@ -39,7 +39,7 @@ test('CA-61: a música toca ao descer, para no início, e desligada fica lembrad
   const q = await abrir({ contexto: p.context() }); await comeca(q); await q.waitForTimeout(500); assert.deepEqual(await q.evaluate(() => [Descida.som().tocando, Descida.som().efeitosMudos]), [false, true]); await p.context().close();
 });
 test('CA-62: sem as músicas e sem os sons, o jogo segue', async () => {
-  const p = await abrir({ antes: async (q) => { await q.route('**/kids/**', (t) => t.abort()); await q.route('**/sons/**', (t) => t.abort()); } }); await comeca(p); await p.waitForTimeout(1500); assert.ok(await p.evaluate(() => Descida.J.rodando)); assert.equal(await p.evaluate(() => Descida.som().tocando), false); await p.context().close();
+  const p = await abrir({ antes: async (q) => { await q.route('**/kids/**', (t) => t.abort()); await q.route('**/musicas/**', (t) => t.abort()); await q.route('**/sons/**', (t) => t.abort()); } }); await comeca(p); await p.waitForTimeout(1500); assert.ok(await p.evaluate(() => Descida.J.rodando)); assert.equal(await p.evaluate(() => Descida.som().tocando), false); await p.context().close();
 });
 test('CA-63: cada coisa que acontece pede o seu efeito', async () => {
   const p = await abrir(); await p.waitForFunction(() => Descida.som().prontos.length > 10);

@@ -12,7 +12,7 @@ function correio(atraso = 0, some = 0) {
     const eu = { ws, quem, sala: null }; ligados.push(eu); C.abertos++;
     ws.onMessage((t) => { const m = JSON.parse(t); if (m.event === 'phx_join') { eu.sala = m.topic; ws.send(JSON.stringify({ topic: m.topic, event: 'phx_reply', payload: { status: 'ok' }, ref: m.ref })); }
       if (m.event === 'broadcast') { const r = m.payload.payload; C.recados.push({ quem, t: Date.now(), m: r }); if (C.mudo === quem || Math.random() < C.some) return; setTimeout(() => { for (const o of ligados) if (o !== eu && o.sala === eu.sala) o.ws.send(JSON.stringify({ topic: o.sala, event: 'broadcast', payload: { type: 'broadcast', event: 'm', payload: r } })); }, C.atraso); } });
-    ws.onClose(() => { ligados.splice(ligados.indexOf(eu), 1); ws.close(); });
+    ws.onClose(() => { const i = ligados.indexOf(eu); if (i >= 0) ligados.splice(i, 1); ws.close(); });
   };
   return C;
 }
@@ -45,25 +45,25 @@ test('CA-110, CA-111, CA-117, CA-124: letras, "Pronto" nos dois, a mesma hora e 
 test('CA-113, CA-114: esbarrão e bola valem nos dois aparelhos', async () => {
   const C = correio(40), { a, c } = await sala(C); await pronto([a, c]); await largou([a, c]); const junto = (x) => { const d = Descida.J.d; d.semObstaculos = true; d.x = x; d.dist = 60 + 12 * d.t; d.vel = 12; };
   await Promise.all([a.evaluate(junto, 0.3), c.evaluate(junto, 0.1)]); await Promise.all([a, c].map((p) => p.waitForFunction(() => Descida.J.d.duelo.esbarroes === 1)));
-  await Promise.all([a, c].map((p) => p.waitForFunction(() => Descida.J.d.t > Descida.J.d.duelo.livre))); await Promise.all([a.evaluate(junto, 2), c.evaluate(() => { const d = Descida.J.d; d.x = 2; d.dist = 72 + 12 * d.t; d.vel = 12; })]); await a.waitForFunction(() => { const d = Descida.J.d; return d.rival && d.rival.dist - d.dist > 6 && Math.abs(d.rival.x - 2) < 0.4; });
+  const solta = () => { Descida.J.d.duelo.livre = 99; }; await Promise.all([a.evaluate(solta), c.evaluate(solta)]); await Promise.all([a.evaluate(junto, 2), c.evaluate(() => { const d = Descida.J.d; d.x = 2; d.dist = 72 + 12 * d.t; d.vel = 12; })]); await a.waitForFunction(() => { const d = Descida.J.d; return d.rival && d.rival.dist - d.dist > 6 && Math.abs(d.rival.x - 2) < 0.4; });
   await a.evaluate(() => { Descida.J.joga = true; }); await c.waitForFunction(() => Descida.J.d.duelo.levadas === 1); await a.waitForFunction(() => Descida.J.d.rival.levadas === 1 && Descida.J.d.duelo.acertos === 1); await fecha(a, c);
 });
 test('CA-115: rede lenta pergunta antes, e "Sim" deixa jogar', async () => {
   const C = correio(260), { a, c } = await sala(C); await a.waitForFunction(() => /não está muito rápida/i.test(document.getElementById('duplaRede').textContent)); assert.equal(await a.isVisible('#btProntoDedo'), false); await Promise.all([a, c].map((p) => p.click('#btRedeSim'))); await pronto([a, c]); await largou([a, c]); await fecha(a, c);
 });
 test('CA-116: quem sai no meio avisa o outro, que termina sozinho', async () => {
-  const C = correio(20), { a, c } = await sala(C); await pronto([a, c]); await largou([a, c]); const de = Date.now(); C.mudo = 'c'; await a.waitForFunction(() => /outro .*(saiu|caiu)/i.test(document.getElementById('aviso').textContent), null, { timeout: 9000 }); assert.ok(Date.now() - de < 6800);
-  const t = await a.evaluate(() => Descida.J.d.t); await a.waitForFunction((x) => Descida.J.d.t > x + 0.3, t); await a.evaluate(() => Descida.dupla().adianta(56000)); await a.waitForSelector('#duplaFim.on', { timeout: 40000 }); assert.match(await a.textContent('#duplaVeredito'), /saiu/i); await fecha(a, c);
+  const C = correio(20), { a, c } = await sala(C); await pronto([a, c]); await largou([a, c]); const de = Date.now(); C.mudo = 'c'; await a.waitForFunction(() => /outra pessoa (saiu|caiu)/i.test(document.getElementById('aviso').textContent), null, { timeout: 9000 }); assert.ok(Date.now() - de < 6800);
+  const t = await a.evaluate(() => Descida.J.d.t); await a.waitForFunction((x) => Descida.J.d.t > x + 0.3, t); await a.evaluate(() => { Descida.J.d.t = 59.5; }); await a.waitForSelector('#duplaFim.on', { timeout: 40000 }); assert.match(await a.textContent('#duplaVeredito'), /saiu/i); await fecha(a, c);
 });
 test('CA-118, CA-125: nada se liga sem tocar; o link entra com um toque; o terceiro é recusado; letras erradas avisam', async () => {
   const C = correio(), a = await abre(C, 'a'); await a.click('#btDupla'); await a.waitForTimeout(300); assert.equal(C.abertos, 0); await a.click('#btConvidar'); const cod = await codigoDe(a);
   const c = await abre(C, 'c', '?nivel=5&dupla=' + cod); assert.equal(C.abertos, 1); assert.equal(await c.inputValue('#duplaLetras'), cod); await c.click('#btEntrarDupla'); await c.waitForSelector('#duplaPronto.on');
   const e = await abre(C, 'e', '?nivel=5&dupla=' + cod); await e.click('#btEntrarDupla'); await e.waitForFunction(() => /já está com outra pessoa/i.test(document.getElementById('duplaErro').textContent)); await e.fill('#duplaLetras', cod === 'AAAA' ? 'BBBB' : 'AAAA'); await e.click('#btEntrarDupla'); await e.waitForFunction(() => /não achei/i.test(document.getElementById('duplaErro').textContent), null, { timeout: 9000 });
-  await c.click('#btSairDupla'); await a.waitForFunction(() => /saiu/i.test(document.getElementById('erroInicio').textContent)); await fecha(a, c, e);
+  assert.equal(await c.evaluate(() => document.querySelector('.tela.on').id + ' ' + document.getElementById('erroInicio').textContent), 'duplaPronto ', 'os dois de dentro seguem ligados'); await c.click('#btSairDupla'); await a.waitForFunction(() => /saiu/i.test(document.getElementById('erroInicio').textContent)); await fecha(a, c, e);
 });
 test('CA-119: com os dois na tela, a cena continua leve nos dois cenários', async () => {
   for (const cen of ['sitio', 'neve']) {
-    const C = correio(), p = await abre(C, 'a', '?nivel=1'); await p.click(`[data-cenario=${cen}]`); await p.click('#btDedo'); await p.waitForFunction(() => Descida.J.rodando && Descida.J.contagem <= 0, null, { timeout: 45000 });
+    const C = correio(), p = await abre(C, 'a', '?nivel=1'); await p.click(`#cenarios [data-cenario=${cen}]`); await p.click('#btDedo'); await p.waitForFunction(() => Descida.J.rodando && Descida.J.contagem <= 0, null, { timeout: 45000 });
     let maior = [0, 0]; for (const m of [120, 420, 820]) { const r = await p.evaluate((x) => { const d = Descida.J.d; d.dist = x; d.livreAte = 1e9; d.rival = { dist: x + 4, x: 1.5, y: 0, vel: 14, vx: 0, vy: 0, t: d.t, noAr: false, agachado: false, livreAte: 0, batidas: 0, jogouEm: -9, jogouLado: 1, levouEm: -9 }; Descida.nitidez(1); Descida.pinta(0.016); return [Descida.desenhos(), Descida.triangulos()]; }, m); maior = maior.map((v, i) => Math.max(v, r[i])); }
     console.log('dois na tela,', cen, maior.join(' e ')); assert.ok(maior[0] < 45 && maior[1] <= 320000, cen + ' ' + maior); await fecha(p);
   }
