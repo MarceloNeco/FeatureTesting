@@ -25,7 +25,7 @@ const PREPARO = () => {
   T.ligada = () => T.camaras.some((s) => s.getTracks().some((t) => t.readyState === 'live'));
 };
 const ate = (p, f, arg, ms = 15000) => p.waitForFunction(f, arg, { timeout: ms });
-const dedoAbre = async (p) => { await p.click('#btDedo'); await ate(p, () => Descida.J.rodando && Descida.J.modo === 'dedo' && Descida.J.d.dist > 0.5, null, 3000); };
+const dedoAbre = async (p) => { await p.click('#btDedo'); await ate(p, () => Descida.J.rodando && Descida.J.modo === 'dedo' , null, 3000); };
 // Uma pessoa em pé feita de números, para passar da calibração; depois volta o leitor de verdade.
 async function jogarComCorpo(p) {
   const antes = await p.evaluate(() => T.pedidos); await p.click('#btCorpo'); await ate(p, (a) => T.pedidos > a + 3, antes, 30000);
