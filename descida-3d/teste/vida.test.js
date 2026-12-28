@@ -57,8 +57,8 @@ test('nenhum erro de página', () => { assert.deepEqual(ERROS, []); });
 
 test('CA-66: ao abrir os Ajustes, o botão Pronto e os da música já estão à vista, em qualquer tamanho', async () => {
   for (const [width, height] of [[320, 568], [360, 740], [740, 360]]) {
-    const p = await abrir(); await p.setViewportSize({ width, height }); await comeca(p); await p.click('#btAjustes'); await p.waitForTimeout(200);
-    const fora = await p.evaluate(() => ['btFecharAjustes', 'btMusica', 'btEfeitos'].filter((id) => { const r = document.getElementById(id).getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.bottom > innerHeight || r.top < 0 || !t || t.id !== id; }));
+    const p = await abrir(); await p.setViewportSize({ width, height }); await comeca(p); await p.click('#btAjustes'); await p.waitForTimeout(200); if (width === 320) await p.evaluate(() => { btMusica.click(); btEfeitos.click(); });
+    const fora = await p.evaluate(() => ['btFecharAjustes', 'btMusica', 'btEfeitos'].filter((id) => { const r = document.getElementById(id).getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.bottom > innerHeight || r.top < 0 || r.left < 0 || r.right > innerWidth || !t || t.id !== id; }));
     assert.deepEqual(fora, [], width + 'x' + height); await p.context().close();
   }
 });

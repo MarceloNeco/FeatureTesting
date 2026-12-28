@@ -2,7 +2,7 @@
 
 Descida em 3D controlada pelo corpo, num celular só. Uma menina desce sentada num papelão uma ladeira de grama de sítio: 60 segundos,
 desviar, pular, agachar, voar nas rampas, pontos, estrelas, fim e recorde. Regras: `FICHA.md` (controle), `FICHA-CAMADA-2.md` (jogo) e
-`FICHA-CAMADA-3.md` (cenário do sítio).
+`FICHA-CAMADA-3.md` (cenário do sítio) e `FICHA-CAMADA-3B.md` (céu vivo, bichos, música e efeitos).
 
 Endereço: `https://solverone.com.br/FeatureTesting/descida-3d/`
 
@@ -22,15 +22,17 @@ Medição dos jeitos de ler o corpo (técnica, fora da tela de quem joga): `?med
 | `leitura.js` | A leitura do corpo, cópia do `../camtv-inclina/jogo.js`, igual menos a direção cheia, que aqui é 13° (um teste compara) |
 | `modos.js` | Os jeitos de ler: junto do desenho, até 15 por segundo, em fila separada, em fila separada no processador |
 | `cena.js` | O sítio: menina, ladeira, grama, obstáculos, câmera e níveis de nitidez, sobre o módulo `cena3d` do Motor PIXEL (`/motor-pixel/1.0/`, Three.js sem CDN) |
+| `vida.js` | O que se mexe sem ser obstáculo: garças, passarinhos da cerca, borboletas, pipas, balão e pétalas |
+| `som.js`, `musicas.js`, `sons/` | Música da Bolinho FM (toca do endereço de lá, em `/kids/`; créditos em `CREDITOS.md`) e efeitos nossos, tocados pelo motor do SonarONE (`../motor-audio/motor-audio-efeitos.js`) |
 | `jogo.js`, `index.html` | Telas, ajustes, dedo, teclado, medição e relatório |
-| `modelos.js`, `sitio/` | Abre os modelos e as imagens prontos (menos de 900 KB no total) |
-| `estudio/` | Faz o que está em `sitio/`, só no computador: `node estudio/gerar.mjs` (modelos), `pintar.mjs` (fundo e grama), `capa.mjs` (tela inicial) |
+| `modelos.js`, `sitio/` | Abre os modelos e as imagens prontos (menos de 1.100 KB no total) |
+| `estudio/` | Faz o que está em `sitio/`, só no computador: `node estudio/gerar.mjs` (modelos), `pintar.mjs` (nuvens, morros, mata e grama), `capa.mjs` (tela inicial); e o que está em `sons/`: `python3 estudio/sons.py` |
 | `teste/` | `node --test descida-3d/teste/*.test.js`, com `motor-pixel` e `kids` ao lado do `FeatureTesting` |
 
 ## Privacidade
 
 A imagem da câmera é usada só na hora, dentro do aparelho: não é gravada nem enviada. A página barra qualquer conexão para
-fora do site, inclusive na fila separada. O relatório tem só números. Os ajustes ficam guardados neste aparelho.
+fora do site, inclusive na fila separada. O relatório tem só números. Os ajustes, o recorde e a escolha de som ficam guardados neste aparelho.
 
 ## Medido em laboratório (28/Dez/2026, computador sem placa de vídeo, pessoa simulada numa câmera falsa)
 

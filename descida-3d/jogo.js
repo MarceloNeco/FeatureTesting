@@ -241,7 +241,7 @@ document.addEventListener('visibilitychange', () => {
   M.parar(); J.ant = 0; if (document.hidden) contar(false);
   if (document.hidden && J.medindo) { pararTudo('A medição parou porque a tela apagou ou você saiu da página. Meça de novo, sem trocar de app.'); ficarSoCom(jeito()); }
 });
-function botoesDeSom() { $('btMusica').textContent = musica.ligada() ? '🎵 Música: ligada' : '🎵 Música: desligada'; $('btEfeitos').textContent = efeitos.ligados() ? '🔔 Efeitos: ligados' : '🔕 Efeitos: desligados'; $('btOutra').hidden = !musica.ligada(); }
+function botoesDeSom() { $('btMusica').textContent = musica.ligada() ? '🎵 Música ligada' : '🎵 Música desligada'; $('btEfeitos').textContent = efeitos.ligados() ? '🔔 Efeitos ligados' : '🔕 Efeitos desligados'; $('btOutra').hidden = !musica.ligada(); }
 $('btMusica').onclick = () => { musica.ligada(!musica.ligada()); botoesDeSom(); }; $('btEfeitos').onclick = () => { efeitos.ligados(!efeitos.ligados()); botoesDeSom(); }; $('btOutra').onclick = () => musica.outra(); botoesDeSom();
 $('creditos').textContent = 'Músicas da Bolinho FM: ' + [...new Set(MUSICAS.map((m) => m.autor))].map((a) => { const s = MUSICAS.filter((m) => m.autor === a); return a + ' (' + (s[0].licenca === 'own work' ? 'nossas' : s[0].licenca) + '): ' + s.map((m) => m.nome).join(', '); }).join('. ') + '.';
 preparar().catch(() => { /* a partida tenta de novo e avisa */ });
