@@ -10,22 +10,22 @@ As regras do jogo não mudam: mesma pista, mesmos tamanhos, mesmos pontos, mesmo
 
 | # | Regra |
 |---|---|
-| RN-87 | A tela inicial ganha a terceira escolha: 🛹 skate na ladeira, com recorde próprio, também no "Jogar na TV" e no "Jogar de dois" |
-| RN-88 | A menina desce em pé, de lado no skate, joelhos dobrados e braços abertos, de capacete, joelheira, cotoveleira e munhequeira. Pés sempre na prancha; na curva, inclina com ela; no pulo, o skate vai junto; agachada, segura a prancha |
-| RN-89 | Obstáculos: caixotes de feira (cubo, 1,4 m de largura), cone de trânsito (cone, 1,2 m), cavalete de obra (tronco, 0,45 m, de lado a lado), varal de roupa (galho, vão de 1,02 m) e rampa de madeira (2,6 x 3 m, borda a 0,9 m) |
-| RN-90 | O que se joga é balão d'água 🎈. Obstáculo acertado estoura em água; quem leva, na dupla, fica encharcado e o skate bambeia. Nada violento |
-| RN-91 | Rua viva: bandeirinhas ao vento, roupa balançando, pipas, cachorro caramelo na calçada, fusca parado, coqueiros, barcos no mar e nuvens |
-| RN-92 | Música própria do cenário, instrumental e animada, que abre a partida; sons de roda no asfalto, batida na madeira e balão estourando |
+| RN-90 | A tela inicial ganha a terceira escolha: 🛹 skate na ladeira, com recorde próprio, também no "Jogar na TV" e no "Jogar de dois" |
+| RN-91 | A menina desce em pé, de lado no skate, joelhos dobrados e braços abertos, de capacete, joelheira, cotoveleira e munhequeira. Pés sempre na prancha; na curva, inclina com ela; no pulo, o skate vai junto; agachada, segura a prancha |
+| RN-92 | Obstáculos: caixotes de feira (cubo, 1,4 m de largura), cone de trânsito (cone, 1,2 m), cavalete de obra (tronco, 0,45 m, de lado a lado), varal de roupa (galho, vão de 1,02 m) e rampa de madeira (2,6 x 3 m, borda a 0,9 m) |
+| RN-93 | O que se joga é balão d'água 🎈. Obstáculo acertado estoura em água; quem leva, na dupla, fica encharcado e o skate bambeia. Nada violento |
+| RN-94 | Rua viva: bandeirinhas ao vento, roupa balançando, pipas, cachorro caramelo na calçada, fusca parado, coqueiros, barcos no mar e nuvens |
+| RN-95 | Música própria do cenário, instrumental e animada, que abre a partida; sons de roda no asfalto, batida na madeira e balão estourando |
 
 ## Critérios de aceite
-- **CA-132** Dado o skate, então cada obstáculo tem o tamanho da regra (o mesmo teste do sítio e da neve).
-- **CA-133** Dada cada pose (reta, curvas, pulo, agachada, levou balão), então as rodas ficam no chão ou no ar junto com ela, os dois pés tocam a prancha e nada fica solto ou atravessado.
-- **CA-134** Dada a pose agachada, então ela fica abaixo do vão do varal.
-- **CA-135** Dado o cenário, então até 40 desenhos e 300 mil triângulos por quadro, e a pasta pesa menos de 1.200 KB, sem contar a música.
-- **CA-136** Dado o skate escolhido, então nada do sítio nem da neve é baixado, e o contrário também.
-- **CA-137** Dado o arremesso, então sai balão d'água e o botão mostra 🎈; quem leva na dupla bambeia e segue.
-- **CA-138** Dada a TV de 2021 (Chromium 79), então o cenário abre e desenha.
-- **CA-139** Dado o fim da partida, então o recorde do skate não mexe nos outros dois.
+- **CA-135** Dado o skate, então cada obstáculo tem o tamanho da regra (o mesmo teste do sítio e da neve).
+- **CA-136** Dada cada pose (reta, curvas, pulo, agachada, levou balão), então as rodas ficam no chão ou no ar junto com ela, os dois pés tocam a prancha e nada fica solto ou atravessado.
+- **CA-137** Dada a pose agachada, então ela fica abaixo do vão do varal.
+- **CA-138** Dado o cenário, então até 40 desenhos e 300 mil triângulos por quadro, e a pasta pesa menos de 1.200 KB, sem contar a música.
+- **CA-139** Dado o skate escolhido, então nada do sítio nem da neve é baixado, e o contrário também.
+- **CA-140** Dado o arremesso, então sai balão d'água e o botão mostra 🎈; quem leva na dupla bambeia e segue.
+- **CA-141** Dada a TV de 2021 (Chromium 79), então o cenário abre e desenha.
+- **CA-142** Dado o fim da partida, então o recorde do skate não mexe nos outros dois.
 
 ## O que na imagem é do Blender e fica mais simples no jogo
 A imagem parada usa cerca de 1,2 milhão de faces e luz calculada com calma. No jogo:
