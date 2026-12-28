@@ -2,7 +2,7 @@
    Página de teste. Limites de gesto tirados das medições do motor-camtv (rodadas 4 e 5).
    A imagem da câmera não é gravada nem enviada; os relatórios têm só números. */
 
-const VERSAO = '0.1.2';
+const VERSAO = '0.1.3';
 const $ = (id) => document.getElementById(id);
 const nv = navigator;
 
@@ -294,7 +294,7 @@ const r1 = (n) => (n == null ? null : Math.round(n * 10) / 10);
 async function medir() {
   medindo = true; gravando = []; eventos.pulo = 0; eventos.agacho = 0;
   mostrar(''); palco.classList.add('on'); $('sair').classList.add('on');
-  let titulo = '', sub = '', alvo = null, fim = 0;
+  let titulo = '', sub = '', alvo = null, fim = 0, semBolinha = false;
   const amostras = [];
   let lidas = 0;
   aoLer = (t) => { lidas++; if (corpo.valido) amostras.push({ t, a: corpo.angCru - corpo.ang0, s: corpo.ang - corpo.ang0, d: corpo.dir, h: corpo.subida }); };
@@ -310,7 +310,7 @@ async function medir() {
     const m = W * 0.12, px = (v) => m + (v + 1) / 2 * (W - 2 * m), y = H * 0.68;
     x.fillStyle = 'rgba(255,255,255,.15)'; x.fillRect(m, y - u, W - 2 * m, u * 2);
     if (alvo != null) { x.fillStyle = '#ffb300'; x.beginPath(); x.arc(px(alvo), y, u * 6, 0, 7); x.fill(); }
-    x.fillStyle = corpo.valido ? '#7dffb0' : '#ff9d9d'; x.beginPath(); x.arc(px(corpo.dir), y, u * 3.5, 0, 7); x.fill();
+    if (!semBolinha) { x.fillStyle = corpo.valido ? '#7dffb0' : '#ff9d9d'; x.beginPath(); x.arc(px(corpo.dir), y, u * 3.5, 0, 7); x.fill(); }
     x.fillStyle = '#9aa5dc'; x.font = (u * 4) + 'px system-ui';
     x.fillText(corpo.valido ? 'tronco ' + (corpo.ang - corpo.ang0).toFixed(0) + '° · ' + porSegundo().toFixed(0) + ' leituras/s' : 'não estou te vendo bem: ' + corpo.motivo, W / 2, H * 0.9);
     requestAnimationFrame(desenha);
@@ -328,12 +328,14 @@ async function medir() {
   const cru = e.dados.map((d) => d.a), tremor = cru.slice(1).map((v, i) => Math.abs(v - cru[i]));
   REL.parado = { balancoP95: r1(p95(cru.map(Math.abs))), tremorP95: r1(p95(tremor)), desvio: r1(med(cru)), foraDaFolga: Math.round(100 * e.dados.filter((d) => d.d !== 0).length / Math.max(1, e.dados.length)), leituras: e.dados.length };
   // 2 e 3. até onde a pessoa inclina com conforto
-  e = await etapa('Incline para a ESQUERDA', 'e segure', 4); REL.esquerda = { mediana: r1(med(e.dados.slice(Math.floor(e.dados.length / 2)).map((d) => d.s))), maximo: r1(Math.min(...e.dados.map((d) => d.s), 0)) };
-  e = await etapa('Incline para a DIREITA', 'e segure', 4); REL.direita = { mediana: r1(med(e.dados.slice(Math.floor(e.dados.length / 2)).map((d) => d.s))), maximo: r1(Math.max(...e.dados.map((d) => d.s), 0)) };
+  semBolinha = true;   // sem a bolinha, a pessoa inclina até onde é confortável, e não até a bolinha bater na ponta
+  e = await etapa('Incline para a ESQUERDA', 'até onde for confortável, e segure', 4); REL.esquerda = { mediana: r1(med(e.dados.slice(Math.floor(e.dados.length / 2)).map((d) => d.s))), maximo: r1(Math.min(...e.dados.map((d) => d.s), 0)) };
+  e = await etapa('Incline para a DIREITA', 'até onde for confortável, e segure', 4); REL.direita = { mediana: r1(med(e.dados.slice(Math.floor(e.dados.length / 2)).map((d) => d.s))), maximo: r1(Math.max(...e.dados.map((d) => d.s), 0)) };
   // 4. seguir a bolinha: tempo de resposta e erro parado no alvo
   const alvos = [0.6, -0.6, 0, 1, -1, 0.3], tempos = [], erros = [], saidas = [];
   for (const a of alvos) {
-    e = await etapa('Leve a bolinha verde', 'até a bolinha amarela, e segure', 3, a);
+    semBolinha = false;
+    e = await etapa(a === 0 ? 'CENTRO' : a < 0 ? '⬅ ESQUERDA' : 'DIREITA ➡', Math.abs(a) === 1 ? 'tudo' : a === 0 ? 'em pé' : 'um pouco', 3, a);
     const chegou = e.dados.find((d) => Math.abs(d.d - a) < 0.2);
     if (chegou) tempos.push(chegou.t - e.ini);
     const d0 = e.dados.length ? e.dados[0].d : 0, saiu = e.dados.find((d) => Math.abs(d.d - d0) > 0.15);   // quando a pessoa começou a se mexer
