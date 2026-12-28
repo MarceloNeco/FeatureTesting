@@ -13,8 +13,9 @@ corpo cabem juntos a 30 quadros por segundo.
 - **RN-4** Toda fileira de obstáculos tem uma passagem, e dá tempo de ir de uma passagem à seguinte. Ficar parado no meio não basta.
 - **RN-5** Ajustes na tela: velocidade, largura da pista, espaço entre obstáculos, distância da câmera, força da inclinação e
   boneco em pé ou sentado. Ficam no aparelho. Abrir os ajustes pausa.
-- **RN-6** Três jeitos de ler: junto do desenho sem limite, junto com até 15 leituras por segundo, e separado (outra fila).
-  "Medir a velocidade" compara os três com o desenho sozinho, mostra os números e guarda o melhor. Sem medição, vale o separado.
+- **RN-6** Quatro jeitos de ler: junto do desenho sem limite, junto com até 15 leituras por segundo, separado (outra fila, na
+  placa de vídeo) e separado no processador (não disputa a placa com o desenho). Cada um aquece até a leitura engrenar.
+  "Medir a velocidade" compara os quatro com o desenho sozinho, mostra os números e guarda o melhor. Sem medição, vale o separado.
   Se o separado não abrir, usa o junto com 15.
 - **RN-7** Abaixo de 28 quadros por segundo, a nitidez cai um degrau. Na medição ela fica fixa, para comparar igual com igual.
 - **RN-8** Sem ver a pessoa por 5 s, pausa. Câmera negada ou ausente: aviso claro e jogo com o dedo ou o teclado.
@@ -35,6 +36,8 @@ corpo cabem juntos a 30 quadros por segundo.
 - **CA-11** Dada a página inteira em uso, então nenhum pedido sai do site, nem pela fila separada.
 - **CA-12** Dada a leitura separada, então ela alimenta a mesma regra de leitura do Inclina!.
 - **CA-13** Dada a pessoa fora da câmera por 5 s, então pausa, e volta quando ela volta.
+- **CA-15** Dado o boneco na borda, em pé ou sentado, com a tela em pé ou deitada, então aparece inteiro; obstáculo que já
+  passou some e não tapa o boneco.
 - **CA-14** No celular do dono: 30 quadros por segundo ou mais com a leitura ligada. **Sem teste automático**: só o aparelho dele responde.
 
 ## Desempenho desde o desenho

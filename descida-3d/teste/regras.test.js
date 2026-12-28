@@ -67,5 +67,6 @@ test('CA-10: escolhe o melhor jeito de ler', () => {
   assert.equal(escolherModo(r(v(45, 28), v(50, 15), v(55, 12))), 'junto');
   assert.equal(escolherModo(r(v(18, 19), v(22, 14), v(26, 10))), 'separada');
   assert.equal(escolherModo(r(v(18, 19), v(32, 14), null)), 'junto15');
+  assert.equal(escolherModo({ ...r(v(18, 19), v(22, 14), v(24, 18)), separadaCPU: v(58, 13) }), 'separadaCPU');
   assert.equal(escolherModo(r(v(18, 19), v(32, 14), v(60, 3))), 'junto15');   // leitura lenta demais não serve de controle
 });
