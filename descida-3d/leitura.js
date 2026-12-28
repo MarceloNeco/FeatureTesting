@@ -1,6 +1,6 @@
 /* Descida 3D: a leitura do corpo. Tudo entre as marcas "limites" e "o jogo" é cópia, letra por letra, de
    ../camtv-inclina/jogo.js (referência do motor de câmera). Não mexa aqui: um teste compara os dois. */
-const VERSAO = '0.6.0';
+const VERSAO = '0.7.0';
 const $ = (id) => document.getElementById(id);
 const nv = navigator;
 
@@ -12,6 +12,7 @@ const LIM = {
   pulo: 0.12,        // troncos que o quadril sobe
   puloPe: 0.08,      // troncos que os tornozelos sobem (quando aparecem)
   agacho: 0.28,      // troncos que o quadril desce (no celular real as descidas ficaram entre 0,39 e 0,55)
+  braco: 0.3,        // troncos que o punho passa acima do ombro para contar "braço para cima"
   segura: 0.4,       // s em que o último comando vale quando a leitura falha
   visivel: 0.5,      // confiança mínima de um ponto
   semCorpo: 5        // s sem ver a pessoa até pausar
@@ -23,11 +24,11 @@ const MODELOS = [['leve', '../../kids/libs/mediapipe/pose_landmarker_lite.task']
 const video = $('video'), guia = $('guia'), palco = $('palco');
 let fluxo = null, leitor = null, trava = null, lendo = false;
 const INFO = { versao: VERSAO, modelo: null, onde: null, camera: null, aparelho: nv.userAgent, tela: [screen.width, screen.height, devicePixelRatio] };
-const corpo = { visto: false, valido: false, pes: false, ang: 0, ang0: 0, dir: 0, pulando: false, agachado: false, subida: 0, t: 0, ultimoVisto: 0, pontos: null, motivo: 'sem corpo' };
+const corpo = { visto: false, valido: false, pes: false, ang: 0, ang0: 0, dir: 0, pulando: false, agachado: false, braco: false, subida: 0, t: 0, ultimoVisto: 0, pontos: null, motivo: 'sem corpo' };
 let quadril0 = null, pe0 = null, Tref = null, angSuave = null, tAnt = 0;
 const troncos = [];
 const leituras = [];        // tempos das leituras (para leituras por segundo)
-const eventos = { pulo: 0, agacho: 0 };
+const eventos = { pulo: 0, agacho: 0, braco: 0 };
 let aoLer = null;           // quem quer saber de cada leitura (medição)
 let gravando = null;        // lista de pontos (só números) durante a medição
 
@@ -97,11 +98,14 @@ function ler(res) {
       corpo.ang = angSuave; corpo.angCru = ang;
       const a = angSuave - corpo.ang0, m = Math.abs(a);
       corpo.dir = m <= LIM.folga ? 0 : Math.sign(a) * Math.min(1, (m - LIM.folga) / (LIM.cheio - LIM.folga));
-      const qy = q.y / Tref, py = Math.max(te.y, td.y) / Tref;
+      const qy = q.y, py = Math.max(te.y, td.y);   // em pixels; a régua divide só a diferença (antes, a régua mudando criava subida ou descida falsa)
       corpo.pes = Math.min(te.v, td.v) >= LIM.visivel && Math.max(te.y, td.y) < H * 0.99;
       if (quadril0 == null) { quadril0 = qy; pe0 = corpo.pes ? py : null; }
-      const sub = quadril0 - qy; corpo.subida = sub;
-      const subPe = corpo.pes && pe0 != null ? pe0 - py : null;
+      const sub = (quadril0 - qy) / Tref; corpo.subida = sub;
+      const subPe = corpo.pes && pe0 != null ? (pe0 - py) / Tref : null;
+      const me = P(15), md = P(16), alto = (m, o) => m.v >= LIM.visivel && m.y < o.y - LIM.braco * Tref;
+      if (!corpo.braco && (alto(me, oe) || alto(md, od))) { corpo.braco = true; eventos.braco++; }
+      else if (corpo.braco && me.y > oe.y && md.y > od.y) corpo.braco = false;
       // a altura "em pé" acompanha devagar quem dá um passo para a frente ou para trás
       if (Math.abs(sub) < 0.08) { quadril0 += (qy - quadril0) * (1 - Math.exp(-dt / 4)); if (corpo.pes) pe0 = pe0 == null ? py : pe0 + (py - pe0) * (1 - Math.exp(-dt / 4)); }
       const eraPulo = corpo.pulando, eraAgacho = corpo.agachado;
@@ -119,7 +123,7 @@ function ler(res) {
   if (aoLer) aoLer(t);
 }
 const porSegundo = () => (leituras.length > 1 ? (leituras.length - 1) / (leituras[leituras.length - 1] - leituras[0]) : 0);
-function zerarGestos() { quadril0 = null; pe0 = null; Tref = null; troncos.length = 0; corpo.pulando = false; corpo.agachado = false; }   // a régua recomeça: antes a pessoa estava perto, tocando no botão
+function zerarGestos() { quadril0 = null; pe0 = null; Tref = null; troncos.length = 0; corpo.pulando = false; corpo.agachado = false; corpo.braco = false; }   // a régua recomeça: antes a pessoa estava perto, tocando no botão
 
 // ---------- som (sem arquivo: apitos) ----------
 let audio = null;

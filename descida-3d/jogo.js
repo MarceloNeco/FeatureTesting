@@ -5,11 +5,12 @@ import { PADRAO, FAIXAS, PARTIDA, TIROS, criarDescida, passo, fileira, primeiraD
 import { comandos, usarFonte, leitorDeCorpo, zerarComandos } from './comandos.js';
 import { usarModo, modoAtual, contagem, contar, ficarSoCom, leitoresAbertos, resumoLeitura, zerarLeituras } from './modos.js';
 import { criarMundo, preparar } from './cena.js';
+import { TEMAS } from './temas.js';
 import { MUSICAS } from './musicas.js';
 import { musica, efeitos, estado as som, escuta } from './som.js';
 
 const $ = (id) => document.getElementById(id);
-const GUARDA = 'descida3d-ajustes', GUARDA_MODO = 'descida3d-leitura', GUARDA_RECORDE = 'descida3d-recorde';
+const GUARDA = 'descida3d-ajustes', GUARDA_MODO = 'descida3d-leitura', GUARDA_CENARIO = 'descida3d-cenario';
 const ler = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem armazenamento */ } };
 
@@ -34,6 +35,14 @@ $('btPadrao').onclick = () => { const igual = valeRecorde(aj); Object.assign(aj,
 $('btAjustes').onclick = () => { J.ajustando = true; mostrarAjustes(); $('ajustes').classList.add('on'); };
 $('btFecharAjustes').onclick = () => { J.ajustando = false; $('ajustes').classList.remove('on'); };
 
+// ---------- o cenário ----------
+let cenario = 'sitio', tema = TEMAS.sitio;
+function escolher(qual) {
+  if (!Object.hasOwn(TEMAS, qual)) qual = 'sitio'; cenario = qual; tema = TEMAS[qual]; document.body.dataset.cenario = qual; $('coisa').textContent = (qual === 'neve' ? 'uma ' : 'um ') + tema.coisas;
+  for (const b of document.querySelectorAll('#cenarios button')) b.setAttribute('aria-pressed', b.dataset.cenario === qual);
+  mostrarRecordes(); preparar(qual).catch(() => { /* a partida tenta de novo e avisa */ });
+}
+
 // ---------- a descida ----------
 const J = { rodando: false, modo: 'dedo', d: null, dir: 0, dedo: 0, teclas: { ArrowLeft: false, ArrowRight: false, ArrowDown: false }, ponteiro: null, puloAte: 0, agachaAte: 0, joga: false, ajustando: false, medindo: false, contagem: 0, tempo: 0, semValido: 0, quadrosJogo: 0, colar: 0, ultimaEstrela: -9, canto: 3, semente: 1, ant: 0, olhou: 0, vez: 0 };
 const M = medidor(), CONTAGEM = 3, TECNICO = new URLSearchParams(location.search).has('medir');   // números na tela só com ?medir no endereço
@@ -45,10 +54,10 @@ function mostrar(id) { for (const t of document.querySelectorAll('.tela')) t.cla
 function sessao() { const vez = ++J.vez; return () => { if (vez !== J.vez) throw new Error('cancelado'); }; }
 function recomecar() { J.d = criarDescida(aj, J.semente, true); J.contagem = CONTAGEM; }
 async function abrirMundo(modo, vale, partida) {
-  if (partida) { $('posTitulo').textContent = 'Carregando o sítio…'; $('posTexto').textContent = 'Só na primeira vez demora um pouco.'; mostrar('posicao'); }
-  await preparar(); vale();
+  if (partida) { $('posTitulo').textContent = `Carregando ${tema.nome}…`; $('posTexto').textContent = 'Só na primeira vez demora um pouco.'; mostrar('posicao'); }
+  const qual = cenario; await preparar(qual); vale();
   const velha = $('mundo'), nova = velha.cloneNode(); velha.replaceWith(nova); nova.classList.add('on'); mostrar('');
-  const m = await criarMundo(nova);
+  const m = await criarMundo(nova, qual);
   try { vale(); } catch (e) { m.destruir(); throw e; }
   mundo = m; m.nitidez(nivelBom); J.semente = Math.floor(Math.random() * 1e9);
   Object.assign(J, { rodando: true, modo, d: criarDescida(aj, J.semente, partida), contagem: partida ? CONTAGEM : 0, dir: 0, dedo: 0, ponteiro: null, puloAte: 0, agachaAte: 0, joga: false, ajustando: false, medindo: false, tempo: 0, semValido: 0, quadrosJogo: 0, colar: 0, ultimaEstrela: -9, canto: 3, ant: 0, olhou: 0 });
@@ -77,18 +86,18 @@ function quadro() {
     if (J.contagem > 0) { const n = J.contagem === CONTAGEM ? 0 : Math.ceil(J.contagem); J.contagem -= dt; const m = Math.ceil(J.contagem); if (m !== n) efeitos.tocar(m > 0 ? 'conta' : 'vai'); } else { const voava = J.d.noAr, caindo = J.d.vy; ev = passo(J.d, aj, J.dir, dt, g); if (voava && !J.d.noAr) efeitos.tocar('pouso', Math.min(1, 0.4 - caindo / 12)); }
     if (ev.includes('pulou')) { J.puloAte = 0; efeitos.tocar('pulo'); }
     if (ev.includes('jogou')) efeitos.tocar('joga');
-    if (ev.includes('quebrou')) { efeitos.tocar('quebra'); const t = J.d.quebras[J.d.quebras.length - 1].tipo; efeitos.tocar(t === 'tronco' || t === 'galho' ? 'madeira' : 'palha', 0.45); }
+    if (ev.includes('quebrou')) { efeitos.tocar('quebra'); const t = J.d.quebras[J.d.quebras.length - 1].tipo; efeitos.tocar(t === 'tronco' || t === 'galho' ? 'madeira' : tema.macio, 0.45); }
     if (ev.includes('rampa')) efeitos.tocar('rampa');
     if (ev.includes('estrela')) { J.colar = J.tempo - J.ultimaEstrela < 4 ? Math.min(6, J.colar + 1) : 1; J.ultimaEstrela = J.tempo; efeitos.tocar('estrela' + J.colar); }   // estrelas seguidas sobem de nota
     if (ev.includes('limpa') && J.d.sequencia % 5 === 0 && J.d.sequencia <= 15) efeitos.tocar('sobe');   // o multiplicador subiu
     if (ev.includes('fim')) { terminar(); return; }
     if (ev.includes('bateu')) { efeitos.tocar(noQueBateu()); J.ultimaEstrela = -9; document.body.classList.add('bateu'); setTimeout(() => document.body.classList.remove('bateu'), 250); }
   }
-  efeitos.chao(parado || J.medindo || J.contagem > 0 ? null : J.d.noAr ? 'vento' : 'grama');
+  efeitos.chao(parado || J.medindo || J.contagem > 0 ? null : J.d.noAr ? 'vento' : tema.chao);
   if (mundo.atualizar(J.d, aj, J.dir, dt)) efeitos.tocar('revoada');
   if (!parado && (J.canto -= dt) < 0) { J.canto = 4 + Math.random() * 6; efeitos.tocar('passaro', 0.5 + Math.random() * 0.5); }
   if (J.d.partida) placar();
-  if (!J.medindo) aviso(semPessoa ? 'Volte para a frente da câmera' : J.d.partida && J.d.municao === TIROS && J.d.t < 4 ? (J.modo === 'dedo' ? 'TOQUE NO 🍅: QUEBRA!' : '✋ LEVANTE O BRAÇO: 🍅') : '');
+  if (!J.medindo) aviso(semPessoa ? 'Volte para a frente da câmera' : J.d.partida && J.d.municao === TIROS && J.d.t < 4 ? (J.modo === 'dedo' ? `TOQUE NO ${tema.coisa}: QUEBRA!` : `✋ LEVANTE O BRAÇO: ${tema.coisa}`) : '');
   $('aviso').classList.toggle('alto', !semPessoa && !J.medindo);
   if (ms - J.olhou > 1000) {                                                // uma vez por segundo: a placa e a nitidez
     J.olhou = ms;
@@ -100,12 +109,12 @@ function quadro() {
   }
 }
 /** Palha ou terra soa fofo; tronco e galho, madeira. */
-function noQueBateu() { let perto = null; for (let i = primeiraDesde(J.d, aj, J.d.dist - 3); ; i++) { const f = fileira(J.d, aj, i); if (f.z > J.d.dist + 3) break; if (!perto || Math.abs(f.z - J.d.dist) < Math.abs(perto.z - J.d.dist)) perto = f; } return perto && (perto.tipo === 'tronco' || perto.tipo === 'galho') ? 'madeira' : 'palha'; }
+function noQueBateu() { let perto = null; for (let i = primeiraDesde(J.d, aj, J.d.dist - 3); ; i++) { const f = fileira(J.d, aj, i); if (f.z > J.d.dist + 3) break; if (!perto || Math.abs(f.z - J.d.dist) < Math.abs(perto.z - J.d.dist)) perto = f; } return perto && (perto.tipo === 'tronco' || perto.tipo === 'galho') ? 'madeira' : tema.macio; }
 const letreiro = { nome: '', ate: 0 };
 musica.aoTrocar((m) => { const nome = '♪ ' + m.nome + ' · ' + m.autor; if (nome !== letreiro.nome) { letreiro.nome = nome; letreiro.ate = performance.now() + 6000; J.olhou = 0; } botoesDeSom(); });
 const escrever = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; }, milhar = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
 function placar() {
-  escrever('hudTempo', Math.ceil(Math.max(0, PARTIDA - J.d.t)) + 's'); escrever('hudPontos', milhar(J.d.pontos)); escrever('hudVezes', 'x' + multiplicador(J.d.sequencia)); escrever('btJoga', '🍅 ' + J.d.municao); $('btJoga').classList.toggle('vazio', !J.d.municao);
+  escrever('hudTempo', Math.ceil(Math.max(0, PARTIDA - J.d.t)) + 's'); escrever('hudPontos', milhar(J.d.pontos)); escrever('hudVezes', 'x' + multiplicador(J.d.sequencia)); escrever('btJoga', tema.coisa + ' ' + J.d.municao); $('btJoga').classList.toggle('vazio', !J.d.municao);
   const g = proximoGesto(J.d, aj), t = g && g.avisar ? (g.tipo === 'tronco' ? '⬆ PULE!' : '⬇ AGACHE!') : '';
   if (t && !$('dica').classList.contains('on')) efeitos.tocar(g.tipo === 'tronco' ? 'pule' : 'agache');
   if (t) escrever('dica', t); $('dica').classList.toggle('on', !!t);
@@ -147,12 +156,13 @@ async function medir() {
   } catch (e) { falhou(e, vale); }
 }
 // ---------- fim da partida e recorde ----------
-function recordes() { const r = ler(GUARDA_RECORDE) || {}, ok = {}; for (const k of ['corpo', 'dedo']) if (Number.isFinite(r[k]) && r[k] > 0) ok[k] = r[k]; return ok; }
+const guardaRecorde = () => 'descida3d-recorde' + (cenario === 'sitio' ? '' : '-' + cenario);   // cada cenário tem o seu; o antigo é o do sítio
+function recordes() { const r = ler(guardaRecorde()) || {}, ok = {}; for (const k of ['corpo', 'dedo']) if (Number.isFinite(r[k]) && r[k] > 0) ok[k] = r[k]; return ok; }
 function mostrarRecordes() { const r = recordes(); $('recordes').textContent = [r.corpo && '🤸 ' + milhar(r.corpo), r.dedo && '👆 ' + milhar(r.dedo)].filter(Boolean).join(' · '); $('recordes').hidden = !r.corpo && !r.dedo; }
 function terminar() {
   const d = J.d, modo = J.modo, r = recordes(), antes = r[modo] || 0, vale = valeRecorde(aj), novo = vale && d.pontos > antes;
   guardarNumeros(); fecharMundo(); L.soltarCamera(); efeitos.tocar(novo ? 'recorde' : 'fim');
-  if (novo) guardar(GUARDA_RECORDE, { ...r, [modo]: d.pontos });
+  if (novo) guardar(guardaRecorde(), { ...r, [modo]: d.pontos });
   mostrarRecordes();
   $('fimPontos').textContent = milhar(d.pontos);
   $('fimRecorde').textContent = !vale ? 'Com a pista mudada nos ajustes, o recorde não vale.' : novo ? '🏆 Novo recorde!' : 'Seu recorde: ' + milhar(antes);
@@ -197,7 +207,7 @@ $('btCorpo').onclick = () => jogar('corpo'); $('btDedo').onclick = () => jogar('
 $('sair').onclick = sair;
 $('btCancelar').onclick = () => pararTudo();
 $('btRelInicio').onclick = $('btFimInicio').onclick = () => { musica.parar(); mostrar('inicio'); };
-$('btFimNumeros').onclick = relatorio; mostrarRecordes();
+$('btFimNumeros').onclick = relatorio;
 $('btCopiar').onclick = async () => { const t = $('relTexto'); try { await navigator.clipboard.writeText(t.value); } catch (e) { t.select(); document.execCommand('copy'); } $('btCopiar').textContent = '✔ Copiado'; setTimeout(() => { $('btCopiar').textContent = '📋 Copiar os números'; }, 2000); };
 usarFonte(leitorDeCorpo(L.corpo, L.LIM));                                  // de onde vêm os comandos; outro aparelho pode entrar aqui no lugar
 $('btJoga').onpointerdown = (ev) => { ev.preventDefault(); if (J.rodando && !J.ajustando) J.joga = true; };                                   // no encostar do dedo, sem esperar soltar
@@ -242,5 +252,6 @@ document.addEventListener('visibilitychange', () => {
 function botoesDeSom() { $('btMusica').textContent = musica.ligada() ? '🎵 Música ligada' : '🎵 Música desligada'; $('btEfeitos').textContent = efeitos.ligados() ? '🔔 Efeitos ligados' : '🔕 Efeitos desligados'; $('btOutra').hidden = !musica.ligada(); }
 $('btMusica').onclick = () => { if (!musica.ligada(!musica.ligada())) letreiro.ate = 0; botoesDeSom(); }; $('btEfeitos').onclick = () => { efeitos.ligados(!efeitos.ligados()); botoesDeSom(); }; $('btOutra').onclick = () => musica.outra(); botoesDeSom();
 $('creditos').textContent = 'Músicas da Bolinho FM: ' + [...new Set(MUSICAS.map((m) => m.autor))].map((a) => { const s = MUSICAS.filter((m) => m.autor === a); return a + ' (' + (s[0].licenca === 'own work' ? 'nossas' : s[0].licenca) + '): ' + s.map((m) => m.nome).join(', '); }).join('. ') + '.';
-preparar().catch(() => { /* a partida tenta de novo e avisa */ });
+for (const b of document.querySelectorAll('#cenarios button')) b.onclick = () => { escolher(b.dataset.cenario); guardar(GUARDA_CENARIO, cenario); };
+escolher(ler(GUARDA_CENARIO));
 API = window.Descida = { J, L, aj, SEG_MEDIDA: 7, naTela: () => mundo.naTela(), leitoresAbertos, fileira: (i) => fileira(J.d, aj, i), desenhos: () => mundo.desenhos(), triangulos: () => mundo.triangulos(), enfeites: () => mundo.enfeites(), nitidez: (n) => mundo.nitidez(n), assento: () => mundo.assento(), camadas: (x, dist, seg) => mundo.camadas(x, dist, seg), revoada: (k, em) => mundo.revoada(k, em), som, escuta, usarFonte, pinta: (dt) => mundo.atualizar(J.d, aj, J.dir, dt) };

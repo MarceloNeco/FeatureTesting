@@ -1,7 +1,7 @@
 /* O que se mexe no sítio sem ser obstáculo: garças, passarinhos da cerca, borboletas, pipas, balão e pétalas. Ficha: FICHA-CAMADA-3B.md (RN-27).
    Tudo é calculado do tempo ou da distância, sem guardar estado, e cada bando é um desenho só. */
 const TAU = Math.PI * 2, BANDO = 5, ENTRE = 62;                            // passarinhos por pouso, metros entre um pouso e outro
-export function fazerVida({ THREE, scene, ladeira, altura, sorteio }) {
+export function fazerVida({ THREE, scene, ladeira, altura, sorteio, cai, sitio }) {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), p = new THREE.Vector3(), e3 = new THREE.Vector3(), cor = new THREE.Color(), uT = { value: 0 };
   const geometria = (pos, cores, idx) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cores, 3)); if (idx) g.setIndex(idx); g.computeVertexNormals(); return g; };
   /** Corpo em gomos (z para a frente é -z), bico, rabo e duas asas. A asa é o que passa de "ombro" para o lado. */
@@ -41,11 +41,11 @@ export function fazerVida({ THREE, scene, ladeira, altura, sorteio }) {
     return geometria(pos, c, idx);
   }
   const matPipa = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false, emissive: '#503a20' }); matPipa.onBeforeCompile = (s) => { s.uniforms.uT = uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', 'vec3 transformed = position; { float r = max(0., -.95 - position.y); transformed.x += sin(uT * 3.2 - r * 1.9 + float(gl_InstanceID)) * r * .2; transformed.z += r * .25; }'); };
-  const pipas = new THREE.InstancedMesh(pipa(), matPipa, 3); pipas.frustumCulled = false; scene.add(pipas);
+  const pipas = new THREE.InstancedMesh(pipa(), matPipa, 3); pipas.frustumCulled = false; pipas.visible = sitio; scene.add(pipas);
 
-  // ---------- pétalas de jacarandá: caem e voltam a cair em volta da câmera ----------
-  const PETALAS = 46, gp = new THREE.InstancedBufferGeometry(); gp.setAttribute('position', new THREE.Float32BufferAttribute([-0.045, 0, 0, 0, 0, -0.075, 0.045, 0, 0, 0, 0, 0.075], 3)); gp.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); gp.setIndex([0, 1, 2, 0, 2, 3]); gp.instanceCount = PETALAS;
-  gp.setAttribute('aSorte', new THREE.InstancedBufferAttribute(Float32Array.from({ length: PETALAS * 4 }, (_, i) => sorteio(i, 21)), 4)); const uD = { value: 0 }, uL = { value: 10 }, matPetala = new THREE.MeshBasicMaterial({ color: '#b58be6', side: THREE.DoubleSide });
+  // ---------- pétalas de jacarandá ou flocos de neve: caem e voltam a cair em volta da câmera ----------
+  const PETALAS = cai.n, gp = new THREE.InstancedBufferGeometry(); gp.setAttribute('position', new THREE.Float32BufferAttribute((sitio ? [-0.045, 0, 0, 0, 0, -0.075, 0.045, 0, 0, 0, 0, 0.075] : [-0.03, 0, 0, 0, 0, -0.03, 0.03, 0, 0, 0, 0, 0.03]), 3)); gp.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); gp.setIndex([0, 1, 2, 0, 2, 3]); gp.instanceCount = PETALAS;
+  gp.setAttribute('aSorte', new THREE.InstancedBufferAttribute(Float32Array.from({ length: PETALAS * 4 }, (_, i) => sorteio(i, 21)), 4)); const uD = { value: 0 }, uL = { value: 10 }, matPetala = new THREE.MeshBasicMaterial({ color: cai.cor, side: THREE.DoubleSide });
   matPetala.onBeforeCompile = (s) => { s.uniforms.uT = uT; s.uniforms.uD = uD; s.uniforms.uL = uL; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aSorte; uniform float uT, uD, uL;').replace('#include <begin_vertex>', `vec3 transformed; { float a = uT * (1.5 + aSorte.w * 2.) + aSorte.x * 6.283, y = 5. - mod(aSorte.y * 5. + uT * (.45 + .3 * aSorte.z), 5.), z = mod(aSorte.z * 26. + uD, 26.) - 25.; vec3 q = position; q.yz = mat2(cos(a), sin(a), -sin(a), cos(a)) * q.yz; q.xy = mat2(cos(a * .7), sin(a * .7), -sin(a * .7), cos(a * .7)) * q.xy; float x = (aSorte.x - .5) * (uL + 9.) + sin(uT * 1.1 + aSorte.w * 6.) * .7; transformed = q * smoothstep(0., .4, y) * max(step(uL * .5 + .2, abs(x)), smoothstep(2.5, 2.9, y)) + vec3(x, y, z); }`); };
   const petalas = new THREE.Mesh(gp, matPetala); petalas.frustumCulled = false; ladeira.add(petalas);
 
@@ -62,7 +62,7 @@ export function fazerVida({ THREE, scene, ladeira, altura, sorteio }) {
   }
   let ultimo = -1, leve = false;
   return {
-    revoada, nivel(l) { leve = l; borboletas.m.visible = petalas.visible = !l; },
+    revoada, nivel(l) { leve = l; borboletas.m.visible = !l && sitio; petalas.visible = !l; },
     /** Devolve verdadeiro no quadro em que um bando levanta voo. */
     atualizar({ d, larg, tempo, camera, giro }) {
       uT.value = tempo; uD.value = d.dist; uL.value = larg; passaros.zera(); garcas.zera(); borboletas.zera(); let levantou = false;

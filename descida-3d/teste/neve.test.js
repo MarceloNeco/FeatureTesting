@@ -19,7 +19,7 @@ async function abrir({ nivel = 4, antes, ...o } = {}) { const c = await B.newCon
 const comeca = async (p) => { await p.click('#btDedo'); await p.waitForFunction(() => Descida.J.rodando && !(Descida.J.contagem > 0) && Descida.J.d.dist > 1); };
 const neve = async (o) => { const p = await abrir(o); await p.click('#cenarios [data-cenario=neve]'); return p; };
 test('CA-81: a escolha fica guardada, com nome, capa e recorde próprios', async () => {
-  const p = await abrir(); const olha = () => p.evaluate(() => [document.querySelector('#cenarios [aria-pressed=true]').dataset.cenario, getComputedStyle(document.getElementById('inicio')).backgroundImage.match(/(\w+)\/capa/)[1], document.getElementById('inicio').textContent.includes('bola de neve'), document.getElementById('recordes').textContent]);
+  const p = await abrir(); const olha = () => p.evaluate(() => [document.querySelector('#cenarios [aria-pressed=true]').dataset.cenario, getComputedStyle(document.getElementById('inicio')).backgroundImage.match(/(\w+)\/capa/)[1], document.getElementById('coisa').textContent.includes('bola de neve'), document.getElementById('recordes').textContent]);
   await p.evaluate(() => { localStorage.setItem('descida3d-recorde', '{"dedo":1230}'); localStorage.setItem('descida3d-recorde-neve', '{"dedo":4560}'); }); await p.reload(); assert.deepEqual(await olha(), ['sitio', 'sitio', false, '👆 1.230']); await p.click('#cenarios [data-cenario=neve]'); assert.deepEqual(await olha(), ['neve', 'neve', true, '👆 4.560']); await p.reload(); assert.deepEqual(await olha(), ['neve', 'neve', true, '👆 4.560']); await p.context().close();
 });
 test('CA-82: em cada pose ela aparece inteira, esquis no chão, e agachada passa debaixo do galho', async () => {

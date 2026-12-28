@@ -130,6 +130,19 @@
    ],
    "volume": 0.16
   },
+  "neve": {
+   "arquivos": [
+    "neve.wav"
+   ],
+   "volume": 0.5,
+   "laco": true
+  },
+  "gelo": {
+   "arquivos": [
+    "gelo.mp3"
+   ],
+   "volume": 0.9
+  },
   "joga": {
    "arquivos": [
     "joga.mp3"
