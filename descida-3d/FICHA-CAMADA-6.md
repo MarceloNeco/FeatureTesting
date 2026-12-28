@@ -36,12 +36,12 @@ Isto muda uma regra de hoje, "nenhuma conexão para fora do site": passa a valer
 - CA-87: dado o jogo aberto, quando ninguém toca em "Jogar na TV", então nenhuma conexão sai do site.
 - CA-88: dado o código certo, quando o celular inclina, pula, agacha e levanta o braço, então a menina da TV faz o mesmo.
 - CA-89: dado um código que não existe, então o celular diz isso em até 5 s, com o que fazer.
-- CA-90: dada uma partida, quando o celular some, então a TV pausa em até 1,5 s e continua quando ele volta.
+- CA-90: dada uma partida, quando o celular some, então a TV pausa em até 1,5 s e continua quando ele volta. Câmera travada ou celular guardado: pausa em até 3 s, em vez de repetir a última pose. TV recarregada fica com as mesmas letras. No fim, celular sumido por 5 s devolve a TV à sala.
 - CA-91: dado o Chromium 79, então a página da TV abre sem erro e os dois cenários desenham.
 - CA-92: dada uma partida, então o que saiu do celular são só os campos da tabela acima (o teste lê cada recado).
 - CA-93: dada a TV ligada, então ela mostra quadros por segundo e atraso.
 - CA-94: dado o corpo à vista, quando a pessoa levanta um braço (ou aperta OK), então a descida começa; no fim, começa outra.
-- CA-95: dado um segundo celular ou um recado estranho, então a partida de quem está jogando não muda.
+- CA-95: dado um segundo celular ou um recado estranho, então a partida de quem está jogando não muda. Quem perdeu a vez para outro celular é avisado.
 
 ## Medido em laboratório (28/Dez/2026)
 - O three.js do Motor PIXEL, como está, **não abre** no Chromium 79. Uma cópia convertida para esse navegador, com um pequeno

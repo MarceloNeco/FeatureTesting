@@ -75,6 +75,8 @@ function fecharMundo() {
 }
 /** Para tudo e volta ao início, com ou sem recado. */
 function pararTudo(recado) { fecharMundo(); L.soltarCamera(); musica.parar(); largarTV(); $('erroInicio').textContent = recado || ''; mostrar(TV ? 'sala' : 'inicio'); }
+const NAO_ABRIU = 'Não consegui abrir o cenário. Veja a internet da TV e levante um braço (ou aperte OK) para tentar de novo';
+let falhaTV = '';
 function quadro() {
   if (!J.rodando) return;
   const ms = performance.now(), passou = J.ant ? (ms - J.ant) / 1000 : 0, dt = J.ant ? Math.min(0.05, passou) : 0.016; J.ant = ms;
@@ -198,6 +200,7 @@ function relatorio() {
 function falhou(e, vale) {
   try { vale(); } catch (x) { return; }                                     // sessão cancelada: quem cancelou já arrumou a tela
   const nome = e && e.name;
+  if (TV) { falhaTV = NAO_ABRIU; pararTudo(); escrever('salaTexto', falhaTV); return; }
   pararTudo(nome === 'NotAllowedError' ? 'A câmera foi negada. Dá para jogar com o dedo, ou liberar a câmera nas configurações do navegador.'
     : nome === 'NotFoundError' ? 'Não achei câmera neste aparelho. Dá para jogar com o dedo.'
     : 'Não consegui abrir (' + String(e && e.message || e).slice(0, 80) + '). Tente de novo, ou jogue com o dedo.');
@@ -240,7 +243,7 @@ addEventListener('pointermove', (ev) => {
 });
 for (const e of ['pointerup', 'pointercancel']) addEventListener(e, (ev) => { riscos.delete(ev.pointerId); if (ev.pointerId === J.ponteiro) { J.ponteiro = null; J.dedo = 0; } });
 addEventListener('keydown', (ev) => {
-  if (TV && (ev.key === 'Enter' || ev.key === 'Escape' || ev.keyCode === 461)) { ev.preventDefault(); if (ev.key !== 'Enter') { if (estadoTV() !== 'sala') pararTudo(); } else if (!ev.repeat && estadoTV() !== 'jogo' && TV.ligado()) jogar('corpo'); return; }   // o controle remoto: OK e Voltar
+  if (TV && (ev.key === 'Enter' || ev.key === 'Escape' || ev.keyCode === 461)) { if (ev.key !== 'Enter' && estadoTV() === 'sala') return; ev.preventDefault(); if (ev.key !== 'Enter') pararTudo(); else if (ev.repeat) return; else if (estadoTV() === 'jogo') musica.comecar(); else if (!TV.sumiu()) { falhaTV = ''; jogar('corpo'); } return; }   // o controle remoto: OK e Voltar
   if (!J.rodando || J.ajustando) return;
   if (ev.key === 'x' || ev.key === 'X') { if (!ev.repeat) J.joga = true; }
   if (ev.key === 'ArrowUp' || ev.key === ' ') { if (!ev.repeat) J.puloAte = performance.now() + 150; ev.preventDefault(); }
@@ -263,8 +266,8 @@ let abrindo = false;
 function estadoTV() { return J.rodando || abrindo ? 'jogo' : $('fim').classList.contains('on') ? 'fim' : 'sala'; }
 if (NA_TV) {
   document.body.classList.add('tv');
-  TV = ladoTV({ cenarios: Object.keys(TEMAS), estado: estadoTV, cenario: (q) => { if (q !== cenario) escolher(q); }, sala: () => pararTudo(), texto: (t, ligada) => { escrever('salaTexto', t); $('sala').classList.toggle('ligada', !!ligada); },
-    comecar: () => { abrindo = true; jogar('corpo').then(() => { abrindo = false; }); } });
+  TV = ladoTV({ cenarios: Object.keys(TEMAS), estado: estadoTV, cenario: (q) => { if (q !== cenario) escolher(q); }, sala: () => pararTudo(), texto: (t, ligada) => { escrever('salaTexto', ligada && falhaTV ? falhaTV : t); $('sala').classList.toggle('ligada', !!ligada); },
+    comecar: () => { falhaTV = ''; abrindo = true; jogar('corpo').then(() => { abrindo = false; }); } });
   $('salaCodigo').textContent = TV.codigo; escrever('salaTexto', 'Ligando à internet…'); mostrar('sala');
 }
 // ---------- jogar na TV: esta página é o celular ----------
@@ -281,7 +284,8 @@ $('btLigarTV').onclick = () => {
     if (s === 'nao') { cel = null; erroTV('Não achei essa TV. Confira as 4 letras, e se a TV e o celular estão com internet.'); }
     if (s === 'cheia') { cel = null; erroTV('Essa TV já está com outro celular. Peça para ele sair primeiro.'); }
     if (s === 'achou') { $('btLigarTV').disabled = false; $('tvErro').textContent = ''; virarControle(); }
-    avisoTV = s === 'mudo' ? 'A TV parou de responder. Veja se o jogo ainda está aberto nela.' : '';
+    if (s === 'perdeu') { cel = null; pararTudo('Outro celular entrou nessa TV no seu lugar. Para voltar, toque em Jogar na TV.'); }
+    avisoTV = s === 'mudo' ? 'A TV parou de responder. Veja se o jogo ainda está aberto nela. Se as letras mudaram, toque em Sair e digite as novas.' : '';
   });
 };
 let avisoTV = '';
@@ -290,11 +294,12 @@ async function virarControle() {
   try {
     L.video.classList.remove('ver'); mostrar('posicao'); $('posTitulo').textContent = 'Carregando…'; $('posTexto').textContent = 'Permita o uso da câmera. Na primeira vez demora alguns segundos.'; mostrarCenarioTV();
     await L.abrirCamera(vale); await usarModo(jeito(), vale); await L.prepararCorpo(); vale();
-    const f = leitorDeCorpo(L.corpo, L.LIM); mostrar('controle'); cel.usar(f);
+    const f = leitorDeCorpo(L.corpo, L.LIM); mostrar('controle'); cel.usar(() => (document.hidden || performance.now() / 1000 - L.corpo.t > 1.2 ? null : f()));   // câmera parada ou celular guardado: a TV pausa em vez de repetir a última pose
     while (true) { await new Promise((ok) => setTimeout(ok, 500)); vale(); if (!L.cameraLigada()) { pararTudo('A câmera parou. Toque em Jogar na TV para ligar de novo.'); return; } escrever('controleAviso', avisoTV || (L.corpo.valido ? '' : 'Não te vejo bem: ' + L.corpo.motivo)); }
   } catch (e) { falhou(e, vale); }
 }
 function mostrarCenarioTV() { if (cel) cel.cenario(cenario); for (const b of document.querySelectorAll('#cenariosTV button')) b.setAttribute('aria-pressed', b.dataset.cenario === cenario); }
 for (const b of document.querySelectorAll('#cenariosTV button')) b.onclick = () => { escolher(b.dataset.cenario); guardar(GUARDA_CENARIO, cenario); mostrarCenarioTV(); };
 $('btSairTV').onclick = () => pararTudo();
+addEventListener('pagehide', () => { if (cel) pararTudo(); });              // saiu ou recarregou: a TV fica livre na hora
 API = window.Descida = { J, L, aj, SEG_MEDIDA: 7, naTela: () => mundo.naTela(), leitoresAbertos, fileira: (i) => fileira(J.d, aj, i), desenhos: () => mundo.desenhos(), triangulos: () => mundo.triangulos(), enfeites: () => mundo.enfeites(), nitidez: (n) => mundo.nitidez(n), assento: () => mundo.assento(), camadas: (x, dist, seg) => mundo.camadas(x, dist, seg), revoada: (k, em) => mundo.revoada(k, em), som, escuta, usarFonte, pinta: (dt) => mundo.atualizar(J.d, aj, J.dir, dt) };

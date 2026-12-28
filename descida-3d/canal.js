@@ -15,6 +15,7 @@ export function abrirCanal(codigo, aoReceber, aoMudar = () => {}) {
     ws.onmessage = (ev) => {
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (!m || m.topic !== topico) return;
+      if (m.event === 'phx_close' || m.event === 'phx_error' || (m.event === 'phx_reply' && !pronto && m.payload && m.payload.status === 'error')) { ws.close(); return; }   // só a sala caiu: começa de novo
       if (m.event === 'phx_reply' && !pronto && m.payload && m.payload.status === 'ok') { pronto = true; aoMudar('pronto'); }
       if (m.event === 'broadcast' && m.payload && m.payload.payload && typeof m.payload.payload === 'object') aoReceber(m.payload.payload);
     };

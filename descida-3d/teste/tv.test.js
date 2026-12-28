@@ -12,7 +12,7 @@ function correio() {
   C.para = (quem) => (ws) => {
     const eu = { ws, quem, sala: null }; ligados.push(eu); C.abertos++;
     ws.onMessage((t) => { const m = JSON.parse(t); if (m.event === 'phx_join') { eu.sala = m.topic; ws.send(JSON.stringify({ topic: m.topic, event: 'phx_reply', payload: { status: 'ok' }, ref: m.ref })); } if (m.event === 'broadcast') { C.recados.push({ quem, tam: t.length, t: Date.now(), m: m.payload.payload }); C.repassa(eu, m.payload.payload); } });
-    ws.onClose(() => ligados.splice(ligados.indexOf(eu), 1));
+    ws.onClose(() => { ligados.splice(ligados.indexOf(eu), 1); ws.close(); });
   };
   C.repassa = (de, m) => { if (C.mudo === de.quem) return; for (const o of ligados) if (o !== de && o.sala === de.sala) o.ws.send(JSON.stringify({ topic: o.sala, event: 'broadcast', payload: { type: 'broadcast', event: 'm', payload: m } })); };
   return C;
@@ -104,7 +104,7 @@ test('CA-90: TV recarregada fica com as mesmas letras e o celular se liga de nov
   const C = correio(), t = await tv(C), cod = await codigoDe(t), c = await celular(C, cod); await t.reload(); await t.waitForFunction((x) => document.getElementById('salaCodigo').textContent === x, cod); await jogando(t, c); await fecha(t, c);
 });
 test('RN-50: cenário que não abre é dito na TV', async () => {
-  const C = correio(), t = await tv(C), c = await celular(C, await codigoDe(t)); await t.route('**/modelos.bin', (r) => r.abort()); await t.waitForFunction(() => /levante um braço/i.test(document.getElementById('salaTexto').textContent)); await t.keyboard.press('Enter');
+  const C = correio(), t = await tv(C); await t.route('**/modelos.bin', (r) => r.abort()); await t.reload(); const c = await celular(C, await codigoDe(t)); await t.waitForFunction(() => /levante um braço/i.test(document.getElementById('salaTexto').textContent)); await t.keyboard.press('Enter');
   await t.waitForFunction(() => /não consegui abrir/i.test(document.getElementById('salaTexto').textContent)); await t.waitForTimeout(1300); assert.match(await t.textContent('#salaTexto'), /não consegui abrir/i); assert.equal(await t.isVisible('#sala'), true); await fecha(t, c);
 });
 test('RN-53: no fim, se o celular some de vez, a TV volta a mostrar as letras', async () => {
