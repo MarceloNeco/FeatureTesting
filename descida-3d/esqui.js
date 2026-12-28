@@ -33,6 +33,7 @@ export function marcas({ THREE, ladeira }) {
     g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true;
   };
 }
+export const foraDoCabo = (x) => x;
 /** Teleférico à esquerda: postes, cabos e cadeirinhas que sobem de um lado e descem do outro. */
 export function teleferico({ THREE, ladeira, varios, poe, G, altura }) {
   const ALTO = 8.6, POSTES = 26, CADEIRAS = 11, FORA = 12.5, postes = varios(G.poste, 7, { sombra: false }), cadeiras = varios(G.cadeira, 26, { sombra: false });

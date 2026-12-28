@@ -1,3 +1,4 @@
+import { foraDoCabo } from '../esqui.js';
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { RAIO, RAMPA, VAO } from '../regras.js'; import { servir, chromium } from './util.js';
 const pasta = new URL('../neve/', import.meta.url).pathname;
@@ -29,6 +30,17 @@ test('CA-82: em cada pose ela aparece inteira, esquis no chão, e agachada passa
     assert.ok((await olha('em pé')).cabeca > 1.35); for (const [k, nome] of [['ArrowLeft', 'esquerda'], ['ArrowRight', 'direita'], ['ArrowDown', 'agachada']]) { await p.keyboard.down(k); await p.waitForTimeout(600); const r = await olha(nome); if (nome === 'agachada') assert.ok(r.cabeca < VAO, 'cabeça a ' + r.cabeca); await p.keyboard.up(k); await p.waitForTimeout(500); }
     await p.keyboard.press('ArrowUp'); await p.waitForFunction(() => Descida.J.d.y > 0.8); await olha('pulo', false); await p.context().close();
   }
+});
+test('CA-82: virando, os dois esquis ficam no chão, e agachada o capacete cabe debaixo do galho', async () => {
+  const p = await neve(); await comeca(p); await p.evaluate(() => { Descida.J.d.semObstaculos = true; });
+  const junta = () => p.evaluate(async () => { const l = []; for (let i = 0; i < 9; i++) { await new Promise(requestAnimationFrame); l.push({ ...Descida.assento(), z: Math.abs(Descida.J.d.vx) }); } return l; });
+  let virou = 0; const confere = (l, nome, agachada) => { for (const r of l) { virou = Math.max(virou, r.z); for (const y of r.esquis) assert.ok(y > -0.05 && y < 0.075, `${nome}: esqui a ${y.toFixed(3)} do chão`); if (agachada) assert.ok(r.topo < VAO, `${nome}: capacete a ${r.topo.toFixed(3)}`); } };
+  for (const k of ['ArrowLeft', 'ArrowRight']) { await p.keyboard.down(k); confere(await junta(), k); await p.keyboard.up(k); }
+  assert.ok(virou > 3, 'não virou: ' + virou); await p.keyboard.down('ArrowDown'); await p.waitForTimeout(700); confere(await junta(), 'agachada', true);
+  for (const k of ['ArrowLeft', 'ArrowRight']) { await p.keyboard.down(k); confere(await junta(), 'agachada ' + k, true); await p.keyboard.up(k); } await p.context().close();
+});
+test('CA-83: nenhum pinheiro nasce no caminho das cadeirinhas', () => {
+  for (const larg of [7, 10, 14]) for (let f = 5; f < 16; f += 0.1) { const x = foraDoCabo(-(larg / 2 + f), larg); assert.ok(Math.abs(-x - larg / 2 - 12.5) >= 4.8 - 1e-9, `pista ${larg}, árvore a ${f}: ficou a ${x}`); assert.ok(x < -(larg / 2 + 4)); assert.equal(foraDoCabo(-x, larg), -x); }
 });
 test('CA-83: na neve se joga bola de neve; na grama, tomate', async () => {
   const p = await neve(); await comeca(p); assert.match(await p.textContent('#btJoga'), /❄️\s*5/); await p.evaluate(() => { window.OUVI = []; Descida.escuta((x) => OUVI.push(x)); const d = Descida.J.d; for (let i = 3; ; i++) { const f = Descida.fileira(i); if (f.tipo === 'desvio' && !f.muro && f.itens.length) { d.dist = f.z - 20; d.proxima = i; d.x = f.itens[0].x; break; } } });

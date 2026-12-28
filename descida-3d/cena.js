@@ -248,7 +248,9 @@ export async function criarMundo(tela, qual = 'sitio') {
     assento() {
       const g = G.menina.attributes, meio = tema.esqui ? 0 : 0.055; let q = 9, pernas = 9; inv.copy(corpo.matrixWorld).invert();
       for (let i = 0; i < g.position.count; i++) { const y = menina.localToWorld(menina.getVertexPosition(i, p)).applyMatrix4(inv).y, osso = g.skinIndex.getX(i); if (osso === 0) q = Math.min(q, y); if (osso >= 10) pernas = Math.min(pernas, y); }
-      return { folga: q - meio, pes: pernas - meio };
+      const r = { folga: q - meio, pes: pernas - meio };
+      if (tema.esqui) { const nomes = G.menina.userData.ossos.map((b) => b.nome), baixo = { peE: 9, peD: 9 }; r.topo = -9; inv.copy(boneco.matrixWorld).invert(); for (let i = 0; i < g.position.count; i++) { const y = menina.localToWorld(menina.getVertexPosition(i, p)).applyMatrix4(inv).y, n = nomes[g.skinIndex.getX(i)]; if (n in baixo) baixo[n] = Math.min(baixo[n], y); if (n === 'cabeca') r.topo = Math.max(r.topo, y); } r.esquis = [baixo.peE, baixo.peD]; }
+      return r;
     },
     destruir() { c.destruir(); scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.skeleton) o.skeleton.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); if (sol.shadow.map) sol.shadow.map.dispose(); renderer.forceContextLoss(); }
   };
