@@ -90,17 +90,15 @@ function piso(d, aj) {
 /** A primeira fileira que ainda não ficou para trás do ponto z. */
 export function primeiraDesde(d, aj, z) { let i = Math.max(0, Math.floor((z - PRIMEIRA) / (aj.espaco * 1.1))); while (fileira(d, aj, i).z < z) i++; return i; }
 
-/** O primeiro obstáculo no caminho dela: a fileira e o que quebra nela. No paredão, o bastante para passar. */
+/** O primeiro obstáculo no caminho dela (perto demais não dá tempo): a fileira e o que quebra nela. No paredão, o bastante para passar. */
 function alvoDoTiro(d, aj) {
-  let reserva = null;
-  for (let i = primeiraDesde(d, aj, d.dist + 1.6); fileira(d, aj, i).z < d.dist + 45; i++) {
+  for (let i = primeiraDesde(d, aj, d.dist + 2.6); fileira(d, aj, i).z < d.dist + 45; i++) {
     const f = d.filas[i]; if (f.mirado || f.tipo === 'rampa') continue;
     if (f.tipo === 'tronco' || f.tipo === 'galho') return { f, itens: [], x: d.x };
     const vivos = f.itens.filter((o) => !o.mirado); if (!vivos.length) continue;
-    const o = vivos.reduce((a, b) => (Math.abs(b.x - d.x) < Math.abs(a.x - d.x) ? b : a)), alvo = { f, itens: f.muro ? vivos.filter((q) => Math.abs(q.x - o.x) < 2.3) : [o], x: o.x };
-    if (Math.abs(o.x - d.x) < 1.9) return alvo; reserva = reserva || alvo;
+    const o = vivos.reduce((a, b) => (Math.abs(b.x - d.x) < Math.abs(a.x - d.x) ? b : a)); if (Math.abs(o.x - d.x) < 1.9) return { f, itens: f.muro ? vivos.filter((q) => Math.abs(q.x - o.x) < 2.3) : [o], x: o.x };
   }
-  return reserva;
+  return null;
 }
 /** Arremesso: sai da mão dela e chega ao alvo antes dela. */
 function arremessar(d, aj, eventos, gesto) {
