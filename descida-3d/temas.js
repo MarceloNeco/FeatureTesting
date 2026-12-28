@@ -1,0 +1,20 @@
+/* Os cenários da Descida 3D. Ficha: FICHA-CAMADA-5.md. Cenário novo = uma entrada aqui e a pasta dele, com os mesmos nomes de modelo.
+   As cores da pista são multiplicadores da textura do chão: fora da pista, pista e trilha mais gasta. */
+export const TEMAS = {
+  sitio: {
+    nome: 'o sítio', coisa: '🍅', coisas: 'tomate', chao: 'grama', macio: 'palha', textura: 'grama.webp', capim: true,
+    bruma: '#a9b65c', neblina: 38, fundo: '#4f9be2', luz: ['#e4f0ff', '#8c9a4e', 1.25], sol: ['#ffdfae', 3.1],
+    ceu: [[0.98, 0.86, 0.62], [0.50, 0.76, 0.93], [0.26, 0.57, 0.88], [0.17, 0.45, 0.80], [1, 0.9, 0.66]],
+    pista: [[0.62, 0.66, 0.5], [1.05, 0.9, 0.72], [1.5, 1.04, 0.86]], pe: '#1d3208', sombra: 0.6, beira: [1.3, 1.05, 0.7],
+    ciscos: ['#8fbf3c', '#d9d774', '#f2cf62'], respingo: ['#e23a22', '#ffb14a'], cai: { cor: '#b58be6', n: 46 },
+    cacos: { cubo: ['#e9b84a', '#c98f2c', '#fbe08d'], cone: ['#b5623a', '#8a4527', '#d98a58'], tronco: ['#8a5a36', '#5f3d24', '#c89a63'], galho: ['#4f8f2a', '#6f4a2e', '#8fbf3c'] }
+  },
+  neve: {
+    nome: 'a montanha', coisa: '❄️', coisas: 'bola de neve', chao: 'neve', macio: 'gelo', textura: 'chao.webp', esqui: true,
+    bruma: '#dbe9f8', neblina: 60, fundo: '#4f9be2', luz: ['#cfe3ff', '#b4cdf0', 1.9], sol: ['#fff1d6', 3.4],
+    ceu: [[0.86, 0.93, 0.98], [0.52, 0.76, 0.96], [0.18, 0.48, 0.88], [0.08, 0.30, 0.72], [1, 0.97, 0.88]],
+    pista: [[0.84, 0.92, 1.06], [1.12, 1.16, 1.22], [1.3, 1.32, 1.36]], pe: '#4a7ab8', sombra: 0.38, beira: [0.9, 1.05, 1.3],
+    ciscos: ['#ffffff', '#dcebfb', '#c3dcf7'], respingo: ['#ffffff', '#cfe5fb'], cai: { cor: '#ffffff', n: 260 },
+    cacos: { cubo: ['#9fdcf7', '#4fa9de', '#f0fbff'], cone: ['#ffffff', '#d5e6f8', '#b9d3ef'], tronco: ['#8a5a36', '#ffffff', '#c89a63'], galho: ['#2f7a57', '#ffffff', '#6f4a2e'] }
+  }
+};

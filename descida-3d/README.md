@@ -1,8 +1,8 @@
-# Descida 3D: protótipo, camadas 1 a 3
+# Descida 3D: protótipo
 
-Descida em 3D controlada pelo corpo, num celular só. Uma menina desce sentada num papelão uma ladeira de grama de sítio: 60 segundos,
+Descida em 3D controlada pelo corpo, num celular só, em dois cenários: papelão na grama do sítio e esqui na neve. São 60 segundos,
 desviar, pular, agachar, voar nas rampas, pontos, estrelas, fim e recorde. Regras: `FICHA.md` (controle), `FICHA-CAMADA-2.md` (jogo) e
-`FICHA-CAMADA-3.md` (cenário do sítio) e `FICHA-CAMADA-3B.md` (céu vivo, bichos, música e efeitos) e `FICHA-CAMADA-4.md` (arremesso, resposta e tela deitada).
+`FICHA-CAMADA-3.md` (cenário do sítio) e `FICHA-CAMADA-3B.md` (céu vivo, bichos, música e efeitos) e `FICHA-CAMADA-4.md` (arremesso, resposta e tela deitada) e `FICHA-CAMADA-5.md` (neve).
 
 Endereço: `https://solverone.com.br/FeatureTesting/descida-3d/`
 
@@ -24,11 +24,12 @@ Medição dos jeitos de ler o corpo (técnica, fora da tela de quem joga): `?med
 | `comandos.js` | A porta única dos comandos: direção, pulo, agachamento e arremesso. O jogo não olha a câmera; outra fonte entra com `usarFonte` |
 | `modos.js` | Os jeitos de ler: junto do desenho, até 15 por segundo, em fila separada, em fila separada no processador |
 | `cena.js` | O sítio: menina, ladeira, grama, obstáculos, câmera e níveis de nitidez, sobre o módulo `cena3d` do Motor PIXEL (`/motor-pixel/1.0/`, Three.js sem CDN) |
+| `temas.js`, `esqui.js` | O que muda de um cenário para o outro (cores, sons, o que se joga); a pose de esqui, as marcas no chão e o teleférico |
 | `vida.js` | O que se mexe sem ser obstáculo: garças, passarinhos da cerca, borboletas, pipas, balão e pétalas |
 | `som.js`, `musicas.js`, `sons/` | Música da Bolinho FM (toca do endereço de lá, em `/kids/`; créditos em `CREDITOS.md`) e efeitos nossos, tocados pelo motor do SonarONE (`../motor-audio/motor-audio-efeitos.js`) |
 | `jogo.js`, `index.html` | Telas, ajustes, dedo, teclado, medição e relatório |
-| `modelos.js`, `sitio/` | Abre os modelos e as imagens prontos (menos de 1.100 KB no total) |
-| `estudio/` | Faz o que está em `sitio/`, só no computador: `node estudio/gerar.mjs` (modelos), `pintar.mjs` (nuvens, morros, mata e grama), `capa.mjs` (tela inicial); e o que está em `sons/`: `python3 estudio/sons.py` |
+| `modelos.js`, `sitio/`, `neve/` | Abre os modelos e as imagens prontos (menos de 1.200 KB cada cenário; só o escolhido é baixado) |
+| `estudio/` | Faz o que está em `sitio/`, só no computador: `node estudio/gerar.mjs` (modelos), `pintar.mjs` (nuvens, morros, mata e grama), `capa.mjs` (tela inicial); para `neve/`: `gerar-neve.mjs estudio/chale.bin`, `pintar.mjs neve` e `capa.mjs neve`; e o que está em `sons/`: `python3 estudio/sons.py` |
 | `teste/` | `node --test descida-3d/teste/*.test.js`, com `motor-pixel` e `kids` ao lado do `FeatureTesting` |
 
 ## Privacidade
