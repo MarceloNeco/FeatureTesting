@@ -22,7 +22,7 @@ const PULO = 0.9, G = 8 / (PULO * PULO), V_PULO = G * PULO / 2, V_RAMPA = 5.4;
 export const RAMPA = { meia: 1.3, comprida: 3, alta: 0.9 };
 export const VAO = 1.02;                                                  // altura livre debaixo do galho: só agachada cabe
 const ALTO = { cone: 1.2, cubo: 1.2, tronco: 0.45, galho: 2.2 };          // acima disto, passa voando
-const ATRASO = 0.15, SEGURA_AGACHADO = 0.35;                              // a câmera percebe o gesto um pouco depois
+const ATRASO = 0.15, ATRASO_GALHO = 0.25, SEGURA_AGACHADO = 0.6;                              // a câmera percebe o gesto um pouco depois
 const AVISO = { tronco: 1, galho: 1.2 };                                  // segundos antes
 /** Quão difícil está, de 0 a 1. Depende da distância, e não do tempo: quem bate demora mais a chegar na parte difícil. */
 const dificuldade = (d, dist) => (d.partida ? Math.min(1, dist / DIFICIL_EM) : 0);
@@ -147,7 +147,7 @@ export function passo(d, aj, dir, dt, gesto = {}) {
 function mover(d, aj, eventos, antes, dt, gesto) {
   if (gesto.agacha) d.agachaAte = d.t + SEGURA_AGACHADO;
   d.agachado = d.t < d.agachaAte;
-  if (gesto.pulo && !d.noAr) { d.noAr = true; d.vy = V_PULO; eventos.push('pulou'); }
+  if (gesto.pulo && !d.noAr) { d.noAr = true; d.vy = V_PULO; if (!gesto.agacha) { d.agachaAte = 0; d.agachado = false; } eventos.push('pulou'); }
   if (d.noAr) { d.y += d.vy * dt - G * dt * dt / 2; d.vy -= G * dt; }
   if (!d.semObstaculos) {
     const f = fileira(d, aj, primeiraDesde(d, aj, antes + 1e-9));
@@ -173,7 +173,7 @@ function barreiras(d, aj, eventos, antes) {
   const f = fileira(d, aj, primeiraDesde(d, aj, antes + 1e-9));
   if ((f.tipo !== 'tronco' && f.tipo !== 'galho') || f.quebrado || f.z > d.dist || d.t < d.livreAte) return;
   d.gestos[f.tipo][1]++;
-  if (passou(f.tipo)) venceu(f.tipo); else d.pendente = { tipo: f.tipo, ate: d.t + ATRASO };
+  if (passou(f.tipo)) venceu(f.tipo); else d.pendente = { tipo: f.tipo, ate: d.t + (f.tipo === 'galho' ? ATRASO_GALHO : ATRASO) };
 }
 function pontuar(d, aj, eventos, antes, xEm) {
   if (!d.semObstaculos) {
