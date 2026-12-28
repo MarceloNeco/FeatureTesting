@@ -130,6 +130,18 @@
    ],
    "volume": 0.16
   },
+  "joga": {
+   "arquivos": [
+    "joga.mp3"
+   ],
+   "volume": 0.7
+  },
+  "quebra": {
+   "arquivos": [
+    "quebra.mp3"
+   ],
+   "volume": 1
+  },
   "revoada": {
    "arquivos": [
     "revoada.mp3"

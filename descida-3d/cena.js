@@ -136,6 +136,9 @@ export async function criarMundo(tela) {
     const sacode = Math.sin(t * 19) * 0.5 * w, alto = 1.95 * a + 1.1 * w;
     gira('bracoE', 0.95 * b - 0.35 * (1 - b) * (1 - a), 0, 0.42 * (1 - a) * (1 - w) - alto - sacode - dirD * 1.05 * (1 - a) - dirE * 0.3); gira('bracoD', 0.95 * b - 0.35 * (1 - b) * (1 - a), 0, -0.42 * (1 - a) * (1 - w) + alto - sacode + dirE * 1.05 * (1 - a) + dirD * 0.3);
     gira('maoE', 0.3 * b, 0, 0.25 * a + 0.15 * Math.sin(t * 9) * a - 0.15); gira('maoD', 0.3 * b, 0, -0.25 * a + 0.15 * Math.sin(t * 9 + 1) * a + 0.15);
+    const u = (d.t - d.jogouEm) / 0.42; if (u >= 0 && u < 1) {               // arremesso: o braço sobe para trás e vem por cima, com o corpo junto
+      const s = d.jogouLado, arma = macio(u / 0.25), solta = macio((u - 0.25) / 0.3), volta = 1 - macio((u - 0.62) / 0.38); O[s > 0 ? 'bracoD' : 'bracoE'].rotation.set((0.55 * arma - 2.1 * solta) * volta, 0, s * 2.25 * arma * volta); O[s > 0 ? 'maoD' : 'maoE'].rotation.set((0.9 * arma - 0.9 * solta) * volta, 0, 0); O.peito.rotation.y += s * (-0.5 * arma + 0.95 * solta) * volta;
+    }
     const p1 = 0.05 * Math.sin(t * 13) * (1 - a); gira('coxaE', -0.16 * b + 0.3 * a + p1 * 0.4 + dirE * 0.08, 0.06, 0); gira('coxaD', -0.16 * b + 0.3 * a - p1 * 0.4 + dirD * 0.08, -0.06, 0); gira('canelaE', 0.18 * b - 0.35 * a - p1, 0, 0); gira('canelaD', 0.18 * b - 0.35 * a + p1, 0, 0);
     // rabo de cavalo: uma mola que fica para trás quando ela vira, sobe quando ela cai
     const px = 0.25 + Math.min(1, d.vel / 16) * 0.28 + (d.noAr ? -d.vy * 0.14 : 0) + 0.5 * b, pz = -d.vx / aj.lateral * 0.7, n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n;
@@ -156,6 +159,26 @@ export async function criarMundo(tela) {
     voo.forEach((o, i) => { if (o.vida > 0) { o.vida -= dt; o.v.y -= 7 * dt; o.p.addScaledVector(o.v, dt); if (o.p.y < 0.02) { o.p.y = 0.02; o.v.set(0, 0, d.vel); } o.g += dt * 9; ciscos.setMatrixAt(i, M.makeRotationFromEuler(giroC.set(o.g, o.g * 0.7, o.g * 0.4)).setPosition(o.p)); } else ciscos.setMatrixAt(i, M2.makeScale(0, 0, 0)); }); ciscos.instanceMatrix.needsUpdate = true;
   }
   const giroC = new THREE.Euler();
+
+  // ---------- o que ela joga, e os cacos do que quebra ----------
+  function bola() {                                                       // tomate: gomos, umbigo e folhinhas em cima
+    const pos = [], cor = [], idx = [], N = 12, A = 8; for (let j = 0; j <= A; j++) for (let i = 0; i <= N; i++) { const a = i / N * TAU, b = j / A * Math.PI, r = 0.17 * (1 + 0.05 * Math.cos(a * 5) * Math.sin(b)), v = 0.8 + 0.3 * Math.cos(b); pos.push(Math.cos(a) * Math.sin(b) * r, Math.cos(b) * r * 0.86, Math.sin(a) * Math.sin(b) * r); cor.push(0.85 * v, 0.06 * v, 0.03 * v); if (i && j) { const n = N + 1, q = j * n + i; idx.push(q - n - 1, q - n, q, q - n - 1, q, q - 1); } }
+    for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, k = pos.length / 3; pos.push(0, 0.15, 0, Math.cos(a - 0.3) * 0.07, 0.165, Math.sin(a - 0.3) * 0.07, Math.cos(a) * 0.16, 0.13, Math.sin(a) * 0.16, Math.cos(a + 0.3) * 0.07, 0.165, Math.sin(a + 0.3) * 0.07); for (let j = 0; j < 4; j++) cor.push(0.12, 0.36, 0.04); idx.push(k, k + 2, k + 1, k, k + 3, k + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  }
+  const CACOS = 60, tomates = varios(bola(), 5, { recebe: false, material: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#7a1408', fog: false }) }), cacos = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.16, 0), new THREE.MeshLambertMaterial(), CACOS), pedacos = []; cacos.frustumCulled = false; cacos.setColorAt(0, tinta.set('#fff')); ladeira.add(cacos); TODOS.push(tomates);
+  const CORES = { cubo: ['#e9b84a', '#c98f2c', '#fbe08d'], cone: ['#b5623a', '#8a4527', '#d98a58'], tronco: ['#8a5a36', '#5f3d24', '#c89a63'], galho: ['#4f8f2a', '#6f4a2e', '#8fbf3c'] }; let quebras = 0;
+  function quebrar(d, q) {
+    const reto = !q.xs.length, n = reto ? 34 : 16 * q.xs.length, r = () => Math.random() - 0.5; if (q.z < d.dist) return;
+    for (let i = 0; i < n; i++) { const x = reto ? r() * largura : q.xs[i % q.xs.length] + r() * 0.9, perto = Math.max(0, 1 - Math.abs(x - q.x) / 5); pedacos.push({ p: new THREE.Vector3(x, (q.tipo === 'galho' ? 1.2 : 0.2) + Math.random() * 0.8, d.dist - q.z + r() * 0.6), v: new THREE.Vector3((x - q.x) * 1.6 + r() * 3, 2 + Math.random() * 3.5 * (0.4 + perto), -d.vel * 0.55 + r() * 4), g: Math.random() * 6, e: 0.5 + Math.random() * 0.9, cor: CORES[q.tipo][i % 3], vida: 1.1 }); }
+    while (pedacos.length > CACOS) pedacos.shift(); for (let i = 0; i < 20; i++) sopra(q.x, q.y + 0.2, d.dist - q.z + 0.4, 0, i % 4 ? '#e23a22' : '#ffb14a');
+  }
+  function arremessos(d, dt) {
+    for (const q of d.tiros) { const k = Math.min(1, (d.t - q.t) / q.dura); poe(tomates, q.xDe + (q.x - q.xDe) * k, q.yDe + (q.y - q.yDe) * k + Math.sin(k * Math.PI) * 0.9, -0.3 + (d.dist - q.z + 1.1) * k, d.t * 14, 1.6); }
+    for (; quebras < d.quebras.length; quebras++) quebrar(d, d.quebras[quebras]); if (!d.quebras.length) quebras = 0;
+    for (let i = pedacos.length; i--;) { const o = pedacos[i]; o.vida -= dt; if (o.vida <= 0) { pedacos.splice(i, 1); continue; } o.v.y -= 11 * dt; o.p.addScaledVector(o.v, dt); o.p.z += d.vel * dt; if (o.p.y < 0.08) { o.p.y = 0.08; o.v.set(o.v.x * 0.5, Math.abs(o.v.y) * 0.35, o.v.z * 0.4); } o.g += dt * 8; }
+    cacos.count = pedacos.length; pedacos.forEach((o, i) => { cacos.setMatrixAt(i, M.compose(o.p, Q.setFromEuler(giroC.set(o.g, o.g * 0.6, 0)), v2.setScalar(o.e * Math.min(1, o.vida * 3)))); cacos.setColorAt(i, tinta.set(o.cor)); }); cacos.instanceMatrix.needsUpdate = cacos.instanceColor.needsUpdate = true;
+  }
 
   // ---------- cada quadro ----------
   let nivel = 1, ralo = false, aspecto = 0, camX = 0, camY = 0, atras = -Infinity, tempo = 0;
@@ -180,12 +203,13 @@ export async function criarMundo(tela) {
       const f = fileira(d, aj, i), z = d.dist - f.z; if (z < -VISAO) break;
       for (const s of f.estrelas) if (!s.pega && s.z > d.dist) poe(estrelas, s.x, s.y + 0.85 + 0.06 * Math.sin(d.t * 4 + s.z), d.dist - s.z, d.t * 2.6 + s.z);
       if (z > 1.2) continue;                                              // já passou: sumir, senão tapa a menina
+      if (f.quebrado) continue;
       if (f.tipo === 'tronco') { poe(troncos, 0, 0, z, 0, ex, 1, 1); poe(pes, 0, 0.05, z, 0, aj.largura * 1.15, 1, 1.5); }
       if (f.tipo === 'galho') { poe(galhos, 0, 0, z, 0, ex, 1, 1); for (const l of [-1, 1]) poe(pes, l * 5.45 * ex, 0.05, z, 0, 1.5); }
       if (f.tipo === 'rampa') { poe(rampas, f.passagem, 0, z); }
-      f.itens.forEach((o, k) => { atras = Math.max(atras, z); if (o.tipo === 'cone') { poe(cupins, o.x, 0, z, sorteio(i, k) * TAU); poe(pes, o.x, 0.05, z, 0, 1.7); } else { poe(fenos, o.x, 0, z, sorteio(i, k) < 0.5 ? 0 : Math.PI); poe(pes, o.x, 0.05, z, 0, 2.3, 1, 2.1); } });
+      f.itens.forEach((o, k) => { if (o.quebrado) return; atras = Math.max(atras, z); if (o.tipo === 'cone') { poe(cupins, o.x, 0, z, sorteio(i, k) * TAU); poe(pes, o.x, 0.05, z, 0, 1.7); } else { poe(fenos, o.x, 0, z, sorteio(i, k) < 0.5 ? 0 : Math.PI); poe(pes, o.x, 0.05, z, 0, 2.3, 1, 2.1); } });
     }
-    for (const m of TODOS) m.instanceMatrix.needsUpdate = true;
+    arremessos(d, dt); for (const m of TODOS) m.instanceMatrix.needsUpdate = true;
     // a menina
     const tonta = d.t < d.livreAte && d.batidas ? Math.min(1, d.livreAte - d.t) : 0;
     chega('curva', Math.max(-1, Math.min(1, d.vx / aj.lateral * 0.7 + dir * 0.4)), dt, 0.07); chega('baixo', d.agachado ? 1 : 0, dt, 0.06); chega('ar', d.noAr && !d.agachado ? 1 : 0, dt, d.noAr ? 0.07 : 0.1); chega('tonto', tonta, dt, 0.05);
@@ -194,10 +218,10 @@ export async function criarMundo(tela) {
     corpo.rotation.set(d.noAr ? Math.max(-0.3, Math.min(0.35, d.vy * 0.07)) : d.y > 0.02 ? 0.29 : 0, -curva * 0.4, -curva * 0.2 + Math.sin(d.t * 28) * 0.16 * tonta); corpo.position.y = Math.abs(Math.sin(corpo.rotation.z)) * 0.4 + 0.012 * Math.sin(d.t * 23) * (d.noAr ? 0 : 1);
     voar(d, aj, dt);
     // câmera atrás e acima, seguindo o lado com um pouco de atraso; a abertura muda com a forma da tela
-    if (camera.aspect !== aspecto) { aspecto = camera.aspect; camera.fov = Math.max(46, Math.min(78, 2 * Math.atan(Math.tan(22.5 * Math.PI / 180) / aspecto) * 180 / Math.PI)); camera.updateProjectionMatrix(); }
+    if (camera.aspect !== aspecto) { aspecto = camera.aspect; camera.fov = Math.max(aspecto > 1 ? 60 : 46, Math.min(78, 2 * Math.atan(Math.tan(22.5 * Math.PI / 180) / aspecto) * 180 / Math.PI)); camera.updateProjectionMatrix(); }
     camY += (d.y * 0.6 - camY) * (1 - Math.exp(-dt / 0.12)); camX += (d.x * 0.92 - camX) * (1 - Math.exp(-dt / 0.11));
     ladeira.updateMatrixWorld(); const deitado = aspecto > 1 ? 1 : 0, dist = aj.camera * (0.76 + 0.1 * deitado);
-    camera.position.copy(ladeira.localToWorld(olho.set(camX, 0.95 + dist * 0.38 + camY, dist))); camera.lookAt(ladeira.localToWorld(alvo.set(camX * 0.94, 0.75 - 0.9 * deitado + camY, -aj.camera * 1.2))); 
+    camera.position.copy(ladeira.localToWorld(olho.set(camX, 0.95 + dist * 0.38 + camY, dist))); camera.lookAt(ladeira.localToWorld(alvo.set(camX * 0.94, 0.75 + 0.95 * deitado + camY, -aj.camera * 1.2))); 
     const gira = camadas(camX, d.dist, tempo), chegou = Math.min(1, d.dist / 1000); for (const [o, a] of [[ceu, gira.altas], [altas, gira.altas], [baixas, gira.nuvens], [longe, gira.morros], [perto, gira.mata]]) { o.position.copy(camera.position); o.rotation.y = a; }
     perto.scale.setScalar(1 + 0.16 * chegou); longe.scale.setScalar(1 + 0.05 * chegou); perto.position.y -= 3 * chegou;   // descendo, o vale chega mais perto
     sol.position.set(camX - 15, 14, -2); sol.target.position.set(camX, 0, -8);
@@ -209,7 +233,7 @@ export async function criarMundo(tela) {
     enfeites: () => ({ sombra: sol.castShadow, grama: capim.instanceCount }),
     naTela() {
       const x = (v) => p.set(v, 0.8, 0).applyMatrix4(ladeira.matrixWorld).project(camera).x, topo = O.cabeca.localToWorld(p.set(0, 0.445, 0)).clone(); ladeira.worldToLocal(topo);
-      const r = { boneco: x(boneco.position.x), meio: x(0), esquerda: 9, direita: -9, baixo: 9, cima: -9, atras, vao: VAO, cabeca: topo.y - boneco.position.y };
+      const r = { boneco: x(boneco.position.x), meio: x(0), esquerda: 9, direita: -9, baixo: 9, cima: -9, atras, vao: VAO, ceu: p.set(Math.sin(0) * 100, camera.position.y + 100 * Math.tan(8 * GRAU), camera.position.z - 100).project(camera).y, cabeca: topo.y - boneco.position.y };
       const ve = (m, i) => { m.localToWorld(m.getVertexPosition(i, p)).project(camera); r.esquerda = Math.min(r.esquerda, p.x); r.direita = Math.max(r.direita, p.x); r.baixo = Math.min(r.baixo, p.y); r.cima = Math.max(r.cima, p.y); };
       for (const m of [menina, papelao]) for (let i = 0; i < m.geometry.attributes.position.count; i += 3) ve(m, i);
       return r;

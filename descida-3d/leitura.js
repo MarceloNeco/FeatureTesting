@@ -1,14 +1,13 @@
-/* Descida 3D: a leitura do corpo. Tudo entre as marcas "limites" e "o jogo" é cópia, letra por letra
-   (menos a direção cheia: aqui 13°, FICHA-CAMADA-2.md, RN-10), de
+/* Descida 3D: a leitura do corpo. Tudo entre as marcas "limites" e "o jogo" é cópia, letra por letra, de
    ../camtv-inclina/jogo.js (referência do motor de câmera). Não mexa aqui: um teste compara os dois. */
-const VERSAO = '0.5.0';
+const VERSAO = '0.6.0';
 const $ = (id) => document.getElementById(id);
 const nv = navigator;
 
 // ---------- limites (o que a medição serve para afinar) ----------
 const LIM = {
   folga: 3,          // graus de tronco que ainda contam como "em pé" (no celular real o balanço parado foi 0,8°)
-  cheio: 13,         // graus para direção total (inclinação confortável medida: 13° e 18°)
+  cheio: 10,         // graus para direção total (inclinação confortável medida: 13°/18° e depois 10°/10°)
   suave: 0.08,       // s, suavização do ângulo
   pulo: 0.12,        // troncos que o quadril sobe
   puloPe: 0.08,      // troncos que os tornozelos sobem (quando aparecem)
@@ -181,6 +180,8 @@ async function prepararCorpo() {
 // ---------- o jogo ----------
 // (fim da cópia) O jogo usa daqui para baixo.
 export { VERSAO, LIM, INFO, corpo, video, guia, ligarLeitor, comecarLeitura, prepararCorpo, ler, porSegundo, apito };
+// Celular virado no meio do jogo: a imagem muda de forma e a régua do corpo recomeça (senão vira um agachamento falso).
+video.addEventListener('resize', () => { zerarGestos(); angSuave = null; });
 export const cancelar = () => { cancelado = true; };
 export const cameraLigada = () => !!fluxo && fluxo.getVideoTracks()[0].readyState === 'live';
 // O pedido de quadro sobrevive à câmera desligada e voltaria a rodar na sessão seguinte: guarda o número para cancelar.

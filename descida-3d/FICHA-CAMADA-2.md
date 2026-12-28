@@ -23,7 +23,7 @@ Virar jogo: uma descida curta, com começo, meio e fim, que dá vontade de tenta
   câmera desliga.
 - **RN-8** Mudar um ajuste da pista no meio recomeça a partida.
 - **RN-9** Na tela: tempo, pontos e multiplicador, grandes. Quadros e leituras continuam, pequenos.
-- **RN-10** A direção cheia fica em 13°, a que o dono aprovou aqui. O Inclina! foi a 10° no mesmo dia; é a única diferença aceita.
+- **RN-10** (substituída pela RN-38: 10° desde a 0.6.0) A direção cheia fica em 13°, a que o dono aprovou aqui. O Inclina! foi a 10° no mesmo dia; é a única diferença aceita.
 
 ## Critérios de aceite
 - **CA-30** Dada uma partida, quando passam 60 s de jogo, então ela acaba uma vez só e nada mais anda nem pontua.

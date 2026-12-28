@@ -2,7 +2,7 @@
 
 Descida em 3D controlada pelo corpo, num celular só. Uma menina desce sentada num papelão uma ladeira de grama de sítio: 60 segundos,
 desviar, pular, agachar, voar nas rampas, pontos, estrelas, fim e recorde. Regras: `FICHA.md` (controle), `FICHA-CAMADA-2.md` (jogo) e
-`FICHA-CAMADA-3.md` (cenário do sítio) e `FICHA-CAMADA-3B.md` (céu vivo, bichos, música e efeitos).
+`FICHA-CAMADA-3.md` (cenário do sítio) e `FICHA-CAMADA-3B.md` (céu vivo, bichos, música e efeitos) e `FICHA-CAMADA-4.md` (arremesso, resposta e tela deitada).
 
 Endereço: `https://solverone.com.br/FeatureTesting/descida-3d/`
 
@@ -11,6 +11,7 @@ Endereço: `https://solverone.com.br/FeatureTesting/descida-3d/`
 1. Abra o endereço no Chrome do celular e toque em **Descer com o dedo**: arraste para virar, deslize para cima ou para baixo.
 2. Apoie o celular em pé, a uns 2 metros, na altura da cintura, e toque em **Descer com o corpo**. Fique parado até o apito.
 3. Incline para desviar, **pule** o tronco, **agache** no galho (a tela avisa antes) e passe pela rampa de terra para voar.
+4. **Levante um braço** (ou toque no 🍅, ou tecla X) para jogar um dos 5 tomates e quebrar o que está na frente. Funciona em pé e deitado.
 
 Medição dos jeitos de ler o corpo (técnica, fora da tela de quem joga): `?medir` no fim do endereço. Desenho mais leve: `?nivel=4`.
 
@@ -19,7 +20,8 @@ Medição dos jeitos de ler o corpo (técnica, fora da tela de quem joga): `?med
 | Arquivo | O que faz |
 |---|---|
 | `regras.js` | A descida sem tela: direção, batida, fileiras sempre com passagem, pontos, dificuldade, fim, medidor de quadros |
-| `leitura.js` | A leitura do corpo, cópia do `../camtv-inclina/jogo.js`, igual menos a direção cheia, que aqui é 13° (um teste compara) |
+| `leitura.js` | A leitura do corpo, cópia do `../camtv-inclina/jogo.js`, igual letra por letra (um teste compara) |
+| `comandos.js` | A porta única dos comandos: direção, pulo, agachamento e arremesso. O jogo não olha a câmera; outra fonte entra com `usarFonte` |
 | `modos.js` | Os jeitos de ler: junto do desenho, até 15 por segundo, em fila separada, em fila separada no processador |
 | `cena.js` | O sítio: menina, ladeira, grama, obstáculos, câmera e níveis de nitidez, sobre o módulo `cena3d` do Motor PIXEL (`/motor-pixel/1.0/`, Three.js sem CDN) |
 | `vida.js` | O que se mexe sem ser obstáculo: garças, passarinhos da cerca, borboletas, pipas, balão e pétalas |

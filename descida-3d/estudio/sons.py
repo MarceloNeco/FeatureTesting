@@ -68,6 +68,8 @@ def palha(): y = junta(0.75, (0, pancada(0.4, 130, 58, 0.08), 1), (0, raspa(0.7,
 def madeira():
     t = tempo(0.6); toco = sum(g * np.sin(TAU * f * t) * np.exp(-t / q) for f, g, q in ((212, 1, 0.07), (388, 0.7, 0.045), (655, 0.4, 0.03), (1130, 0.22, 0.015)))
     return sala(junta(0.7, (0, toco, 1), (0, pancada(0.4, 120, 55, 0.09), 0.9), (0, raspa(0.1, 500, 4000, 0.001, 0.009), 0.35), (0.09, toco * 0.35, 1)), 0.14)
+def joga(): return varre(0.26, 700, 2600, 0.5) * morro(tempo(0.26), 0.07, 0.05)
+def quebra(): return junta(0.42, (0, pancada(0.25, 210, 85, 0.05), 0.9), (0, raspa(0.3, 350, 3200, 0.003, 0.05), 0.5), (0.03, raspa(0.35, 1400, 7000, 0.01, 0.06), 0.2))
 def estrela(n): return sala(junta(0.7, (0, corda(nota(n), 0.7, 0.9, 0.992), 1), (0.045, corda(nota(n + 7), 0.6, 0.9, 0.99), 0.55), (0, np.sin(TAU * nota(n + 12) * tempo(0.4)) * np.exp(-tempo(0.4) / 0.09), 0.16)), 0.22)
 def toco(f): t = tempo(0.16); return (np.sin(TAU * f * t) + 0.5 * np.sin(TAU * f * 2.71 * t) * np.exp(-t / 0.01)) * np.exp(-t / 0.028) * np.minimum(t / 0.001, 1)
 def acorde(notas, s, passo=0.018, forca=1.0): return junta(s, *[(i * passo, corda(nota(n), s - i * passo, 0.75, 0.9975), forca * (0.9 if i else 1)) for i, n in enumerate(notas)])
@@ -97,5 +99,6 @@ if __name__ == '__main__':
     som('conta', grava('conta', toco(620)), volume=0.6); som('pule', grava('pule', junta(0.3, (0, toco(560), 0.8), (0.1, toco(840), 1))), volume=0.6); som('agache', grava('agache', junta(0.3, (0, toco(700), 0.8), (0.1, toco(430), 1))), volume=0.6)
     som('sobe', grava('sobe', sobe(), mp3=True), volume=0.75); som('vai', grava('vai', vai(), mp3=True), volume=0.85); som('fim', grava('fim', fim(), mp3=True), volume=0.85); som('recorde', grava('recorde', recorde(), mp3=True), volume=0.9)
     som('passaro', grava('passaro1', pio(0.9, [(0, 0.1, 2700, 3500, 1), (0.14, 0.09, 3400, 2900, 0.9), (0.27, 0.18, 3100, 2500, 1)]), mp3=True), grava('passaro2', pio(0.9, [(i * 0.1, 0.06, 4100, 3600, 0.9 - i * 0.09) for i in range(6)]), mp3=True), grava('passaro3', pio(1.0, [(0, 0.2, 2300, 2700, 1), (0.28, 0.12, 3000, 2400, 0.9), (0.45, 0.25, 2400, 2100, 0.8)]), mp3=True), volume=0.16)
+    som('joga', grava('joga', joga(), mp3=True), volume=0.7); som('quebra', grava('quebra', quebra(), mp3=True), volume=1)
     som('revoada', grava('revoada', revoada(), mp3=True), volume=0.5)
     json.dump({'sons': S}, open(os.path.join(AQUI, 'sons.json'), 'w'), indent=1)
