@@ -1,7 +1,7 @@
 /* Lê o arquivo de modelos feito pelo estudio/ (cabeçalho em texto, depois os números apertados) e devolve geometrias prontas. */
 import * as THREE from '../../motor-pixel/1.0/libs/three.module.js';
 export async function abrirModelos(url) {
-  const resp = await fetch(url); if (!resp.ok) throw new Error('o cenário não chegou');
+  const resp = await fetch(url).catch(() => ({ ok: false })); if (!resp.ok) throw new Error('o cenário não chegou');
   const b = await resp.arrayBuffer(), n = new Uint32Array(b, 0, 1)[0], cab = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), base = 4 + n, r = {};
   for (const nome in cab) {
     const m = cab[nome], g = new THREE.BufferGeometry(), P = new Int16Array(b, base + m.pos, m.n * 3), N = new Int8Array(b, base + m.nor, m.n * 3), C = new Uint8Array(b, base + m.cor, m.n * 3), pos = new Float32Array(m.n * 3), cor = new Float32Array(m.n * 3), nor = new Int8Array(m.n * 4);

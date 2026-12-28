@@ -9,7 +9,7 @@
 <meta name="robots" content="noindex">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#0b1026;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;touch-action:none}
+html,body{margin:0;height:100%;background:#17391d;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;touch-action:none}
 .tela{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;padding:18px;text-align:center;overflow:auto}
 .tela.on{display:flex}
 h1{font-size:34px;margin:0 0 6px} h2{font-size:24px;margin:0 0 10px}
@@ -51,12 +51,14 @@ table{border-collapse:collapse;margin:8px 0;font-size:15px} td{padding:4px 10px;
 .dupla{display:flex;gap:8px;justify-content:center;flex-wrap:wrap} .dupla button[aria-pressed=true]{background:#ffb300;color:#1a1200}
 body.bateu #mundo{filter:sepia(1) saturate(4) hue-rotate(-40deg)}
 #inicio,#fim{background:linear-gradient(rgba(8,28,14,.12),rgba(8,28,14,.28) 38%,rgba(8,28,14,.9) 78%),url(sitio/capa.webp) center top/cover}
-#inicio{justify-content:flex-end;padding-bottom:calc(14px + env(safe-area-inset-bottom))} #inicio h1{font-size:min(15vw,13vh,64px);line-height:1;font-weight:900;color:#fff;text-shadow:0 4px 0 #2e6b1f,0 0 14px rgba(8,40,14,.8);margin-bottom:auto;margin-top:calc(4vh + env(safe-area-inset-top))}
+#inicio{justify-content:flex-start;padding-bottom:calc(14px + env(safe-area-inset-bottom))} #inicio h1{font-size:min(15vw,13vh,64px);line-height:1;font-weight:900;color:#fff;text-shadow:0 4px 0 #2e6b1f,0 0 14px rgba(8,40,14,.8);margin-bottom:auto;margin-top:calc(4vh + env(safe-area-inset-top))}
 #inicio p,#fim p{color:#f3f8e6;text-shadow:0 1px 3px #0b2411} #inicio .nota{color:#d5e2c0;margin:2px 0} #inicio .ok{color:#ffe066;font-weight:800;font-size:19px} #inicio .ruim{color:#ffc2b0}
 #inicio details{max-width:520px} #inicio summary{cursor:pointer;padding:8px;font-size:15px;font-weight:700;color:#f3f8e6}
 #fimPontos{text-shadow:0 5px 0 #7a4a00,0 0 16px rgba(8,40,14,.9)} #fimRecorde{text-shadow:0 2px 4px #0b2411}
 button.sec{background:#2c5e2a} #barra button.sec{background:rgba(20,54,29,.85)}
-@media (orientation:landscape) and (max-height:500px){#inicio h1{font-size:34px;margin-top:0} #inicio p{font-size:13px;margin:2px 0} #inicio button{padding:9px 18px;margin:3px;font-size:17px}}
+@media (orientation:landscape) and (max-height:500px){#hud{grid-template-columns:auto 1fr auto;column-gap:14px} #hudTempo,#hudVezes{font-size:26px} #hudPontos{font-size:32px}
+  #dica{top:calc(4px + env(safe-area-inset-top));font-size:min(5.2vw,38px)} #hud.on~#placa{top:calc(42px + env(safe-area-inset-top));text-align:right}
+  #inicio h1{font-size:34px;margin-top:0} #inicio p{font-size:13px;margin:2px 0} #inicio button{padding:9px 18px;margin:3px;font-size:17px}}
 </style>
 </head>
 <body>

@@ -3,7 +3,7 @@
 import * as L from './leitura.js';
 import { PADRAO, FAIXAS, PARTIDA, criarDescida, passo, fileira, proximoGesto, multiplicador, valeRecorde, medidor, escolherModo } from './regras.js';
 import { usarModo, modoAtual, contagem, contar, ficarSoCom, leitoresAbertos, resumoLeitura, zerarLeituras } from './modos.js';
-import { criarMundo } from './cena.js';
+import { criarMundo, preparar } from './cena.js';
 
 const $ = (id) => document.getElementById(id);
 const GUARDA = 'descida3d-ajustes', GUARDA_MODO = 'descida3d-leitura', GUARDA_RECORDE = 'descida3d-recorde';
@@ -42,6 +42,8 @@ function mostrar(id) { for (const t of document.querySelectorAll('.tela')) t.cla
 function sessao() { const vez = ++J.vez; return () => { if (vez !== J.vez) throw new Error('cancelado'); }; }
 function recomecar() { J.d = criarDescida(aj, J.semente, true); J.contagem = CONTAGEM; }
 async function abrirMundo(modo, vale, partida) {
+  if (partida) { $('posTitulo').textContent = 'Carregando o sítio…'; $('posTexto').textContent = 'Só na primeira vez demora um pouco.'; mostrar('posicao'); }
+  await preparar(); vale();
   const velha = $('mundo'), nova = velha.cloneNode(); velha.replaceWith(nova); nova.classList.add('on'); mostrar('');
   const m = await criarMundo(nova);
   try { vale(); } catch (e) { m.destruir(); throw e; }
@@ -92,9 +94,9 @@ function quadro() {
   if (ms - J.olhou > 1000) {                                                // uma vez por segundo: a placa e a nitidez
     J.olhou = ms;
     if (J.modo === 'corpo' && !L.cameraLigada()) { pararTudo('A câmera parou. Toque para começar de novo, ou jogue com o dedo.'); return; }
-    const r = M.resumo(60);
+    const r = M.resumo(60), novo = M.recentes();
     $('placa').textContent = r.quadros.toFixed(0) + ' quadros/s' + (J.modo === 'corpo' ? ' · ' + L.porSegundo().toFixed(0) + ' leituras/s' + (L.corpo.valido || J.medindo ? '' : ' · não te vejo bem: ' + L.corpo.motivo) : '');
-    if (!J.medindo && !parado && J.tempo > 3 && r.quadros < 28) { mundo.nitidez(mundo.nivel + 1); nivelBom = mundo.nivel; }
+    if (!J.medindo && !parado && J.tempo > 3 && novo && novo.quadros < 28 && mundo.nivel < 4) { mundo.nitidez(mundo.nivel + 1); nivelBom = mundo.nivel; M.marcar(); }
   }
 }
 const escrever = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; }, milhar = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
@@ -186,7 +188,8 @@ function falhou(e, vale) {
 
 // ---------- botões, dedo e teclado ----------
 $('versao').textContent = L.VERSAO;
-$('btCorpo').onclick = () => jogar('corpo'); $('btDedo').onclick = () => jogar('dedo'); $('btMedir').onclick = medir; $('sair').onclick = sair;
+$('btCorpo').onclick = () => jogar('corpo'); $('btDedo').onclick = () => jogar('dedo'); $('btMedir').onclick = medir; $('btMedir').hidden = !new URLSearchParams(location.search).has('medir');   // teste técnico, fora da vista de quem joga
+$('sair').onclick = sair;
 $('btCancelar').onclick = () => pararTudo();
 $('btRelInicio').onclick = $('btFimInicio').onclick = () => mostrar('inicio');
 $('btFimNumeros').onclick = relatorio; mostrarRecordes();
@@ -228,4 +231,5 @@ document.addEventListener('visibilitychange', () => {
   M.parar(); J.ant = 0; if (document.hidden) contar(false);
   if (document.hidden && J.medindo) { pararTudo('A medição parou porque a tela apagou ou você saiu da página. Meça de novo, sem trocar de app.'); ficarSoCom(jeito()); }
 });
+preparar().catch(() => { /* a partida tenta de novo e avisa */ });
 API = window.Descida = { J, L, aj, SEG_MEDIDA: 7, naTela: () => mundo.naTela(), leitoresAbertos, fileira: (i) => fileira(J.d, aj, i), desenhos: () => mundo.desenhos(), triangulos: () => mundo.triangulos(), enfeites: () => mundo.enfeites(), nitidez: (n) => mundo.nitidez(n), assento: () => mundo.assento() };

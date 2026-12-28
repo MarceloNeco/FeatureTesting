@@ -11,7 +11,7 @@ const AQUI = new URL('./sitio/', import.meta.url).href;
 
 let pronto = null;                                                        // baixado uma vez; se falhar, a próxima partida tenta de novo
 function baixar(THREE) {
-  const imagem = (n) => new THREE.TextureLoader().loadAsync(AQUI + n).then((t) => { t.colorSpace = THREE.SRGBColorSpace; return t; });
+  const imagem = (n) => new THREE.TextureLoader().loadAsync(AQUI + n).then((t) => { t.colorSpace = THREE.SRGBColorSpace; return t; }, () => { throw new Error('o cenário não chegou'); });
   if (!pronto) { pronto = Promise.all([abrirModelos(AQUI + 'modelos.bin'), imagem('fundo.webp'), imagem('grama.webp')]); pronto.catch(() => { pronto = null; }); }
   return pronto;
 }
@@ -21,6 +21,9 @@ const macio = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 
 const altura = (x, s, larg) => { const a = Math.abs(x) - larg / 2 - 1.3; return a <= 0 ? 0 : macio(a / 9) * (1.3 + 0.9 * Math.sin(s * TAU / 48 + (x > 0 ? 2 : 0)) + 0.5 * Math.sin(s * TAU / 24 + x * 0.3)) + a * 0.05; };
 const RELEVO = `uniform float uDist, uLarg, uTempo;
 float altura(float x, float s){ float a = abs(x) - uLarg * .5 - 1.3; return a <= 0. ? 0. : smoothstep(0., 1., a / 9.) * (1.3 + .9 * sin(s * ${TAU / 48} + (x > 0. ? 2. : 0.)) + .5 * sin(s * ${TAU / 24} + x * .3)) + a * .05; }`;
+
+/** Baixa tudo o que o cenário precisa. Chamado já na entrada, para a partida abrir na hora. */
+export async function preparar() { const { cena3d } = await Motor.usar('cena3d'); return baixar(cena3d.THREE); }
 
 export async function criarMundo(tela) {
   const { cena3d } = await Motor.usar('cena3d'), [G, fundo, grama] = await baixar(cena3d.THREE);

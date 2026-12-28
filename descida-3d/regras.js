@@ -1,7 +1,7 @@
 /* Descida 3D: as regras da descida, sem tela (ficha: FICHA.md). Medidas em metros e segundos.
    x = lado (direita positivo), y = altura dos pés, dist = quanto já desceu. */
 export const PADRAO = { vel: 14, largura: 10, espaco: 24, camera: 6, lateral: 7 };
-export const FAIXAS = { vel: [6, 26], largura: [6, 16], espaco: [14, 40], camera: [3, 12], lateral: [4, 14] };
+export const FAIXAS = { vel: [6, 26], largura: [6, 16], espaco: [14, 40], camera: [5, 12], lateral: [4, 14] };
 export const RAIO = { boneco: 0.45, cone: 0.4, cubo: 0.7 };
 const FOLGA = 0.35, PRIMEIRA = 40, SEM_BATER = 1.2;
 
@@ -165,11 +165,14 @@ function pontuar(d, aj, eventos, antes, xEm) {
 
 /** Mede os quadros: média por segundo, o pior 5 % e quantos passaram de 50 ms. */
 export function medidor() {
-  let ant = null, v = [];
+  let ant = null, v = [], marca = 0;
   return {
-    quadro(ms) { if (ant != null) v.push(ms - ant); ant = ms; if (v.length > 36000) v = v.slice(-18000); },
+    quadro(ms) { if (ant != null) v.push(ms - ant); ant = ms; if (v.length > 36000) { marca = Math.max(0, marca - v.length + 18000); v = v.slice(-18000); } },
+    /** Começo de um trecho novo (o desenho mudou): recentes() só olha dali para a frente, e não opina com menos de 20 quadros. */
+    marcar() { marca = v.length; },
+    recentes() { const n = Math.min(60, v.length - marca); return n < 20 ? null : this.resumo(n); },
     parar() { ant = null; },
-    zerar() { ant = null; v = []; },
+    zerar() { ant = null; v = []; marca = 0; },
     resumo(ultimos) {
       const a = ultimos ? v.slice(-ultimos) : v; if (!a.length) return { quadros: 0, pior: 0, engasgos: 0 };
       const o = [...a].sort((x, y) => x - y), soma = a.reduce((x, y) => x + y, 0);

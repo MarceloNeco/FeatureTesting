@@ -22,5 +22,12 @@ Referência: o estudo de poses e a vista do sítio que ele mandou. Dela vêm o c
 - **CA-56** Dado o arquivo de um modelo que não chega, então aparece um recado e dá para tentar de novo.
 - Beleza: sem teste automático; fotos olhadas de perto e o olho do dono.
 
+## Mudou depois da revisão independente (6 achados, todos com teste antes do conserto)
+- Deitado, o aviso de pular e agachar fica no alto, entre os pontos e o multiplicador; antes tapava o obstáculo.
+- O cenário começa a baixar já na entrada; se a partida começar antes, aparece "Carregando o sítio…" com o botão de voltar.
+- A câmera chega no máximo a 5 m (antes 3 m): mais perto, a menina saía da tela no alto do voo.
+- Qualquer arquivo que falte dá o recado em português; ao aliviar o desenho, só contam os quadros novos; a ajuda aberta rola até o topo.
+- "Medir a velocidade" saiu da tela a pedido do dono (28/Dez/2026): abre só com `?medir` no endereço.
+
 ## Fora desta versão
 Outros esportes e cenários, música, bichos, chegada na casa.
