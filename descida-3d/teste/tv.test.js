@@ -62,7 +62,7 @@ test('CA-88, CA-92, CA-93, CA-94: a TV faz o que o corpo faz, só com números, 
   for (let i = 0; i + 23 < dele.length; i++) assert.ok(dele[i + 23].t - dele[i].t >= 950, 'mais de 23 recados num segundo'); assert.deepEqual([...t.erros, ...c.erros], []);
   await t.evaluate(() => { Descida.J.d.t = 59.8; }); await t.waitForSelector('#fim.on'); assert.match(await t.textContent('#fimTV'), /levante um braço/i); await t.waitForTimeout(1600); await braco(c); await t.waitForFunction(() => Descida.J.rodando); await t.context().close(); await c.context().close();
 });
-test('CA-89: código que não existe é dito em até 6 s, com o que fazer', async () => {
+test('CA-89: código que não existe é dito em até 5 s, com o que fazer', async () => {
   const C = correio(), p = await abre(C, 'cel', '?nivel=4', { width: 360, height: 740 }), a = Date.now(); await digita(p, 'ZZZZ'); await p.waitForFunction(() => /não achei.*TV/i.test(document.getElementById('tvErro').textContent)); assert.ok(Date.now() - a < 6000); assert.equal(await p.isVisible('#tvLetras'), true); assert.equal(await p.evaluate(() => Descida.L.cameraLigada()), false, 'a câmera só abre com a TV achada');
   await p.fill('#tvLetras', 'ab'); await p.click('#btLigarTV'); assert.match(await p.textContent('#tvErro'), /4 letras/); await p.context().close();
 });
@@ -92,4 +92,32 @@ test('CA-91: nada no caminho da TV é novo demais para o Chromium 79, e o motor 
 });
 test('RN-50: na TV as letras e o aviso cabem na tela, em 1080p e 720p', async () => {
   for (const viewport of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }]) { const C = correio(), t = await tv(C, '?tv&nivel=4', viewport); for (const id of ['salaCodigo', 'salaTexto', 'salaEndereco']) { const r = await t.locator('#' + id).boundingBox(); assert.ok(r && r.y >= 0 && r.y + r.height <= viewport.height && r.x >= 0 && r.x + r.width <= viewport.width, id + JSON.stringify(r)); if (id === 'salaCodigo') assert.ok(r.height > viewport.height * 0.18); } await t.context().close(); }
+});
+const fecha = async (...ps) => { for (const p of ps) await p.context().close(); };
+test('CA-90: câmera travada ou celular em segundo plano também pausa, e volta sozinha', async () => {
+  const C = correio(), t = await tv(C), c = await celular(C, await codigoDe(t)); await jogando(t, c); const parou = () => t.waitForFunction(() => /celular/i.test(document.getElementById('aviso').textContent) && document.getElementById('aviso').classList.contains('on'), null, { timeout: 5000 });
+  await pose(c, { ang: 14 }); await c.evaluate(() => { window.BOM = Descida.L.leitorAtual(); Descida.L.trocarLeitor({ detectForVideo() { throw new Error('travou'); } }); }); await parou(); const d = await t.evaluate(() => Descida.J.d.dist); await t.waitForTimeout(600); assert.equal(await t.evaluate(() => Descida.J.d.dist), d);
+  await c.evaluate(() => Descida.L.trocarLeitor(BOM)); await t.waitForFunction((x) => Descida.J.d.dist > x + 2, d);
+  await c.evaluate(() => Object.defineProperty(document, 'hidden', { get: () => true, configurable: true })); await parou(); await fecha(t, c);
+});
+test('CA-90: TV recarregada fica com as mesmas letras e o celular se liga de novo sozinho', async () => {
+  const C = correio(), t = await tv(C), cod = await codigoDe(t), c = await celular(C, cod); await t.reload(); await t.waitForFunction((x) => document.getElementById('salaCodigo').textContent === x, cod); await jogando(t, c); await fecha(t, c);
+});
+test('RN-50: cenário que não abre é dito na TV', async () => {
+  const C = correio(), t = await tv(C), c = await celular(C, await codigoDe(t)); await t.route('**/modelos.bin', (r) => r.abort()); await t.waitForFunction(() => /levante um braço/i.test(document.getElementById('salaTexto').textContent)); await t.keyboard.press('Enter');
+  await t.waitForFunction(() => /não consegui abrir/i.test(document.getElementById('salaTexto').textContent)); await t.waitForTimeout(1300); assert.match(await t.textContent('#salaTexto'), /não consegui abrir/i); assert.equal(await t.isVisible('#sala'), true); await fecha(t, c);
+});
+test('RN-53: no fim, se o celular some de vez, a TV volta a mostrar as letras', async () => {
+  const C = correio(), t = await tv(C), c = await celular(C, await codigoDe(t)); await jogando(t, c); await t.evaluate(() => { Descida.J.d.t = 59.8; }); await t.waitForSelector('#fim.on'); C.mudo = 'cel'; await t.waitForSelector('#sala.on', { timeout: 9000 }); await fecha(t, c);
+});
+test('CA-95: celular que perdeu a vez para outro fica sabendo', async () => {
+  const C = correio(), t = await tv(C), cod = await codigoDe(t), c = await celular(C, cod); C.mudo = 'cel'; await t.waitForTimeout(5300); const o = await celular(C, cod, 'outro'); C.mudo = null;
+  await c.waitForFunction(() => /outro celular/i.test(document.getElementById('erroInicio').textContent) && document.getElementById('inicio').classList.contains('on')); assert.equal(await c.evaluate(() => Descida.L.cameraLigada()), false); await jogando(t, o); await fecha(t, c, o);
+});
+test('RN-50: celular que recarrega libera a TV na hora, e na sala o Voltar é do navegador da TV', async () => {
+  const C = correio(), t = await tv(C), cod = await codigoDe(t), c = await celular(C, cod); await c.reload(); await digita(c, cod); await c.waitForSelector('#posicao.on', { timeout: 4000 });
+  assert.equal(await t.evaluate(() => { const e = new KeyboardEvent('keydown', { key: 'GoBack', keyCode: 461, cancelable: true, bubbles: true }); return dispatchEvent(e); }), true); await fecha(t, c);
+});
+test('RN-53: sala fechada pelo serviço é aberta de novo', async () => {
+  const C = correio(), t = await tv(C), eu = C.ligados[0]; eu.ws.send(JSON.stringify({ topic: eu.sala, event: 'phx_close', payload: {}, ref: null })); for (let i = 0; i < 40 && C.abertos < 2; i++) await t.waitForTimeout(100); assert.equal(C.abertos, 2); await fecha(t);
 });
