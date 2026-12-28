@@ -31,7 +31,7 @@ const PESSOA = () => {
   const v = Descida.L.video;
   Descida.L.trocarLeitor({ detectForVideo: () => {
     const f = (v.videoHeight || 1) / (v.videoWidth || 1), a = POSE.ang * Math.PI / 180;
-    for (const i in T) { let [x, y] = T[i]; if (i == 15 && POSE.braco) y = 0.08; if (i == 13 && POSE.braco) y = 0.18; if (y <= 0.52) { const h = 0.52 - y; x += Math.sin(a) * h * f; } l[i].x = 0.5 + x; l[i].y = y - (i >= 25 && POSE.sobe < 0 ? 0 : POSE.sobe); }
+    for (const i in T) { let [x, y] = T[i]; if (i == 15 && POSE.braco) y = 0.08; if (i == 13 && POSE.braco) y = 0.18; if (i == 16 && POSE.dois) y = 0.08; if (i == 14 && POSE.dois) y = 0.18; l[i].visibility = POSE.escuro && (i == 14 || i == 16) ? 0.1 : POSE.fora ? 0 : 1; if (y <= 0.52) { const h = 0.52 - y; x += Math.sin(a) * h * f; } l[i].x = 0.5 + x; l[i].y = y - (i >= 25 && POSE.sobe < 0 ? 0 : POSE.sobe); }
     return { landmarks: [l] };
   } });
 };
@@ -129,4 +129,16 @@ test('CA-130: a TV se reconhece sozinha; celular, tablet e computador não', asy
 test('CA-131: "Esta tela é a TV" mostra as letras, e o celular liga nela', async () => {
   const C = correio(), t = await abre(C, 'tv', '?nivel=4', { width: 960, height: 540 }); await t.click('#btTV'); assert.match(await t.textContent('#ligarTV'), /solverone\.com\.br\/kids/); await t.click('#btSouTV'); await t.waitForFunction(() => /^[A-Z]{4}$/.test(document.getElementById('salaCodigo').textContent));
   const c = await celular(C, await codigoDe(t)); await t.waitForFunction(() => /levante um braço/i.test(document.getElementById('salaTexto').textContent)); await t.context().close(); await c.context().close();
+});
+test('CA-132: vista a pessoa, a descida começa sozinha; depois do Voltar, não', async () => {
+  const C = correio(), t = await tv(C), c = await celular(C, await codigoDe(t)); await t.waitForFunction(() => Descida.J.rodando, null, { timeout: 9000 }); await t.keyboard.press('Escape'); await t.waitForSelector('#sala.on'); await t.waitForTimeout(5000); assert.equal(await t.evaluate(() => Descida.J.rodando), false); await fecha(t, c);
+});
+test('CA-133: no fim, valem os dois braços, ou um só com o outro mal visto', async () => {
+  const C = correio(), t = await tv(C), c = await celular(C, await codigoDe(t));
+  for (const gesto of [{ braco: true, dois: true }, { braco: true, escuro: true }]) { await t.waitForFunction(() => Descida.J.rodando && Descida.J.contagem <= 0, null, { timeout: 40000 }); await pose(c, { escuro: !!gesto.escuro }); await t.evaluate(() => { Descida.J.d.t = 59.8; }); await t.waitForSelector('#fim.on'); await t.waitForTimeout(1700); await pose(c, gesto); await t.waitForFunction(() => Descida.J.rodando, null, { timeout: 4000 }); await pose(c, { braco: false, dois: false }); }
+  await fecha(t, c);
+});
+test('CA-134: o botão do celular começa; o celular mostra a câmera; a TV diz quando não vê a pessoa', async () => {
+  const C = correio(), t = await tv(C), c = await celular(C, await codigoDe(t)); await pose(c, { fora: true }); await t.waitForFunction(() => /não te vejo/i.test(document.getElementById('salaTexto').textContent));
+  assert.equal(await c.evaluate(() => getComputedStyle(document.getElementById('video')).opacity), '1'); assert.ok(await c.isVisible('#guia')); assert.equal(await t.evaluate(() => Descida.J.rodando), false); await c.click('#btComecarTV'); await t.waitForFunction(() => Descida.J.rodando); await fecha(t, c);
 });

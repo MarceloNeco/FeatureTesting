@@ -1,6 +1,6 @@
 /* Descida 3D: jogar na TV (FICHA-CAMADA-6.md). A TV desenha; o celular é só a câmera e manda números. Nenhuma imagem passa por aqui. Roda no Chromium 79. */
 import { abrirCanal, codigoNovo, apelido } from './canal.js';
-const SUMIU = 1200, SOLTA = 5000, RITMO = 50, VIVO = 400, ACHA = 5000, SEGURA = 1500;   // ms: pausa sem recado; sala livre para outro; intervalo mínimo; sinal de vida; desiste de achar a TV; espera no fim antes de valer o braço
+const SUMIU = 1200, SOLTA = 5000, RITMO = 50, VIVO = 400, ACHA = 5000, SEGURA = 1500, SOZINHA = 3000;   // ms: pausa sem recado; sala livre para outro; intervalo mínimo; sinal de vida; desiste de achar a TV; espera no fim antes de valer o braço
 const num = (v, a, b) => typeof v === 'number' && v >= a && v <= b, bit = (v) => v === 0 || v === 1;
 /** Guardado só enquanto a aba vive: quem recarrega a página continua sendo o mesmo. */
 function lembrado(onde, novo) { let v = null; try { v = sessionStorage.getItem(onde); if (!v) { v = novo(); sessionStorage.setItem(onde, v); } } catch (e) { v = v || novo(); } return v; }
@@ -10,24 +10,29 @@ const vale = (m, cenarios) => bit(m.k) && Number.isInteger(m.n) && num(m.n, 0, 1
 /** O lado da TV. casa = { cenarios, estado() ('sala', 'jogo' ou 'fim'), cenario(qual), comecar(), sala(), texto(t) }. */
 export function ladoTV(casa) {
   const codigo = lembrado('descida3d-letras-tv', codigoNovo);   // recarregou a página: as mesmas letras
-  let dono = null, ultimo = 0, n = -1, c = null, visto = 0, jogou = null, fimEm = 0, rede = false;
+  let dono = null, ultimo = 0, n = -1, c = null, visto = 0, jogou = null, fimEm = 0, rede = false, auto = false, desde = 0;   // auto: a primeira descida de cada celular começa sozinha, vendo a pessoa desde 'desde'
   const agora = () => performance.now(), r = { dir: 0, pulando: false, agachado: false, arremessos: 0, lado: 1, vendo: false, motivo: '', ultimoVisto: 0 };
   const ligado = () => dono !== null && agora() - ultimo < SUMIU;
   const canal = abrirCanal(codigo, (m) => {
     if (typeof m.de !== 'string' || m.de.length > 16) return;
-    if (m.t === 'oi') { if (dono !== null && dono !== m.de && agora() - ultimo < SOLTA) { canal.mandar({ t: 'cheia', para: m.de }); return; } dono = m.de; n = -1; c = null; jogou = null; ultimo = agora(); canal.mandar({ t: 'ola', para: dono }); return; }
+    if (m.t === 'oi') { if (dono !== null && dono !== m.de && agora() - ultimo < SOLTA) { canal.mandar({ t: 'cheia', para: m.de }); return; } auto = dono !== m.de || auto; desde = 0; dono = m.de; n = -1; c = null; jogou = null; ultimo = agora(); canal.mandar({ t: 'ola', para: dono }); return; }
     if (m.de !== dono) return;
     if (m.t === 'tchau') { dono = null; c = null; casa.sala(); return; }
+    if (m.t === 'vai') { comecar(); return; }
     if (m.t !== 'c' || !vale(m, casa.cenarios) || m.n <= n) return;
+    if (!m.k || (c && c.s !== m.s) || (!m.v && agora() - visto > 800)) desde = 0; else if (m.v && !desde) desde = agora();
     n = m.n; c = m; ultimo = agora(); if (m.v) visto = ultimo;
     r.dir = m.x; r.pulando = !!m.p; r.agachado = !!m.a; r.arremessos = m.j; r.lado = m.l; r.vendo = !!m.v; r.motivo = m.v ? '' : 'saiu da câmera'; r.ultimoVisto = visto;
     const e = casa.estado(), levantou = jogou !== null && m.j > jogou; jogou = m.j;
-    if (e !== 'jogo') { casa.cenario(m.s); if (levantou && m.k && (e === 'sala' || agora() - fimEm > SEGURA)) casa.comecar(); }
+    if (e !== 'jogo') { casa.cenario(m.s); if (levantou && m.k) comecar(); else if (e === 'sala' && auto && desde && agora() - desde > SOZINHA) comecar(); }
   }, (s) => { rede = s === 'pronto'; });
+  function comecar() { const e = casa.estado(); if (e === 'sala' || (e === 'fim' && agora() - fimEm > SEGURA)) { auto = false; casa.comecar(); } }
   setInterval(() => {
+    if (casa.estado() !== 'sala') auto = false;
     if (ligado() && c) canal.mandar({ t: 'eco', para: dono, h: c.h, e: Math.round(agora() - ultimo) });
     if (casa.estado() === 'fim' && agora() - ultimo > SOLTA) casa.sala();         // foi embora: as letras voltam para quem chegar
-    if (casa.estado() === 'sala') casa.texto(!rede ? 'Ligando à internet…' : !ligado() ? 'No celular, abra o jogo, toque em 📺 Jogar na TV e digite as letras' : !c || !c.k ? 'Celular ligado! Fique em pé na frente dele, de corpo inteiro' : 'Levante um braço (ou aperte OK) para começar', ligado());
+    const falta = Math.max(1, Math.ceil((SOZINHA - agora() + desde) / 1000));
+    if (casa.estado() === 'sala') casa.texto(!rede ? 'Ligando à internet…' : !ligado() ? 'No celular, abra o jogo, toque em 📺 Jogar na TV e digite as letras' : !c || !c.k ? 'Celular ligado! Fique em pé na frente dele, de corpo inteiro' : agora() - visto > 800 ? 'Não te vejo bem: afaste-se, acenda a luz, uma pessoa por vez' : auto && desde ? 'Te vi! Começa em ' + falta + '… (ou levante um braço)' : 'Levante um braço (ou aperte OK) para começar', ligado());
   }, 1000);
   return { codigo, fonte: () => r, ligado, sumiu: () => !ligado() || !c || !c.k, get atraso() { return c ? c.r : 0; }, noFim() { fimEm = agora(); } };
 }
@@ -51,5 +56,5 @@ export function ladoCelular(codigo, aoSaber) {
     antes = texto; quando = t; canal.mandar(Object.assign({ t: 'c', de, n: n++, h: Math.round(t), r: atraso }, m));
   }, RITMO / 2);
   function fechar() { fase = 'fim'; clearInterval(relogio); canal.fechar(); }
-  return { usar(f) { fonte = f; }, cenario(q) { cenario = q; }, sair() { if (fase === 'ligado') canal.mandar({ t: 'tchau', de }); fechar(); } };
+  return { usar(f) { fonte = f; }, vai() { if (fase === 'ligado') canal.mandar({ t: 'vai', de }); }, cenario(q) { cenario = q; }, sair() { if (fase === 'ligado') canal.mandar({ t: 'tchau', de }); fechar(); } };
 }
