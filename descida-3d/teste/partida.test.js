@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PADRAO, FAIXAS, RAIO, PARTIDA, criarDescida, passo, fileira, velocidade, multiplicador, valeRecorde, proximoGesto } from '../regras.js';
+import { PADRAO, FAIXAS, RAIO, PARTIDA, criarDescida, passo, fileira, velocidade, multiplicador, valeRecorde, proximoGesto, RAMPA } from '../regras.js';
 const DT = 1 / 60;
 const extremos = () => { let l = [{ ...PADRAO }]; for (const k of ['vel', 'largura', 'espaco', 'lateral']) l = l.flatMap((a) => [FAIXAS[k][0], FAIXAS[k][1], PADRAO[k]].map((v) => ({ ...a, [k]: v }))); return l; };
 const seguinte = (d, aj) => { let n = d.n || 0; while (fileira(d, aj, n).z < d.dist - 1.2) n++; d.n = n; return fileira(d, aj, n); };
@@ -87,6 +87,7 @@ test('CA-43: tronco pede pulo, galho pede agachar, e o gesto um pouco atrasado v
     assert.ok(anda(diante(tipo, 0.5).d, 0.8).includes('bateu'), tipo + ' sem gesto');
     const { d } = diante(tipo, 0.5), ev = anda(d, 0.8, faz(0.1)); assert.ok(!ev.includes('bateu') && ev.includes('gesto') && ev.includes('limpa'), tipo + ev); assert.ok(d.pontos >= 20);
     assert.ok(!anda(diante(tipo, 0.5).d, 0.9, faz(0.5 + 0.1)).includes('bateu'), tipo + ' 0,1 s atrasado'); assert.ok(anda(diante(tipo, 0.5).d, 1, faz(0.5 + 0.3)).includes('bateu'), tipo + ' 0,3 s atrasado');
+    for (let a = 0; a <= 1.1; a += 0.02) assert.ok(!anda(diante(tipo, 1).d, 1.4, tipo === 'galho' ? (t) => ({ agacha: t >= a }) : faz(a)).includes('bateu'), tipo + ' com o gesto aos ' + a.toFixed(2));   // de quando o aviso aparece ao 0,1 s depois, sem buraco
     const outro = tipo === 'tronco' ? { agacha: true } : {}; assert.ok(anda(diante(tipo, 0.5).d, 0.8, () => outro).includes('bateu'), 'gesto errado');
   }
 });
@@ -94,11 +95,21 @@ test('CA-44: a rampa lança por mais de 1 s, com três estrelas no ar, por cima 
   const { d, f, i } = diante('rampa', 0.5); assert.equal(f.estrelas.length, 3); const ev = []; let ar = 0;
   for (let t = 0; t < 2.2 && (ar === 0 || d.noAr); t += DT) { ev.push(...passo(d, PADRAO, Math.max(-1, Math.min(1, (f.passagem - d.x - d.vx * 0.12) * 2)), DT)); if (d.noAr) ar += DT; }
   assert.ok(ar > 1 && ar < 1.5, 'no ar ' + ar); assert.ok(ev.includes('rampa')); assert.equal(ev.filter((e) => e === 'estrela').length, 3); assert.ok(!ev.includes('bateu'));
-  const a = diante('rampa', 0.5); a.d.filas[a.i].itens.push({ x: a.f.passagem, tipo: 'cubo' }); a.d.filas[a.i].itens.at(-1).z = 0; anda(a.d, 0.8); fileira(a.d, PADRAO, a.i + 1).itens.push({ x: a.d.x, tipo: 'cubo' });
-  a.d.dist = a.d.filas[a.i + 1].z - 2; a.d.y = 1.9; assert.ok(!anda(a.d, 0.25).includes('bateu'), 'voando passa por cima');
+  const no = (alto) => { const b = diante('desvio', 0.2), d = b.d; b.f.itens.push({ x: d.x, tipo: 'cubo' }); if (alto) Object.assign(d, { noAr: true, y: 1.9, vy: 0 }); return anda(d, 0.3).includes('bateu'); };
+  assert.equal(no(true), false, 'voando passa por cima'); assert.equal(no(false), true, 'no chão bate');
+  // quem passa ao lado da rampa não pega, do chão, as estrelas que estão no ar
+  const c = diante('rampa', 0.3), e2 = []; for (let t = 0; t < 1.6; t += DT) { c.d.livreAte = 0; const perto = c.d.dist > c.f.z - 4 && c.d.dist < c.f.z + 0.2; c.d.x = c.f.passagem + (perto ? 1.5 : 0); c.d.vx = 0; e2.push(...passo(c.d, PADRAO, 0, DT)); if (c.d.dist > c.f.z + 20) break; }
+  assert.ok(!e2.includes('rampa')); assert.ok(!e2.includes('estrela'), 'estrela do ar só voando');
 });
 test('CA-45: aquecimento e rodízio', () => {
   for (const s of vinte) { const d = criarDescida(PADRAO, s, true), f = Array.from({ length: 39 }, (_, i) => fileira(d, PADRAO, i).tipo); assert.deepEqual(f.slice(0, 3), ['desvio', 'desvio', 'desvio']);
-    for (const t of ['tronco', 'galho', 'rampa']) assert.ok(f.filter((x) => x === t).length >= 3, s + t); f.forEach((x, i) => { if (x !== 'desvio') assert.equal(f[i + 1] || 'desvio', 'desvio'); }); }
+    for (const t of ['tronco', 'galho', 'rampa']) assert.ok(f.filter((x) => x === t).length >= 3, s + t); f.forEach((x, i) => { if (x !== 'desvio') assert.equal(f[i + 1] || 'desvio', 'desvio'); if (x === 'rampa') assert.equal(fileira(d, PADRAO, i + 1).passagem, fileira(d, PADRAO, i).passagem, 'depois do voo o caminho é reto'); }); }
   const l = criarDescida(PADRAO, 1); for (let i = 0; i < 40; i++) assert.equal(fileira(l, PADRAO, i).tipo, 'desvio');
+});
+test('RN-12: nenhum obstáculo alcança quem está em cima da rampa', () => {
+  let n = 0; for (const aj of [PADRAO, { ...PADRAO, largura: 7 }]) for (let s = 1; s <= 60; s++) { const d = criarDescida(aj, s, true); for (let i = 3; i < 39; i++) { const f = fileira(d, aj, i); if (f.tipo !== 'rampa') continue; n++;
+    assert.ok(f.itens.length >= 1); for (const o of f.itens) assert.ok(Math.abs(o.x - f.passagem) >= RAMPA.meia + RAIO.boneco + RAIO[o.tipo], JSON.stringify([s, i, f.passagem, o])); } } assert.ok(n > 200);
+});
+test('RN-15: quem bate no tronco ou no galho não leva a estrela dele', () => {
+  for (const tipo of ['tronco', 'galho']) { const { d, f } = diante(tipo, 0.5); f.estrelas.splice(0, 9, { x: f.passagem, z: f.z, y: tipo === 'tronco' ? 0.8 : 0 }); const ev = anda(d, 0.8); assert.ok(ev.includes('bateu') && !ev.includes('estrela'), tipo + ev); }
 });

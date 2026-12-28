@@ -42,8 +42,8 @@ async function medindo(p) { await p.evaluate(() => { Descida.SEG_MEDIDA = 6; });
 const comeca = async (p) => { await p.click('#btDedo'); await ate(p, () => Descida.J.rodando && !(Descida.J.contagem > 0) && Descida.J.d.dist > 1, null, 12000); };
 const acaba = async (p, pontos) => { await p.evaluate((n) => { Descida.J.d.pontos = n; Descida.J.d.t = 59.9; }, pontos); await p.waitForSelector('#fim.on', { timeout: 4000 }); };
 const numero = (s) => +s.replace(/\D/g, '');
-// põe a partida a uns 2 s de um tronco ou galho
-const diante = (p, tipo, em = 2) => p.evaluate(([tipo, em]) => { const d = Descida.J.d; for (let i = 3; ; i++) { const f = Descida.fileira(i); if (f.tipo === tipo) { d.vel = 13; d.dist = f.z - 13 * em; d.proxima = i; d.livreAte = 0; return; } } }, [tipo, em]);
+// põe a partida a 1,6 s (depois da fileira anterior) de um tronco ou galho
+const diante = (p, tipo, em = 1.6) => p.evaluate(([tipo, em]) => { const d = Descida.J.d; for (let i = 3; ; i++) { const f = Descida.fileira(i); if (f.tipo === tipo) { d.vel = 13; d.dist = f.z - 13 * em; d.proxima = i; d.livreAte = 0; return; } } }, [tipo, em]);
 const pista = (p) => p.evaluate(() => { Descida.J.d.semObstaculos = true; });
 test('CA-46: deslizar para cima pula, para baixo agacha, e as teclas também', async () => {
   const p = await abrir(); await comeca(p); await pista(p);
@@ -54,6 +54,23 @@ test('CA-46: deslizar para cima pula, para baixo agacha, e as teclas também', a
   // de lado: arrastar para o lado não pula, e depois de deslizar a direção segue onde o dedo está
   await ate(p, () => !Descida.J.d.noAr); await p.mouse.move(180, 500); await p.mouse.down(); await p.mouse.move(320, 505, { steps: 5 }); await p.waitForTimeout(150); assert.deepEqual(await p.evaluate(() => [Descida.J.d.noAr, Descida.J.dir > 0.8]), [false, true]);
   await p.mouse.move(320, 420, { steps: 4 }); await ate(p, () => Descida.J.d.noAr && Descida.J.dir > 0.8, null, 1000); await p.mouse.up(); await p.context().close();
+});
+test('CA-46: deslize rápido nunca se perde, e voltar o dedo não faz o gesto contrário', async () => {
+  const p = await abrir(); await comeca(p); await pista(p);
+  // toques com hora marcada, para cair em qualquer ponto da janela de 250 ms
+  const r = await p.evaluate(async () => {
+    const alvo = document.getElementById('mundo'), J = Descida.J, manda = (tipo, x, y, t) => { const e = new PointerEvent(tipo, { bubbles: true, pointerId: 7, clientX: x, clientY: y, buttons: 1 }); Object.defineProperty(e, 'timeStamp', { value: t }); alvo.dispatchEvent(e); };
+    let perdidos = 0; for (let k = 0; k < 25; k++) { J.puloAte = 0; let t = 1000; manda('pointerdown', 180, 500, t); for (let i = 1; i <= 20 + k; i++) manda('pointermove', 180 + i % 3, 500, t += 10); for (let i = 1; i <= 8; i++) manda('pointermove', 180, 500 - i * 5.7, t += 10); if (!J.puloAte) perdidos++; manda('pointerup', 180, 454, t); }
+    const ida = (s) => { J.puloAte = J.agachaAte = 0; let t = 9000; manda('pointerdown', 180, 500, t); for (let i = 1; i <= 7; i++) manda('pointermove', 180, 500 + s * i * 10, t += 12); for (let i = 6; i >= 0; i--) manda('pointermove', 180, 500 + s * i * 10, t += 12); const v = [J.puloAte > 0, J.agachaAte > 0]; for (let i = 1; i <= 7; i++) manda('pointermove', 180, 500 - s * i * 10, t += 12); const w = [J.puloAte > 0, J.agachaAte > 0]; manda('pointerup', 180, 500, t); return [v, w]; };
+    return { perdidos, baixo: ida(1), cima: ida(-1) };
+  });
+  assert.deepEqual(r, { perdidos: 0, baixo: [[false, true], [true, true]], cima: [[true, false], [true, true]] }); await p.context().close();
+});
+test('RN-12: a cabeça de quem está em pé ou sentado fica acima do vão do galho, e agachada passa', async () => {
+  const p = await abrir(); await comeca(p); await pista(p);
+  for (const b of ['pe', 'sentado']) { await p.evaluate((x) => { Descida.aj.boneco = x; }, b); await p.waitForTimeout(300); const a = await p.evaluate(() => Descida.naTela()); assert.ok(a.cabeca > a.vao + 0.1, b + JSON.stringify([a.cabeca, a.vao]));
+    await p.keyboard.down('ArrowDown'); await p.waitForTimeout(500); const c = await p.evaluate(() => Descida.naTela()); assert.ok(c.cabeca < c.vao, b + JSON.stringify([c.cabeca, c.vao])); await p.keyboard.up('ArrowDown'); await p.waitForTimeout(600); }
+  await p.context().close();
 });
 test('CA-47: o corpo que pula ou agacha manda no boneco, um pulo por pulo', async () => {
   const p = await abrir({ permissions: ['camera'] }); await jogarComCorpo(p); await ate(p, () => Descida.J.d.dist > 1);
