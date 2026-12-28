@@ -37,3 +37,27 @@ Mais 3 desenhos por quadro no máximo; continuam os limites da camada 3 (40 dese
 
 ## Fora desta versão
 TV, espelhamento, mira manual, pegar mais tomates na pista, tomate em outros jogos.
+
+## Versão 0.9.1: agachar que responde de primeira (28/Dez/2026)
+
+Pedido do dono: "O agachar tá muito ruim. Ele até agacha, mas precisa tentar várias vezes, tá horrível, tá?"
+
+Causa, reproduzida com uma pessoa simulada lida pelo código real (`teste/pessoa.js`): a altura "em pé" ficava presa no lugar onde a pessoa se
+calibrou. Um passo depois, o jogo perdia mais da metade dos agachamentos ou achava que ela estava agachada o tempo todo. E só o quadril contava:
+quem se abaixa pouco, ou dobrando o tronco, não era visto. A leitura do corpo (`leitura.js`) continua igual; o conserto é na porta dos comandos.
+
+- **RN-76** Abaixar de qualquer jeito vale: dobrando os joelhos, pouco ou muito, ou o tronco para a frente.
+- **RN-77** Andar um passo, chegar perto ou afastar não estraga o agachar nem deixa a menina agachada sozinha.
+- **RN-80** Quem fica abaixado continua agachado até 5 s, esperando o galho.
+- **RN-81** O pulo segue a mesma régua: um passo depois da calibração ele continua valendo (antes, 3 de cada 4 pulos se perdiam). Pular levanta a menina na hora.
+- **RN-78** O jogo perdoa mais no galho: quem se levantou até 0,6 s antes, ou se abaixou até 0,25 s depois, passa.
+- **CA-103** Dada a pessoa parada (criança ou adulto, celular alto, baixo ou no chão), quando se abaixa fundo, médio ou pouco, então agacha em 97 % das vezes, em até 0,3 s.
+- **CA-104** Dado um passo para trás ou para a frente, então ela fica de pé, e o agachamento seguinte vale em 85 % das vezes ou mais.
+- **CA-105** Dada a pessoa que só dobra o tronco, então agacha em 70 % das vezes ou mais.
+- **CA-106** Dada a pessoa inclinando de lado ou balançando, então não agacha sozinha. Dado o pulo, então continua pulando.
+- **CA-107** Dado o quadril fora da câmera, ou a leitura que some no meio da descida, então agacha do mesmo jeito.
+- **CA-120** Dada a pessoa abaixada por 5 s, pouco ou fundo, então a menina fica agachada o tempo todo em 90 % das vezes (pés à vista ou não).
+- **CA-121** Dado um passo para trás ou para a frente, então o pulo vale em 90 % das vezes, e parado em 97 %; agachar e levantar não vira pulo.
+- **CA-122** Dada a leitura que some com a pessoa em pé, então ninguém agacha.
+- **CA-108** Dado o galho, então vale a folga da RN-78.
+Não testado: gente de verdade. A pessoa simulada tem câmera, distância, altura e tremor, mas não é o leitor de corpo num celular.
