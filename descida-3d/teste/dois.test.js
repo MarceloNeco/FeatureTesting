@@ -62,7 +62,7 @@ test('CA-118, CA-125: nada se liga sem tocar; o link entra com um toque; o terce
   assert.equal(await c.evaluate(() => document.querySelector('.tela.on').id + ' ' + document.getElementById('erroInicio').textContent), 'duplaPronto ', 'os dois de dentro seguem ligados'); await c.click('#btSairDupla'); await a.waitForFunction(() => /saiu/i.test(document.getElementById('erroInicio').textContent)); await fecha(a, c, e);
 });
 test('CA-119: com os dois na tela, a cena continua leve nos dois cenários', async () => {
-  for (const cen of ['sitio', 'neve']) {
+  for (const cen of ['sitio', 'neve', 'skate']) {
     const C = correio(), p = await abre(C, 'a', '?nivel=1'); await p.click(`#cenarios [data-cenario=${cen}]`); await p.click('#btDedo'); await p.waitForFunction(() => Descida.J.rodando && Descida.J.contagem <= 0, null, { timeout: 45000 });
     let maior = [0, 0]; for (const m of [120, 420, 820]) { const r = await p.evaluate((x) => { const d = Descida.J.d; d.dist = x; d.livreAte = 1e9; d.rival = { dist: x + 4, x: 1.5, y: 0, vel: 14, vx: 0, vy: 0, t: d.t, noAr: false, agachado: false, livreAte: 0, batidas: 0, jogouEm: -9, jogouLado: 1, levouEm: -9 }; Descida.nitidez(1); Descida.pinta(0.016); return [Descida.desenhos(), Descida.triangulos()]; }, m); maior = maior.map((v, i) => Math.max(v, r[i])); }
     console.log('dois na tela,', cen, maior.join(' e ')); assert.ok(maior[0] < 45 && maior[1] <= 320000, cen + ' ' + maior); await fecha(p);
