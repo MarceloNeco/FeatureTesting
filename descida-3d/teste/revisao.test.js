@@ -9,13 +9,13 @@ after(async () => { await b.close(); s.close(); });
 async function pagina(busca, viewport, antes) { const p = await (await b.newContext({ viewport, permissions: ['camera'] })).newPage(); p.setDefaultTimeout(30000); if (antes) await p.addInitScript(antes); await p.goto(url + busca); return p; }
 const dedo = async (p) => { await p.click('#btDedo'); await p.waitForFunction(() => Descida.J.rodando && Descida.J.contagem <= 0); await p.evaluate(() => { Descida.J.d.semObstaculos = true; }); };
 test('CA-161: versões diferentes: a TV se recarrega e o celular avisa', async () => {
-  const ligados = [], para = (ws) => { const eu = { ws, sala: null }; ligados.push(eu); ws.onMessage((t) => { const m = JSON.parse(t); if (m.event === 'phx_join') { eu.sala = m.topic; ws.send(JSON.stringify({ topic: m.topic, event: 'phx_reply', payload: { status: 'ok' }, ref: m.ref })); } if (m.event === 'broadcast') for (const o of ligados) if (o !== eu && o.sala === eu.sala) o.ws.send(JSON.stringify({ topic: o.sala, event: 'broadcast', payload: m.payload })); }); ws.onClose(() => ligados.splice(ligados.indexOf(eu), 1)); };
+  const ligados = [], para = (ws) => { const eu = { ws, sala: null }; ligados.push(eu); ws.onMessage((t) => { const m = JSON.parse(t); if (m.event === 'phx_join') { eu.sala = m.topic; ws.send(JSON.stringify({ topic: m.topic, event: 'phx_reply', payload: { status: 'ok' }, ref: m.ref })); } if (m.event === 'broadcast') for (const o of ligados) if (o !== eu && o.sala === eu.sala) o.ws.send(JSON.stringify({ topic: o.sala, event: 'broadcast', payload: { type: 'broadcast', event: 'm', payload: m.payload.payload } })); }); ws.onClose(() => ligados.splice(ligados.indexOf(eu), 1)); };
   const t = await pagina('?tv&nivel=4', { width: 480, height: 270 }); await t.routeWebSocket(/.*/, para); await t.reload(); await t.waitForFunction(() => /^[A-Z]{4}$/.test(document.getElementById('salaCodigo').textContent)); let cargas = 0; t.on('load', () => cargas++);
   assert.match(await t.textContent('#sala'), /versão \d+\.\d+\.\d+/);
   const c = await (await b.newContext({ viewport: { width: 360, height: 740 }, permissions: ['camera'] })).newPage(); c.setDefaultTimeout(30000); await c.routeWebSocket(/.*/, para);
   await c.route(/leitura\.js/, async (r) => { const x = await r.fetch(); await r.fulfill({ response: x, body: (await x.text()).replace(/VERSAO = '[^']+'/, "VERSAO = '9.9.9'") }); });
   await c.goto(url + '?nivel=4'); await c.click('#btTV'); await c.fill('#tvLetras', await t.textContent('#salaCodigo')); await c.click('#btLigarTV');
-  await c.waitForFunction(() => /versão/i.test(document.getElementById('tvErro').textContent + document.getElementById('controleAviso').textContent)); await t.waitForTimeout(6000);
+  await c.waitForFunction(() => /versão/i.test(document.getElementById('posAviso').textContent + document.getElementById('controleAviso').textContent)); await t.waitForTimeout(6000);
   assert.ok(cargas >= 1 && cargas <= 2, 'a TV recarregou ' + cargas + ' vezes'); await t.context().close(); await c.context().close();
 });
 test('CA-162: a 8 quadros por segundo o jogo não anda em câmera lenta', async () => {
@@ -33,5 +33,5 @@ test('CA-164: a leitura só encolhe quem passa da borda', () => {
   assert.deepEqual(afastar(gente(0.6)), gente(0.6)); const f = afastar(gente(1.2)); assert.ok(Math.abs(f[23].y - 0.98) < 0.005 && f[0].y < 0.3 && f[0].y > 0.2, JSON.stringify(f[23]));
 });
 test('CA-165: a nitidez guardada vale ao abrir', async () => {
-  const p = await pagina('', { width: 360, height: 640 }, () => { try { localStorage.setItem('descida3d-nitidez', '3'); } catch (e) { /* ok */ } }); await dedo(p); assert.equal(await p.evaluate(() => Descida.nivel()), 3); await p.context().close();
+  const p = await pagina('', { width: 360, height: 640 }, () => { try { localStorage.setItem('descida3d-nitidez', '3'); } catch (e) { /* ok */ } }); await p.click('#btDedo'); await p.waitForFunction(() => Descida.J.rodando); assert.equal(await p.evaluate(() => Descida.nivel()), 3); await p.context().close();
 });

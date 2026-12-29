@@ -69,7 +69,7 @@ body[data-cenario=neve] #hud,body[data-cenario=neve] #contagem{text-shadow:0 2px
 @media (orientation:landscape) and (max-height:500px){#cenarios button{padding:6px;font-size:14px}}
 /* jogar na TV */
 #tvLetras,.letras{font:inherit;font-size:44px;font-weight:900;letter-spacing:.3em;text-align:center;text-transform:uppercase;width:min(320px,86vw);padding:10px 0 10px .3em;border-radius:18px;border:0;margin:10px 0;color:#14233f}
-#tvErro,#duplaErro{color:#ffc2b0;font-weight:700;font-size:18px} #controle h2{font-size:30px} #controleAviso{font-size:22px;font-weight:800;color:#ffe066}
+#posAviso{display:block;color:#ffe066;font-weight:800} #tvErro,#duplaErro{color:#ffc2b0;font-weight:700;font-size:18px} #controle h2{font-size:30px} #controleAviso{font-size:22px;font-weight:800;color:#ffe066}
 #sala{justify-content:space-around;padding:3vh 4vw} #sala p{max-width:none;color:#fff;text-shadow:0 2px 6px #06142e;font-weight:700;margin:0} #sala .tit{font-size:5vh} #salaEndereco{font-size:4vh}
 #salaCodigo{font-size:30vh;line-height:1;font-weight:900;letter-spacing:.12em;padding-left:.12em;color:#ffe066;text-shadow:0 .8vh 0 #7a4a00,0 0 3vh rgba(6,20,46,.9)} #salaTexto{font-size:5.4vh} #sala.ligada #salaCodigo{font-size:20vh}
 #fimTV{display:none;font-size:5vh;font-weight:800;color:#ffe066!important;max-width:none} body.tv #fimTV{display:block} body.tv #fim button,body.tv #barra,body.tv #btJoga{display:none!important} body.tv #hud.on~#placa{font-size:2.6vh;opacity:.9} body.tv{cursor:none}
@@ -119,7 +119,7 @@ body[data-cenario=neve] #hud,body[data-cenario=neve] #contagem{text-shadow:0 2px
 </div>
 
 <div id="posicao" class="tela">
-  <div id="faixa"><b id="posTitulo">Ligando a câmera…</b><span id="posTexto"></span></div>
+  <div id="faixa"><b id="posTitulo">Ligando a câmera…</b><span id="posTexto"></span><span id="posAviso" role="status"></span></div>
   <button id="btCancelar" type="button" class="peq sec">Voltar</button>
 </div>
 

@@ -1,9 +1,9 @@
 /* Slide: o jogo fica com quem começou (FICHA-CAMADA-10.md, RN-99 e RN-100). Guarda onde e de que tamanho estava quem joga; leitura que pula para longe é de outra pessoa. Só números. */
 const PULO = 0.7, CORRE = 1.6, MAIOR = 1.5, LIVRE = 2500, LADO = 1.4;     // em troncos: quanto pode andar entre duas leituras, mais isto por segundo; quanto o tamanho pode mudar; ms até o lugar ficar livre; quanto se vê para cada lado
 /** A leitura.js recusa o quadril que passa da borda de baixo, mesmo visto com certeza: quem joga perto, ou agacha perto, sumia (RN-101).
-    Ela recebe a pessoa menor, no canto de cima: os ângulos e as proporções não mudam. */
-const LONGE = 0.7;
-export const afastar = (l) => l.map((p) => ({ ...p, x: 0.5 + (p.x - 0.5) * LONGE, y: p.y * LONGE }));
+    Só nesse caso ela recebe a pessoa menor, encostada em cima, o tanto que basta: os ângulos e as proporções não mudam (RN-113). */
+const BORDA = 0.98;
+export function afastar(l) { const q = Math.max(l[23].y, l[24].y), k = q > BORDA ? BORDA / q : 1; return k === 1 ? l : l.map((p) => ({ ...p, x: 0.5 + (p.x - 0.5) * k, y: p.y * k })); }
 export function criarDono() {
   let d = null;                                                           // { x, y (meio do tronco, em alturas da imagem), T, t, forma }
   const vivo = (t) => d !== null && t - d.t <= LIVRE;

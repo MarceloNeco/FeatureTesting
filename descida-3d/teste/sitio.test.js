@@ -54,7 +54,8 @@ test('deitado, o aviso fica no alto, sem tapar o obstáculo nem os pontos', asyn
 });
 test('CA-51: com a câmera no mais perto, no alto da rampa ela aparece inteira', async () => {
   for (const viewport of [{ width: 740, height: 360 }, { width: 360, height: 740 }]) { const p = await abrir({ viewport }); await comeca(p); await p.evaluate((c) => { Descida.aj.camera = c; const d = Descida.J.d; d.semObstaculos = true; Object.assign(d, { x: 0, y: 0.9, vy: 5.4, noAr: true }); }, FAIXAS.camera[0]);
-    for (let i = 0; i < 14; i++) { const r = await p.evaluate(() => Descida.naTela()); assert.ok(r.esquerda > -1 && r.direita < 1 && r.baixo > -1 && r.cima < 1, JSON.stringify([viewport, r])); await p.waitForTimeout(60); } await p.context().close(); }
+    let noAr = 0; for (let i = 0; i < 14; i++) { const r = await p.evaluate(() => Object.assign(Descida.naTela(), { ar: Descida.J.d.noAr })); if (!r.ar) break; noAr++; assert.ok(r.esquerda > -1 && r.direita < 1 && r.baixo > -1 && r.cima < 1, JSON.stringify([viewport, r])); await p.waitForTimeout(60); } assert.ok(noAr >= 5, 'só ' + noAr + ' olhadas no ar');   // o jogo anda no tempo do relógio (RN-110): o voo dura menos de 1 s
+    await p.context().close(); }
 });
 test('RN-24: depois de aliviar o desenho, só os quadros novos contam', () => {
   const m = medidor(); let t = 0; for (let i = 0; i < 80; i++) m.quadro(t += 50); assert.equal(m.recentes().quadros, 20); m.marcar(); assert.equal(m.recentes(), null, 'sem quadros novos, não decide'); for (let i = 0; i < 31; i++) m.quadro(t += 32); assert.ok(m.recentes().quadros >= 28);

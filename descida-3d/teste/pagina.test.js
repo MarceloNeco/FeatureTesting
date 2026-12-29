@@ -41,7 +41,7 @@ test('CA-9: ajuste vale na hora, pausa, fica guardado e volta ao padrão', async
 });
 test('CA-13: sem ver a pessoa pausa; quando volta, segue', async () => {
   const p = await abrir(); await jogar(p);
-  await p.evaluate(() => { Descida.J.modo = 'corpo'; Descida.L.corpo.ultimoVisto = performance.now() / 1000 - 6; }); await p.waitForSelector('#aviso.on');
+  await p.evaluate(() => { Descida.J.modo = 'corpo'; Descida.J.olhou = performance.now(); Descida.L.corpo.ultimoVisto = performance.now() / 1000 - 6; }); await p.waitForSelector('#aviso.on');   // olhou: a conferência da câmera (1 vez por segundo) não cai no mesmo quadro do aviso
   assert.match(await p.textContent('#aviso'), /Volte para a frente/);
   await p.evaluate(() => { setInterval(() => { Descida.L.corpo.ultimoVisto = performance.now() / 1000; Descida.L.corpo.valido = true; }, 50); }); await p.waitForSelector('#aviso:not(.on)', { state: 'attached' });
   await p.context().close();

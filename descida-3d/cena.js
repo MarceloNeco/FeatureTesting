@@ -251,7 +251,7 @@ export async function criarMundo(tela, qual = 'sitio') {
     voar(d, aj, dt);
     // câmera atrás e acima, seguindo o lado com um pouco de atraso; a abertura muda com a forma da tela
     if (camera.aspect !== aspecto) { aspecto = camera.aspect; camera.fov = Math.max(aspecto > 1 ? 60 : 46, Math.min(78, 2 * Math.atan(Math.tan(22.5 * Math.PI / 180) / aspecto) * 180 / Math.PI)); camera.updateProjectionMatrix(); }
-    camY += (d.y * 0.6 - camY) * (1 - Math.exp(-dt / 0.12)); camX += (d.x * 0.92 - camX) * (1 - Math.exp(-dt / 0.11));
+    camY += (d.y * 0.6 - camY) * (1 - Math.exp(-dt / (d.y * 0.6 < camY ? 0.03 : 0.12))); camX += (d.x * 0.92 - camX) * (1 - Math.exp(-dt / 0.11));   // desce depressa com ela: no pouso os pés não saem da tela
     ladeira.updateMatrixWorld(); const deitado = aspecto > 1 ? 1 : 0, dist = aj.camera * (0.76 + 0.1 * deitado);
     camera.position.copy(ladeira.localToWorld(olho.set(camX, 0.95 + dist * 0.38 + camY, dist))); camera.lookAt(ladeira.localToWorld(alvo.set(camX * 0.94, 0.75 + 0.95 * deitado + camY, -aj.camera * 1.2))); 
     const gira = camadas(camX, d.dist, tempo), chegou = Math.min(1, d.dist / 1000); for (const [o, a] of [[ceu, gira.altas], [altas, gira.altas], [baixas, gira.nuvens], [longe, gira.morros], [perto, gira.mata]]) { o.position.copy(camera.position); o.rotation.y = a; }
