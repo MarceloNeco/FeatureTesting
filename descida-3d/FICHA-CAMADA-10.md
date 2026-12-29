@@ -19,6 +19,15 @@ A causa provável é o tempo de cada leitura do corpo; o tablet não foi medido 
 - **RN-104** A TV conta ao celular em que tela está e, se não conseguiu abrir o cenário, por quê. O celular mostra isso escrito. (Marcelo, 28/12/2026: "o botão no celular de começar não vai".)
 - **RN-105** O pedido de começar se repete até a TV confirmar. Sem confirmação em 12 s, o celular diz o que fazer.
 - **RN-106** Uma falha ao abrir nunca deixa a TV presa: o pedido seguinte tenta de novo.
+- **RN-107** O jogo abre também em aparelho sem o 3D novo (WebGL 2), como podem ser as TVs de 2021: nesse caso usa uma cópia do three.js r158, o último que desenha com o WebGL 1
+  (pasta `semwebgl2/`, convertida para o Chromium 79, licença ao lado). O desenho é o mesmo, sem o tratamento de imagem da neve. (Provado só em laboratório: não se sabe se a TV do dono é assim.)
+- **RN-108** A TV confere ao abrir se consegue desenhar. Se não consegue, diz isso na tela, antes de qualquer celular ligar.
+- **RN-109** (revisão independente de 28/12/2026) A TV e o celular dizem a versão um ao outro. Diferentes: a TV busca a versão nova e se recarrega sozinha (até 2 vezes), e o celular avisa.
+  A TV mostra a versão embaixo das letras. Falha de rede ao carregar na TV também recarrega.
+- **RN-110** Com poucos quadros por segundo o jogo não anda em câmera lenta: o tempo do jogo acompanha o relógio (até 0,25 s por quadro).
+- **RN-111** Um erro num quadro não congela a tela: o jogo volta para o começo com o motivo, e dá para jogar de novo. Abrir o cenário tem prazo de 30 s.
+- **RN-112** A nitidez que o aparelho aguentou fica guardada nele, e cai mais depressa quando o desenho está muito lento.
+- **RN-113** A leitura só encolhe a pessoa (RN-101) quando o quadril passa da borda; quem está longe continua valendo como antes.
 
 ## Critérios de aceite
 - **CA-143** Dada uma leitura que demora 400 ms e uma pessoa que inclina de um lado para o outro, então o ângulo usado no jogo anda no máximo 120 ms atrás do corpo (sem isso, mais de 400).
@@ -36,3 +45,11 @@ A causa provável é o tempo de cada leitura do corpo; o tablet não foi medido 
 - **CA-155** Dada uma TV que não desenha em 3D, quando se toca em Começar, então o celular mostra que a TV recebeu e o motivo.
 - **CA-156** Dado que os primeiros pedidos se perdem na internet, então a TV começa mesmo assim.
 - **CA-157** Dado um erro qualquer ao abrir, então o próximo Começar funciona.
+- **CA-158** Dado um navegador sem WebGL 2, quando se joga no sítio e na neve, então a descida roda, com a menina na tela, sem erro de página nem de desenho.
+- **CA-159** A cópia em `semwebgl2/` é o three.js r158 e não tem nada novo demais para o Chromium 79.
+- **CA-160** Dada uma TV sem 3D nenhum, então a tela das letras já avisa.
+- **CA-161** Dados TV e celular em versões diferentes, então a TV se recarrega no máximo 2 vezes e o celular mostra o aviso de versão.
+- **CA-162** Dado o desenho a 8 quadros por segundo, então em 3 s de relógio o jogo anda pelo menos 2,5 s.
+- **CA-163** Dado um erro no meio de um quadro, então aparece o começo com o motivo e a partida seguinte roda.
+- **CA-164** Dada a pessoa inteira na imagem, os pontos passam iguais; com o quadril fora, encolhem só o que precisa.
+- **CA-165** Dada a nitidez 3 guardada, o jogo já abre nela.

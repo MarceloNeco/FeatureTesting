@@ -45,7 +45,7 @@ export async function criarMundo(tela, qual = 'sitio') {
   // ---------- o fundo em camadas: cada uma é um pedaço de cilindro em volta da câmera, e anda no seu passo ----------
   const GRAU = Math.PI / 180, V3 = (c) => `vec3(${c.map((x) => x.toFixed(3))})`, [CEU0, CEU1, CEU2, CEU3, CLARAO] = tema.ceu.map(V3), ceu = new THREE.Mesh(new THREE.SphereGeometry(150, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 v; void main(){ v=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `varying vec3 v; void main(){ vec3 d=normalize(v); float az=atan(d.x,-d.z), el=asin(d.y); vec3 c=mix(${CEU0},${CEU1},smoothstep(-.02,.17,el)); c=mix(c,${CEU2},smoothstep(.12,.42,el)); c=mix(c,${CEU3},smoothstep(.4,1.,el)); c=mix(c,${CLARAO},exp(-pow(length(vec2(az+.95,el-.12))*1.7,2.))*.75); gl_FragColor=vec4(c,1.); }` }));
-  ceu.renderOrder = -1; const vivo = !!tema.vivo, luzDoCeu = vivo ? ambiente({ THREE, renderer, scene, ceu, neve: tema.vivo }) : null, filme = vivo ? cinema({ THREE, renderer, scene, camera }) : null; ceu.frustumCulled = false; scene.add(ceu);
+  ceu.renderOrder = -1; const vivo = !!tema.vivo, luzDoCeu = vivo ? ambiente({ THREE, renderer, scene, ceu, neve: tema.vivo }) : null, filme = vivo && typeof WebGL2RenderingContext !== 'undefined' && renderer.getContext() instanceof WebGL2RenderingContext ? cinema({ THREE, renderer, scene, camera }) : null; ceu.frustumCulled = false; scene.add(ceu);
   function camada(mapa, raio, de, ate, graus, ordem, repete = 1) {              // de e ate: altura no céu, em graus
     const alto = raio * (Math.tan(ate * GRAU) - Math.tan(de * GRAU)), g = new THREE.CylinderGeometry(raio, raio, alto, 48, 1, true, (180 - graus / 2) * GRAU, graus * GRAU); g.translate(0, raio * Math.tan(de * GRAU) + alto / 2, 0);
     mapa.wrapS = THREE.RepeatWrapping; mapa.repeat.x = -repete; mapa.offset.x = 1;
@@ -251,7 +251,7 @@ export async function criarMundo(tela, qual = 'sitio') {
     voar(d, aj, dt);
     // câmera atrás e acima, seguindo o lado com um pouco de atraso; a abertura muda com a forma da tela
     if (camera.aspect !== aspecto) { aspecto = camera.aspect; camera.fov = Math.max(aspecto > 1 ? 60 : 46, Math.min(78, 2 * Math.atan(Math.tan(22.5 * Math.PI / 180) / aspecto) * 180 / Math.PI)); camera.updateProjectionMatrix(); }
-    camY += (d.y * 0.6 - camY) * (1 - Math.exp(-dt / 0.12)); camX += (d.x * 0.92 - camX) * (1 - Math.exp(-dt / 0.11));
+    camY += (d.y * 0.6 - camY) * (1 - Math.exp(-dt / (d.y * 0.6 < camY ? 0.03 : 0.12))); camX += (d.x * 0.92 - camX) * (1 - Math.exp(-dt / 0.11));   // desce depressa com ela: no pouso os pés não saem da tela
     ladeira.updateMatrixWorld(); const deitado = aspecto > 1 ? 1 : 0, dist = aj.camera * (0.76 + 0.1 * deitado);
     camera.position.copy(ladeira.localToWorld(olho.set(camX, 0.95 + dist * 0.38 + camY, dist))); camera.lookAt(ladeira.localToWorld(alvo.set(camX * 0.94, 0.75 + 0.95 * deitado + camY, -aj.camera * 1.2))); 
     const gira = camadas(camX, d.dist, tempo), chegou = Math.min(1, d.dist / 1000); for (const [o, a] of [[ceu, gira.altas], [altas, gira.altas], [baixas, gira.nuvens], [longe, gira.morros], [perto, gira.mata]]) { o.position.copy(camera.position); o.rotation.y = a; }

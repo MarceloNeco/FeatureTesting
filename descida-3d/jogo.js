@@ -8,14 +8,17 @@ import { criarSala, decide } from './dupla.js';
 import { entrarEmDupla, duelar, receberLance } from './duelo.js';
 import { leituraLenta, usarModo, modoAtual, contagem, contar, ficarSoCom, leitoresAbertos, resumoLeitura, zerarLeituras } from './modos.js';
 import { criarMundo, preparar } from './cena.js';
+import { tresD } from './motor.js';
 import { TEMAS } from './temas.js';
 import { MUSICAS } from './musicas.js';
 import { musica, efeitos, estado as som, escuta } from './som.js';
 
 const $ = (id) => document.getElementById(id);
-const GUARDA = 'descida3d-ajustes', GUARDA_MODO = 'descida3d-leitura', GUARDA_CENARIO = 'descida3d-cenario';
+const GUARDA_NITIDEZ = 'descida3d-nitidez', GUARDA = 'descida3d-ajustes', GUARDA_MODO = 'descida3d-leitura', GUARDA_CENARIO = 'descida3d-cenario';
 const ler = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem armazenamento */ } };
+/** A nitidez que este aparelho aguentou vale por 3 dias (RN-112): depois ele tenta de novo a melhor. */
+function nitidezGuardada() { const g = ler(GUARDA_NITIDEZ), n = g && typeof g === 'object' ? (Date.now() - g.em < 3 * 864e5 ? g.n : 0) : g; return n >= 1 && n <= 4 ? Math.round(n) : 0; }
 
 // ---------- ajustes ----------
 const aj = { ...PADRAO }; let ajuste = aj; const salvos = ler(GUARDA) || {};
@@ -50,18 +53,20 @@ function escolher(qual) {
 const J = { rodando: false, modo: 'dedo', d: null, dir: 0, dedo: 0, teclas: { ArrowLeft: false, ArrowRight: false, ArrowDown: false }, ponteiro: null, puloAte: 0, agachaAte: 0, joga: false, ajustando: false, medindo: false, contagem: 0, tempo: 0, semValido: 0, quadrosJogo: 0, colar: 0, ultimaEstrela: -9, canto: 3, semente: 1, ant: 0, olhou: 0, vez: 0 };
 const M = medidor(), CONTAGEM = 3, TECNICO = new URLSearchParams(location.search).has('medir');   // números na tela só com ?medir no endereço
 const NA_TV = new URLSearchParams(location.search).has('tv') || /Web0S|SMART-?TV|SmartTV|Tizen.*TV|Android ?TV|Google ?TV|BRAVIA|\bAFT[A-Z0-9]+/i.test(navigator.userAgent);                // esta página é a TV: desenha com os comandos que vêm do celular
-let nivelBom = Math.min(4, +new URLSearchParams(location.search).get('nivel') || (NA_TV ? 3 : 1));                                                         // o que este aparelho aguentou na última partida
+let nivelBom = Math.min(4, +new URLSearchParams(location.search).get('nivel') || nitidezGuardada() || (NA_TV ? 3 : 1));                                                         // o que este aparelho aguentou na última partida
 let mundo = null, saiDoLaco = null, API = null, TV = null, cel = null, sala = null, naDupla = false;   // sala: a ligação com o outro jogador; naDupla: esta descida é a de dois
 function mostrar(id) { for (const t of document.querySelectorAll('.tela')) t.classList.toggle('on', t.id === id); }
 
 /** Começa uma sessão: a anterior deixa de valer. Devolve a conferência que lança erro quando esta já foi cancelada. */
 function sessao() { const vez = ++J.vez; return () => { if (vez !== J.vez) throw new Error('cancelado'); }; }
 function recomecar() { J.d = criarDescida(aj, J.semente, true); J.contagem = CONTAGEM; }
+/** Abrir o cenário tem prazo: rede ruim não deixa a tela em "Carregando" para sempre. Se chegar depois, desfaz. */
+function prazo(p, tarde) { let venceu = false; if (tarde) p.then((x) => { if (venceu) tarde(x); }, () => {}); return Promise.race([p, new Promise((_, falha) => setTimeout(() => { venceu = true; falha(new Error('o cenário demorou demais para abrir')); }, 30000))]); }
 async function abrirMundo(modo, vale, partida) {
   if (partida) { $('posTitulo').textContent = `Carregando ${tema.nome}…`; $('posTexto').textContent = 'Só na primeira vez demora um pouco.'; mostrar('posicao'); }
-  const qual = cenario; await preparar(qual); vale();
+  const qual = cenario; await prazo(preparar(qual)); vale();
   const velha = $('mundo'), nova = velha.cloneNode(); velha.replaceWith(nova); nova.classList.add('on'); mostrar('');
-  const m = await criarMundo(nova, qual);
+  const m = await prazo(criarMundo(nova, qual), (x) => x.destruir());
   try { vale(); } catch (e) { m.destruir(); throw e; }
   mundo = m; if (modo === 'corpo' && !TV && leituraLenta()) nivelBom = Math.max(nivelBom, 2); m.nitidez(nivelBom); J.semente = Math.floor(Math.random() * 1e9);
   Object.assign(J, { rodando: true, modo, d: criarDescida(aj, J.semente, partida), contagem: partida ? CONTAGEM : 0, dir: 0, dedo: 0, ponteiro: null, puloAte: 0, agachaAte: 0, joga: false, ajustando: false, medindo: false, tempo: 0, semValido: 0, quadrosJogo: 0, colar: 0, ultimaEstrela: -9, canto: 3, ant: 0, olhou: 0 });
@@ -80,9 +85,16 @@ function fecharMundo() {
 function pararTudo(recado) { fecharMundo(); L.soltarCamera(); musica.parar(); largarTV(); largarSala(); $('erroInicio').textContent = recado || ''; mostrar(TV ? 'sala' : 'inicio'); }
 const NAO_ABRIU = 'Não consegui abrir o cenário. Veja a internet da TV e levante um braço (ou aperte OK) para tentar de novo';
 let falhaTV = '', porqueTV = '';
+/** Um erro num quadro não pode congelar a tela (RN-111): volta para o começo e conta o motivo. */
 function quadro() {
+  try { quadroDoJogo(); } catch (e) {
+    if (!J.rodando) return; const m = String(e && e.message || e).slice(0, 80);
+    if (TV) { porqueTV = 'o jogo travou (' + m + ')'; falhaTV = 'O jogo travou na TV. Levante um braço (ou aperte OK) para tentar de novo (' + m + ')'; pararTudo(); escrever('salaTexto', falhaTV); } else pararTudo('O jogo travou (' + m + '). Toque para jogar de novo.');
+  }
+}
+function quadroDoJogo() {
   if (!J.rodando) return;
-  const ms = performance.now(), passou = J.ant ? (ms - J.ant) / 1000 : 0, dt = J.ant ? Math.min(0.05, passou) : 0.016; J.ant = ms;
+  const ms = performance.now(), passou = J.ant ? (ms - J.ant) / 1000 : 0, dt = J.ant ? Math.min(0.25, passou) : 0.016; J.ant = ms;   // com poucos quadros o jogo acompanha o relógio (RN-110)
   const g = comandos(J, ms), semCelular = !!TV && TV.sumiu(), dois = naDupla, semPessoa = !J.medindo && g.sumiu > L.LIM.semCorpo;
   const parado = !dois && (J.ajustando || semPessoa || semCelular);
   contar(!parado);
@@ -90,7 +102,7 @@ function quadro() {
     M.quadro(ms); J.tempo += passou; J.quadrosJogo++; if (!g.vendo) J.semValido++;
     J.dir = J.medindo ? Math.sin(ms / 1000 * 1.1) : g.dir;                    // na medição o boneco vai sozinho
     let ev = [];
-    if (dois) ev = passoDeDois(g, dt); else if (J.contagem > 0) { const n = J.contagem === CONTAGEM ? 0 : Math.ceil(J.contagem); J.contagem -= dt; const m = Math.ceil(J.contagem); if (m !== n) efeitos.tocar(m > 0 ? 'conta' : 'vai'); } else { const voava = J.d.noAr, caindo = J.d.vy; ev = passo(J.d, aj, J.dir, dt, g); if (voava && !J.d.noAr) efeitos.tocar('pouso', Math.min(1, 0.4 - caindo / 12)); }
+    if (dois) ev = passoDeDois(g, dt); else if (J.contagem > 0) { const n = J.contagem === CONTAGEM ? 0 : Math.ceil(J.contagem); J.contagem -= dt; const m = Math.ceil(J.contagem); if (m !== n) efeitos.tocar(m > 0 ? 'conta' : 'vai'); } else { const voava = J.d.noAr, caindo = J.d.vy; for (let resta = dt; resta > 1e-4 && !ev.includes('fim');) { const h = Math.min(0.05, resta); resta -= h; ev.push(...passo(J.d, aj, J.dir, h, g)); g.joga = false; } if (voava && !J.d.noAr) efeitos.tocar('pouso', Math.min(1, 0.4 - caindo / 12)); }
     if (ev.includes('levou')) { efeitos.tocar('quebra'); efeitos.tocar(tema.macio); } if (ev.includes('esbarrou')) efeitos.tocar(tema.macio); if (ev.includes('acertou')) { efeitos.tocar('quebra'); efeitos.tocar('estrela6'); recadoDeDois('🎯 ACERTOU! +30'); }
     if (ev.includes('pulou')) { J.puloAte = 0; efeitos.tocar('pulo'); }
     if (ev.includes('jogou')) efeitos.tocar('joga');
@@ -113,7 +125,7 @@ function quadro() {
     const r = M.resumo(60), novo = M.recentes();
     const cega = !g.vendo && !J.medindo;
     escrever('placa', [(TECNICO || TV) && ((novo || r).quadros || 0).toFixed(0) + ' quadros/s', TV && 'atraso ' + TV.atraso + ' ms', TECNICO && !TV && J.modo === 'corpo' && L.porSegundo().toFixed(0) + ' leituras/s', cega ? 'não te vejo bem: ' + g.motivo : ms < letreiro.ate && letreiro.nome].filter(Boolean).join(' · '));
-    if (!J.medindo && !parado && J.tempo > 3 && novo && novo.quadros < 28 && mundo.nivel < 4) { mundo.nitidez(mundo.nivel + 1); nivelBom = mundo.nivel; M.marcar(); }
+    if (!J.medindo && !parado && J.tempo > 1.5 && novo && novo.quadros < 28 && mundo.nivel < 4) { mundo.nitidez(mundo.nivel + (novo.quadros < 15 ? 2 : 1)); nivelBom = mundo.nivel; guardar(GUARDA_NITIDEZ, { n: nivelBom, em: Date.now() }); M.marcar(); }
   }
 }
 /** Palha ou terra soa fofo; tronco e galho, madeira. */
@@ -201,7 +213,14 @@ function relatorio() {
   $('relTexto').value = JSON.stringify({ ...L.INFO, jogo: 'descida-3d', quando: new Date().toISOString(), ...r, ajustes: aj, limites: L.LIM });
   mostrar('relatorio');
 }
-function semTresD() { try { return !document.createElement('canvas').getContext('webgl2'); } catch (e) { return true; } }
+/** A TV busca de novo os arquivos do jogo, passando por cima do que o navegador guardou, e se recarrega. No máximo 2 vezes por visita (RN-109). */
+async function renovar() {
+  const K = 'descida3d-renovou'; let n = 9; try { n = +sessionStorage.getItem(K) || 0; if (n < 2) sessionStorage.setItem(K, String(n + 1)); } catch (e) { /* sem armazenamento: não arrisca recarregar sem fim */ }
+  if (n >= 2) return; escrever('salaTexto', 'Atualizando o jogo na TV…');
+  const meus = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.indexOf(location.origin) === 0 && /\.(js|mjs|json)(\?|$)/.test(u));
+  await Promise.all([location.href].concat(meus).map((u) => fetch(u, { cache: 'reload' }).catch(() => null)));
+  location.reload();
+}
 function falhou(e, vale) {
   try { vale(); } catch (x) { return; }                                     // sessão cancelada: quem cancelou já arrumou a tela
   const nome = e && e.name;
@@ -209,7 +228,7 @@ function falhou(e, vale) {
     : nome === 'NotFoundError' ? 'Não achei câmera neste aparelho. Dá para jogar com o dedo.'
     : 'Não consegui abrir (' + String(e && e.message || e).slice(0, 80) + '). Tente de novo, ou jogue com o dedo.';
   if (sala && sala.ligada) { fecharMundo(); L.soltarCamera(); musica.parar(); mostrarPronto(); $('duplaFalha').textContent = texto; return; }   // a dupla continua ligada
-  if (TV) { porqueTV = semTresD() ? 'esta TV não desenha em 3D' : String(e && e.message || e).slice(0, 120); falhaTV = NAO_ABRIU + ' (' + porqueTV + ')'; pararTudo(); escrever('salaTexto', falhaTV); return; }
+  if (TV) { porqueTV = !tresD() ? 'esta TV não desenha em 3D' : String(e && e.message || e).slice(0, 120); falhaTV = NAO_ABRIU + ' (' + porqueTV + ')'; pararTudo(); escrever('salaTexto', falhaTV); if (/fetch|import|module|script/i.test(String(e && e.message || e))) renovar(); return; }
   pararTudo(texto);
 }
 
@@ -250,7 +269,7 @@ addEventListener('pointermove', (ev) => {
 });
 for (const e of ['pointerup', 'pointercancel']) addEventListener(e, (ev) => { riscos.delete(ev.pointerId); if (ev.pointerId === J.ponteiro) { J.ponteiro = null; J.dedo = 0; } });
 addEventListener('keydown', (ev) => {
-  if (TV && (ev.key === 'Enter' || ev.key === 'Escape' || ev.keyCode === 461)) { if (ev.key !== 'Enter' && estadoTV() === 'sala') return; ev.preventDefault(); if (ev.key !== 'Enter') pararTudo(); else if (ev.repeat) return; else if (estadoTV() === 'jogo') musica.comecar(); else if (!TV.sumiu()) { falhaTV = ''; jogar('corpo'); } return; }   // o controle remoto: OK e Voltar
+  if (TV && (ev.key === 'Enter' || ev.key === 'Escape' || ev.keyCode === 461)) { if (ev.key !== 'Enter' && estadoTV() === 'sala') return; ev.preventDefault(); if (ev.key !== 'Enter') pararTudo(); else if (ev.repeat) return; else if (estadoTV() === 'jogo') musica.comecar(); else if (!TV.sumiu()) TV.pedir(); return; }   // o controle remoto: OK e Voltar
   if (!J.rodando || J.ajustando) return;
   if (ev.key === 'x' || ev.key === 'X') { if (!ev.repeat) J.joga = true; }
   if (ev.key === 'ArrowUp' || ev.key === ' ') { if (!ev.repeat) J.puloAte = performance.now() + 150; ev.preventDefault(); }
@@ -273,15 +292,17 @@ let abrindo = false;
 function estadoTV() { return J.rodando || abrindo ? 'jogo' : $('fim').classList.contains('on') ? 'fim' : 'sala'; }
 if (NA_TV) {
   document.body.classList.add('tv');
-  TV = ladoTV({ cenarios: Object.keys(TEMAS), estado: estadoTV, cenario: (q) => { if (q !== cenario) escolher(q); }, sala: () => pararTudo(), texto: (t, ligada) => { escrever('salaTexto', ligada && falhaTV ? falhaTV : t); $('sala').classList.toggle('ligada', !!ligada); },
-    falha: () => porqueTV,
+  TV = ladoTV({ cenarios: Object.keys(TEMAS), estado: estadoTV, cenario: (q) => { if (q !== cenario) escolher(q); }, sala: () => pararTudo(), texto: (t, ligada) => { escrever('salaTexto', falhaTV && (ligada || !tresD()) ? falhaTV : t); $('sala').classList.toggle('ligada', !!ligada); },
+    falha: () => porqueTV, abrindo: () => abrindo, versao: L.VERSAO, outraVersao: renovar,
     comecar: () => { falhaTV = porqueTV = ''; abrindo = true; const quieto = () => { abrindo = false; }; jogar('corpo').then(quieto, (e) => { quieto(); falhou(e, () => {}); }); } });
-  $('salaCodigo').textContent = TV.codigo; escrever('salaTexto', 'Ligando à internet…'); mostrar('sala');
+  $('salaCodigo').textContent = TV.codigo; $('salaEndereco').textContent += ' · versão ' + L.VERSAO; escrever('salaTexto', 'Ligando à internet…'); mostrar('sala');
+  // a TV confere já se consegue desenhar, e adianta o cenário para a primeira descida abrir depressa (RN-108)
+  if (!tresD()) { porqueTV = 'esta TV não desenha em 3D'; falhaTV = 'Esta TV não consegue desenhar o jogo em 3D. Jogue no celular ou no tablet.'; escrever('salaTexto', falhaTV); } else preparar(cenario).catch(() => {});
 }
 // ---------- jogar na TV: esta página é o celular ----------
 function largarTV() { if (cel) { cel.sair(); cel = null; } }
 const erroTV = (t) => { $('tvErro').textContent = t; $('btLigarTV').disabled = false; };
-$('btTV').onclick = () => { $('tvErro').textContent = ''; $('tvLetras').value = ''; mostrar('ligarTV'); $('tvLetras').focus(); };
+$('btTV').onclick = () => { $('tvErro').textContent = ''; escrever('posAviso', ''); $('tvLetras').value = ''; mostrar('ligarTV'); $('tvLetras').focus(); };
 $('btSouTV').onclick = () => { location.search = '?tv'; };
 $('btVoltarTV').onclick = () => { largarTV(); $('btLigarTV').disabled = false; mostrar('inicio'); };
 $('tvLetras').onkeydown = (ev) => { if (ev.key === 'Enter') $('btLigarTV').click(); };
@@ -294,8 +315,9 @@ $('btLigarTV').onclick = () => {
     if (s === 'cheia') { cel = null; erroTV('Essa TV já está com outro celular. Peça para ele sair primeiro.'); }
     if (s === 'achou') { $('btLigarTV').disabled = false; $('tvErro').textContent = ''; virarControle(); }
     if (s === 'perdeu') { cel = null; pararTudo('Outro celular entrou nessa TV no seu lugar. Para voltar, toque em Jogar na TV.'); }
+    escrever('posAviso', c.outra);
     avisoTV = s === 'mudo' ? 'A TV parou de responder. Veja se o jogo ainda está aberto nela. Se as letras mudaram, toque em Sair e digite as novas.' : '';
-  });
+  }, L.VERSAO);
 };
 let avisoTV = '';
 async function virarControle() {
@@ -382,4 +404,4 @@ function veredito(saiu) {
 $('btDuplaDeNovo').onclick = () => mostrarPronto();
 addEventListener('pagehide', () => { if (sala) pararTudo(); });
 if (/^[A-Z]{4}$/.test(doLink) && !NA_TV) $('btDupla').click();
-API = window.Descida = { J, L, aj, SEG_MEDIDA: 7, naTela: () => mundo.naTela(), leitoresAbertos, fileira: (i) => fileira(J.d, ajuste, i), desenhos: () => mundo.desenhos(), triangulos: () => mundo.triangulos(), enfeites: () => mundo.enfeites(), nitidez: (n) => mundo.nitidez(n), assento: () => mundo.assento(), camadas: (x, dist, seg) => mundo.camadas(x, dist, seg), revoada: (k, em) => mundo.revoada(k, em), som, escuta, usarFonte, pinta: (dt) => mundo.atualizar(J.d, ajuste, J.dir, dt), dupla: () => sala };
+API = window.Descida = { J, L, aj, SEG_MEDIDA: 7, naTela: () => mundo.naTela(), leitoresAbertos, fileira: (i) => fileira(J.d, ajuste, i), desenhos: () => mundo.desenhos(), triangulos: () => mundo.triangulos(), enfeites: () => mundo.enfeites(), nitidez: (n) => mundo.nitidez(n), nivel: () => mundo.nivel, assento: () => mundo.assento(), camadas: (x, dist, seg) => mundo.camadas(x, dist, seg), revoada: (k, em) => mundo.revoada(k, em), som, escuta, usarFonte, pinta: (dt) => mundo.atualizar(J.d, ajuste, J.dir, dt), dupla: () => sala };
