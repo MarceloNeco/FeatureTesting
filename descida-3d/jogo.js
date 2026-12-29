@@ -52,7 +52,10 @@ function escolher(qual) {
 // ---------- a descida ----------
 const J = { rodando: false, modo: 'dedo', d: null, dir: 0, dedo: 0, teclas: { ArrowLeft: false, ArrowRight: false, ArrowDown: false }, ponteiro: null, puloAte: 0, agachaAte: 0, joga: false, ajustando: false, medindo: false, contagem: 0, tempo: 0, semValido: 0, quadrosJogo: 0, colar: 0, ultimaEstrela: -9, canto: 3, semente: 1, ant: 0, olhou: 0, vez: 0 };
 const M = medidor(), CONTAGEM = 3, TECNICO = new URLSearchParams(location.search).has('medir');   // números na tela só com ?medir no endereço
-const NA_TV = new URLSearchParams(location.search).has('tv') || /Web0S|SMART-?TV|SmartTV|Tizen.*TV|Android ?TV|Google ?TV|BRAVIA|\bAFT[A-Z0-9]+/i.test(navigator.userAgent);                // esta página é a TV: desenha com os comandos que vêm do celular
+const TV_MESMO = /Web0S|SMART-?TV|SmartTV|Tizen.*TV|Android ?TV|Google ?TV|BRAVIA|\bAFT[A-Z0-9]+/i.test(navigator.userAgent);                // esta página é a TV: desenha com os comandos que vêm do celular
+const NA_TV = TV_MESMO || new URLSearchParams(location.search).has('tv');
+// no computador o jogo fala do teclado, não do dedo (RN-114)
+const TECLADO = !NA_TV && matchMedia('(hover: hover) and (pointer: fine)').matches, COM_A_MAO = TECLADO ? 'com o teclado' : 'com o dedo';
 let nivelBom = Math.min(4, +new URLSearchParams(location.search).get('nivel') || nitidezGuardada() || (NA_TV ? 3 : 1));                                                         // o que este aparelho aguentou na última partida
 let mundo = null, saiDoLaco = null, API = null, TV = null, cel = null, sala = null, naDupla = false;   // sala: a ligação com o outro jogador; naDupla: esta descida é a de dois
 function mostrar(id) { for (const t of document.querySelectorAll('.tela')) t.classList.toggle('on', t.id === id); }
@@ -72,14 +75,14 @@ async function abrirMundo(modo, vale, partida) {
   Object.assign(J, { rodando: true, modo, d: criarDescida(aj, J.semente, partida), contagem: partida ? CONTAGEM : 0, dir: 0, dedo: 0, ponteiro: null, puloAte: 0, agachaAte: 0, joga: false, ajustando: false, medindo: false, tempo: 0, semValido: 0, quadrosJogo: 0, colar: 0, ultimaEstrela: -9, canto: 3, ant: 0, olhou: 0 });
   naDupla = !!sala && partida; ajuste = naDupla ? { ...PADRAO, camera: aj.camera } : aj; $('placarOutro').classList.toggle('on', naDupla); if (naDupla) novaDescida(0);
   if (modo === 'corpo') usarFonte(TV ? TV.fonte : leitorDeCorpo(L.corpo, L.LIM)); zerarComandos(); $('btJoga').classList.toggle('on', partida);
-  M.zerar(); zerarLeituras(); $('barra').classList.add('on'); $('placa').classList.add('on'); $('btAjustes').hidden = naDupla; $('hud').classList.toggle('on', partida);
+  M.zerar(); zerarLeituras(); $('barra').classList.add('on'); document.body.classList.toggle('descendo', modo === 'dedo' && !naDupla); $('placa').classList.add('on'); $('btAjustes').hidden = naDupla; $('hud').classList.toggle('on', partida);
   saiDoLaco = mundo.aCadaQuadro(quadro);
 }
 function fecharMundo() {
   J.vez++; J.rodando = false; J.medindo = false; L.cancelar(); efeitos.chao(null);
   if (saiDoLaco) { saiDoLaco(); saiDoLaco = null; } if (mundo) { mundo.destruir(); mundo = null; }
   for (const id of ['mundo', 'btJoga', 'barra', 'placa', 'aviso', 'ajustes', 'hud', 'contagem', 'dica']) $(id).classList.remove('on');
-  naDupla = false; $('placarOutro').classList.remove('on'); document.body.classList.remove('bateu');
+  naDupla = false; $('placarOutro').classList.remove('on'); document.body.classList.remove('bateu', 'descendo');
 }
 /** Para tudo e volta ao início, com ou sem recado. */
 function pararTudo(recado) { fecharMundo(); L.soltarCamera(); musica.parar(); largarTV(); largarSala(); $('erroInicio').textContent = recado || ''; mostrar(TV ? 'sala' : 'inicio'); }
@@ -117,11 +120,11 @@ function quadroDoJogo() {
   if (mundo.atualizar(J.d, ajuste, J.dir, dt)) efeitos.tocar('revoada');
   if (!parado && (J.canto -= dt) < 0) { J.canto = 4 + Math.random() * 6; efeitos.tocar('passaro', 0.5 + Math.random() * 0.5); }
   if (J.d.partida) placar();
-  if (!J.medindo) aviso(dois ? avisoDeDois(semPessoa) : semCelular ? 'O celular parou de responder. Veja se ele está com a tela acesa e com internet' : semPessoa ? 'Volte para a frente da câmera' : J.d.partida && J.d.municao === TIROS && J.d.t < 4 ? (J.modo === 'dedo' ? `TOQUE NO ${tema.coisa}: QUEBRA!` : `✋ LEVANTE O BRAÇO: ${tema.coisa}`) : '');
+  if (!J.medindo) aviso(dois ? avisoDeDois(semPessoa) : semCelular ? 'O celular parou de responder. Veja se ele está com a tela acesa e com internet' : semPessoa ? 'Volte para a frente da câmera' : J.d.partida && J.d.municao === TIROS && J.d.t < 4 ? (J.modo === 'dedo' ? (TECLADO ? `APERTE X: ${tema.coisa} QUEBRA!` : `TOQUE NO ${tema.coisa}: QUEBRA!`) : `✋ LEVANTE O BRAÇO: ${tema.coisa}`) : '');
   $('aviso').classList.toggle('alto', dois ? J.contagem <= 0 : !semPessoa && !semCelular && !J.medindo);
   if (ms - J.olhou > 1000) {                                                // uma vez por segundo: a placa e a nitidez
     J.olhou = ms;
-    if (J.modo === 'corpo' && !TV && !L.cameraLigada()) { pararTudo('A câmera parou. Toque para começar de novo, ou jogue com o dedo.'); return; }
+    if (J.modo === 'corpo' && !TV && !L.cameraLigada()) { pararTudo('A câmera parou. Toque para começar de novo, ou jogue ' + COM_A_MAO + '.'); return; }
     const r = M.resumo(60), novo = M.recentes();
     const cega = !g.vendo && !J.medindo;
     escrever('placa', [(TECNICO || TV) && ((novo || r).quadros || 0).toFixed(0) + ' quadros/s', TV && 'atraso ' + TV.atraso + ' ms', TECNICO && !TV && J.modo === 'corpo' && L.porSegundo().toFixed(0) + ' leituras/s', cega ? 'não te vejo bem: ' + g.motivo : ms < letreiro.ate && letreiro.nome].filter(Boolean).join(' · '));
@@ -224,9 +227,9 @@ async function renovar() {
 function falhou(e, vale) {
   try { vale(); } catch (x) { return; }                                     // sessão cancelada: quem cancelou já arrumou a tela
   const nome = e && e.name;
-  const texto = nome === 'NotAllowedError' ? 'A câmera foi negada. Dá para jogar com o dedo, ou liberar a câmera nas configurações do navegador.'
-    : nome === 'NotFoundError' ? 'Não achei câmera neste aparelho. Dá para jogar com o dedo.'
-    : 'Não consegui abrir (' + String(e && e.message || e).slice(0, 80) + '). Tente de novo, ou jogue com o dedo.';
+  const texto = nome === 'NotAllowedError' ? 'A câmera foi negada. Dá para jogar ' + COM_A_MAO + ', ou liberar a câmera nas configurações do navegador.'
+    : nome === 'NotFoundError' ? 'Não achei câmera neste aparelho. Dá para jogar ' + COM_A_MAO + '.'
+    : 'Não consegui abrir (' + String(e && e.message || e).slice(0, 80) + '). Tente de novo, ou jogue ' + COM_A_MAO + '.';
   if (sala && sala.ligada) { fecharMundo(); L.soltarCamera(); musica.parar(); mostrarPronto(); $('duplaFalha').textContent = texto; return; }   // a dupla continua ligada
   if (TV) { porqueTV = !tresD() ? 'esta TV não desenha em 3D' : String(e && e.message || e).slice(0, 120); falhaTV = NAO_ABRIU + ' (' + porqueTV + ')'; pararTudo(); escrever('salaTexto', falhaTV); if (/fetch|import|module|script/i.test(String(e && e.message || e))) renovar(); return; }
   pararTudo(texto);
@@ -234,6 +237,7 @@ function falhou(e, vale) {
 
 // ---------- botões, dedo e teclado ----------
 $('versao').textContent = L.VERSAO;
+if (TECLADO) { document.body.classList.add('teclado'); $('btDedo').textContent = '⌨️ Descer com o teclado'; $('btProntoDedo').textContent = '⌨️ Pronto, com o teclado!'; }
 $('btCorpo').onclick = () => jogar('corpo'); $('btDedo').onclick = () => jogar('dedo'); $('btMedir').onclick = medir; $('btMedir').hidden = $('btFimNumeros').hidden = !TECNICO;
 $('sair').onclick = sair;
 $('btCancelar').onclick = () => pararTudo();
@@ -270,6 +274,8 @@ addEventListener('pointermove', (ev) => {
 for (const e of ['pointerup', 'pointercancel']) addEventListener(e, (ev) => { riscos.delete(ev.pointerId); if (ev.pointerId === J.ponteiro) { J.ponteiro = null; J.dedo = 0; } });
 addEventListener('keydown', (ev) => {
   if (TV && (ev.key === 'Enter' || ev.key === 'Escape' || ev.keyCode === 461)) { if (ev.key !== 'Enter' && estadoTV() === 'sala') return; ev.preventDefault(); if (ev.key !== 'Enter') pararTudo(); else if (ev.repeat) return; else if (estadoTV() === 'jogo') musica.comecar(); else if (!TV.sumiu()) TV.pedir(); return; }   // o controle remoto: OK e Voltar
+  if (TECLADO && ev.key === 'Enter' && !ev.repeat && !/^(BUTTON|INPUT|SUMMARY|TEXTAREA|A)$/.test(document.activeElement.tagName)) { if ($('inicio').classList.contains('on')) $('btDedo').click(); else if ($('fim').classList.contains('on')) $('btDeNovo').click(); return; }
+  if (J.rodando && ev.key === 'Escape') { if (J.ajustando) $('btFecharAjustes').click(); else sair(); return; }
   if (!J.rodando || J.ajustando) return;
   if (ev.key === 'x' || ev.key === 'X') { if (!ev.repeat) J.joga = true; }
   if (ev.key === 'ArrowUp' || ev.key === ' ') { if (!ev.repeat) J.puloAte = performance.now() + 150; ev.preventDefault(); }
@@ -291,7 +297,7 @@ escolher(ler(GUARDA_CENARIO));
 let abrindo = false;
 function estadoTV() { return J.rodando || abrindo ? 'jogo' : $('fim').classList.contains('on') ? 'fim' : 'sala'; }
 if (NA_TV) {
-  document.body.classList.add('tv');
+  document.body.classList.add('tv'); if (!TV_MESMO) document.body.classList.add('outra');
   TV = ladoTV({ cenarios: Object.keys(TEMAS), estado: estadoTV, cenario: (q) => { if (q !== cenario) escolher(q); }, sala: () => pararTudo(), texto: (t, ligada) => { escrever('salaTexto', falhaTV && (ligada || !tresD()) ? falhaTV : t); $('sala').classList.toggle('ligada', !!ligada); },
     falha: () => porqueTV, abrindo: () => abrindo, versao: L.VERSAO, outraVersao: renovar,
     comecar: () => { falhaTV = porqueTV = ''; abrindo = true; const quieto = () => { abrindo = false; }; jogar('corpo').then(quieto, (e) => { quieto(); falhou(e, () => {}); }); } });
@@ -304,6 +310,7 @@ function largarTV() { if (cel) { cel.sair(); cel = null; } }
 const erroTV = (t) => { $('tvErro').textContent = t; $('btLigarTV').disabled = false; };
 $('btTV').onclick = () => { $('tvErro').textContent = ''; escrever('posAviso', ''); $('tvLetras').value = ''; mostrar('ligarTV'); $('tvLetras').focus(); };
 $('btSouTV').onclick = () => { location.search = '?tv'; };
+$('btSemTV').onclick = () => { location.href = location.pathname; };       // abriu a tela das letras sem ser TV (RN-115)
 $('btVoltarTV').onclick = () => { largarTV(); $('btLigarTV').disabled = false; mostrar('inicio'); };
 $('tvLetras').onkeydown = (ev) => { if (ev.key === 'Enter') $('btLigarTV').click(); };
 $('btLigarTV').onclick = () => {

@@ -74,7 +74,10 @@ body[data-cenario=skate] #hud,body[data-cenario=skate] #contagem{text-shadow:0 2
 #posAviso{display:block;color:#ffe066;font-weight:800} #tvErro,#duplaErro{color:#ffc2b0;font-weight:700;font-size:18px} #controle h2{font-size:30px} #controleAviso{font-size:22px;font-weight:800;color:#ffe066}
 #sala{justify-content:space-around;padding:3vh 4vw} #sala p{max-width:none;color:#fff;text-shadow:0 2px 6px #06142e;font-weight:700;margin:0} #sala .tit{font-size:5vh} #salaEndereco{font-size:4vh}
 #salaCodigo{font-size:30vh;line-height:1;font-weight:900;letter-spacing:.12em;padding-left:.12em;color:#ffe066;text-shadow:0 .8vh 0 #7a4a00,0 0 3vh rgba(6,20,46,.9)} #salaTexto{font-size:5.4vh} #sala.ligada #salaCodigo{font-size:20vh}
-#fimTV{display:none;font-size:5vh;font-weight:800;color:#ffe066!important;max-width:none} body.tv #fimTV{display:block} body.tv #fim button,body.tv #barra,body.tv #btJoga{display:none!important} body.tv #hud.on~#placa{font-size:2.6vh;opacity:.9} body.tv{cursor:none}
+#fimTV{display:none;font-size:5vh;font-weight:800;color:#ffe066!important;max-width:none} body.tv #fimTV{display:block} body.tv #fim button,body.tv #barra,body.tv #btJoga{display:none!important} body.tv #hud.on~#placa{font-size:2.6vh;opacity:.9} body.tv{cursor:none} body.tv.outra{cursor:auto} #btSemTV{display:none;flex:none;margin:0} body.outra #btSemTV{display:block} body.outra #sala .tit{font-size:4vh} body.outra #salaCodigo{font-size:24vh}
+/* no computador: as teclas à vista (RN-114) */
+.teclas{display:none;color:#fff;font-weight:700;font-size:17px;margin:2px 0 6px;text-shadow:0 1px 4px rgba(0,0,0,.8)} .teclas kbd{display:inline-block;min-width:26px;padding:2px 7px;border-radius:7px;background:#fff;color:#14233f;font:inherit;font-weight:900;text-shadow:none;text-align:center} body.teclado #teclasInicio{display:block}
+#teclas{position:fixed;left:150px;right:190px;bottom:18px;z-index:5;text-align:center;margin:0;pointer-events:none} @media (min-width:900px){body.teclado.descendo #teclas{display:block}}
 /* jogar de dois */
 .lado{display:flex;width:min(440px,92vw)} .lado button{flex:1 1 0;width:auto;font-size:17px;padding:14px 6px} .lado button+button{margin-left:8px}
 #dupla,#duplaPronto,#duplaFim{background:#17391d} body[data-cenario=neve] #dupla,body[data-cenario=neve] #duplaPronto,body[data-cenario=neve] #duplaFim{background:#16305c}
@@ -95,6 +98,7 @@ body[data-cenario=skate] #hud,body[data-cenario=skate] #contagem{text-shadow:0 2
 <button id="btJoga" type="button" aria-label="Jogar"></button>
 <div id="contagem"></div>
 <div id="aviso" role="status"></div>
+<div id="teclas" class="teclas"><kbd>←</kbd> <kbd>→</kbd> vira · <kbd>↑</kbd> pula · <kbd>↓</kbd> agacha · <kbd>X</kbd> joga · <kbd>Esc</kbd> sai</div>
 <div id="barra"><button id="sair" class="peq sec" type="button">✕ Sair</button><button id="btAjustes" class="peq sec" type="button">⚙ Ajustes</button></div>
 <div id="ajustes">
   <div id="rolagem"><div id="sliders"></div>
@@ -109,6 +113,7 @@ body[data-cenario=skate] #hud,body[data-cenario=skate] #contagem{text-shadow:0 2
   <p id="recordes" class="ok" aria-label="Recordes" hidden></p>
   <button id="btCorpo" type="button">🤸 Descer com o corpo</button>
   <button id="btDedo" type="button" class="sec">👆 Descer com o dedo</button>
+  <p id="teclasInicio" class="teclas"><kbd>←</kbd> <kbd>→</kbd> vira · <kbd>↑</kbd> pula · <kbd>↓</kbd> agacha · <kbd>X</kbd> joga</p>
   <div class="lado"><button id="btDupla" type="button" class="sec">👯 Jogar de dois</button><button id="btTV" type="button" class="sec">📺 Jogar na TV</button></div>
   <button id="btMedir" type="button" class="peq sec">📏 Medir a velocidade (1 minuto)</button>
   <details class="nota"><summary>Como jogar e privacidade</summary>
@@ -188,6 +193,7 @@ body[data-cenario=skate] #hud,body[data-cenario=skate] #contagem{text-shadow:0 2
   <div id="salaCodigo"></div>
   <p id="salaTexto" role="status"></p>
   <p id="salaEndereco">solverone.com.br/FeatureTesting/descida-3d</p>
+  <button id="btSemTV" type="button">🎮 Jogar aqui, sem TV</button>
 </div>
 
 <div id="fim" class="tela">
