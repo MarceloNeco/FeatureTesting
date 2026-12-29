@@ -6,7 +6,7 @@ import { comandos, usarFonte, leitorDeCorpo, zerarComandos } from './comandos.js
 import { ladoTV, ladoCelular } from './tv.js';
 import { criarSala, decide } from './dupla.js';
 import { entrarEmDupla, duelar, receberLance } from './duelo.js';
-import { usarModo, modoAtual, contagem, contar, ficarSoCom, leitoresAbertos, resumoLeitura, zerarLeituras } from './modos.js';
+import { leituraLenta, usarModo, modoAtual, contagem, contar, ficarSoCom, leitoresAbertos, resumoLeitura, zerarLeituras } from './modos.js';
 import { criarMundo, preparar } from './cena.js';
 import { TEMAS } from './temas.js';
 import { MUSICAS } from './musicas.js';
@@ -63,7 +63,7 @@ async function abrirMundo(modo, vale, partida) {
   const velha = $('mundo'), nova = velha.cloneNode(); velha.replaceWith(nova); nova.classList.add('on'); mostrar('');
   const m = await criarMundo(nova, qual);
   try { vale(); } catch (e) { m.destruir(); throw e; }
-  mundo = m; m.nitidez(nivelBom); J.semente = Math.floor(Math.random() * 1e9);
+  mundo = m; if (modo === 'corpo' && !TV && leituraLenta()) nivelBom = Math.max(nivelBom, 2); m.nitidez(nivelBom); J.semente = Math.floor(Math.random() * 1e9);
   Object.assign(J, { rodando: true, modo, d: criarDescida(aj, J.semente, partida), contagem: partida ? CONTAGEM : 0, dir: 0, dedo: 0, ponteiro: null, puloAte: 0, agachaAte: 0, joga: false, ajustando: false, medindo: false, tempo: 0, semValido: 0, quadrosJogo: 0, colar: 0, ultimaEstrela: -9, canto: 3, ant: 0, olhou: 0 });
   naDupla = !!sala && partida; ajuste = naDupla ? { ...PADRAO, camera: aj.camera } : aj; $('placarOutro').classList.toggle('on', naDupla); if (naDupla) novaDescida(0);
   if (modo === 'corpo') usarFonte(TV ? TV.fonte : leitorDeCorpo(L.corpo, L.LIM)); zerarComandos(); $('btJoga').classList.toggle('on', partida);
@@ -79,7 +79,7 @@ function fecharMundo() {
 /** Para tudo e volta ao início, com ou sem recado. */
 function pararTudo(recado) { fecharMundo(); L.soltarCamera(); musica.parar(); largarTV(); largarSala(); $('erroInicio').textContent = recado || ''; mostrar(TV ? 'sala' : 'inicio'); }
 const NAO_ABRIU = 'Não consegui abrir o cenário. Veja a internet da TV e levante um braço (ou aperte OK) para tentar de novo';
-let falhaTV = '';
+let falhaTV = '', porqueTV = '';
 function quadro() {
   if (!J.rodando) return;
   const ms = performance.now(), passou = J.ant ? (ms - J.ant) / 1000 : 0, dt = J.ant ? Math.min(0.05, passou) : 0.016; J.ant = ms;
@@ -201,6 +201,7 @@ function relatorio() {
   $('relTexto').value = JSON.stringify({ ...L.INFO, jogo: 'descida-3d', quando: new Date().toISOString(), ...r, ajustes: aj, limites: L.LIM });
   mostrar('relatorio');
 }
+function semTresD() { try { return !document.createElement('canvas').getContext('webgl2'); } catch (e) { return true; } }
 function falhou(e, vale) {
   try { vale(); } catch (x) { return; }                                     // sessão cancelada: quem cancelou já arrumou a tela
   const nome = e && e.name;
@@ -208,7 +209,7 @@ function falhou(e, vale) {
     : nome === 'NotFoundError' ? 'Não achei câmera neste aparelho. Dá para jogar com o dedo.'
     : 'Não consegui abrir (' + String(e && e.message || e).slice(0, 80) + '). Tente de novo, ou jogue com o dedo.';
   if (sala && sala.ligada) { fecharMundo(); L.soltarCamera(); musica.parar(); mostrarPronto(); $('duplaFalha').textContent = texto; return; }   // a dupla continua ligada
-  if (TV) { falhaTV = NAO_ABRIU; pararTudo(); escrever('salaTexto', falhaTV); return; }
+  if (TV) { porqueTV = semTresD() ? 'esta TV não desenha em 3D' : String(e && e.message || e).slice(0, 120); falhaTV = NAO_ABRIU + ' (' + porqueTV + ')'; pararTudo(); escrever('salaTexto', falhaTV); return; }
   pararTudo(texto);
 }
 
@@ -273,7 +274,8 @@ function estadoTV() { return J.rodando || abrindo ? 'jogo' : $('fim').classList.
 if (NA_TV) {
   document.body.classList.add('tv');
   TV = ladoTV({ cenarios: Object.keys(TEMAS), estado: estadoTV, cenario: (q) => { if (q !== cenario) escolher(q); }, sala: () => pararTudo(), texto: (t, ligada) => { escrever('salaTexto', ligada && falhaTV ? falhaTV : t); $('sala').classList.toggle('ligada', !!ligada); },
-    comecar: () => { falhaTV = ''; abrindo = true; jogar('corpo').then(() => { abrindo = false; }); } });
+    falha: () => porqueTV,
+    comecar: () => { falhaTV = porqueTV = ''; abrindo = true; const quieto = () => { abrindo = false; }; jogar('corpo').then(quieto, (e) => { quieto(); falhou(e, () => {}); }); } });
   $('salaCodigo').textContent = TV.codigo; escrever('salaTexto', 'Ligando à internet…'); mostrar('sala');
 }
 // ---------- jogar na TV: esta página é o celular ----------
@@ -301,8 +303,8 @@ async function virarControle() {
   try {
     L.video.classList.remove('ver'); mostrar('posicao'); $('posTitulo').textContent = 'Carregando…'; $('posTexto').textContent = 'Permita o uso da câmera. Na primeira vez demora alguns segundos.'; mostrarCenarioTV();
     await L.abrirCamera(vale); await usarModo(jeito(), vale); await L.prepararCorpo(); vale();
-    const f = leitorDeCorpo(L.corpo, L.LIM); mostrar('controle'); L.video.classList.add('ver'); L.guia.classList.add('ver'); let levantado = L.corpo.braco; cel.usar(() => (document.hidden || performance.now() / 1000 - L.corpo.t > 1.2 ? null : f()));   // câmera parada ou celular guardado: a TV pausa em vez de repetir a última pose
-    while (true) { await new Promise((ok) => setTimeout(ok, 100)); vale(); if (L.corpo.braco && !levantado) cel.vai(); levantado = L.corpo.braco; L.desenharGuia('', L.corpo.valido ? '#7dffb0' : '#ffb300'); if (!L.cameraLigada()) { pararTudo('A câmera parou. Toque em Jogar na TV para ligar de novo.'); return; } escrever('controleAviso', avisoTV || (L.corpo.valido ? '' : 'Não te vejo bem: ' + L.corpo.motivo)); }
+    const f = leitorDeCorpo(L.corpo, L.LIM); mostrar('controle'); L.video.classList.add('ver'); L.guia.classList.add('ver'); let ergueu = 0; const lido = () => (document.hidden || performance.now() / 1000 - L.corpo.t > 1.2 ? null : f()); cel.usar(lido);   // câmera parada ou celular guardado: a TV pausa em vez de repetir a última pose
+    while (true) { await new Promise((ok) => setTimeout(ok, 100)); vale(); const c = lido(), t = performance.now(); if (c && c.braco && t - ergueu > 500) { ergueu = t; cel.vai(); } L.desenharGuia('', L.corpo.valido ? '#7dffb0' : '#ffb300'); if (!L.cameraLigada()) { pararTudo('A câmera parou. Toque em Jogar na TV para ligar de novo.'); return; } escrever('controleAviso', avisoTV || cel.diz || (L.corpo.valido ? '' : 'Não te vejo bem: ' + L.corpo.motivo)); }
   } catch (e) { falhou(e, vale); }
 }
 function mostrarCenarioTV() { if (cel) cel.cenario(cenario); for (const b of document.querySelectorAll('#cenariosTV button')) b.setAttribute('aria-pressed', b.dataset.cenario === cenario); }

@@ -2,7 +2,7 @@
    Uma fonte devolve { dir (-1 a 1), pulando, agachado, arremessos (quantos até agora), lado, vendo, motivo, ultimoVisto (ms) }.
    Hoje a fonte é o corpo lido neste aparelho; amanhã podem ser esses mesmos números vindos de outro (usarFonte). Sem tela e sem câmera aqui. */
 const ALTO = 0.35, ANTECIPA = 0.1, SALTO = 6, JANELA = 0.09, MEXE = 3.5;   // troncos acima do ombro; segundos à frente; graus que a antecipação pode somar; quanto muda em quantos segundos para valer como movimento
-const VAZIA = { dir: 0, pulando: false, agachado: false, arremessos: 0, lado: 1, vendo: false, motivo: '', ultimoVisto: 0 };
+const VAZIA = { dir: 0, pulando: false, agachado: false, arremessos: 0, braco: false, lado: 1, vendo: false, motivo: '', ultimoVisto: 0 };
 
 /** Agachar e pular, vistos pelos ombros e pelo quadril. Abaixar de qualquer jeito vale, dobrando o joelho ou o tronco. A altura de quem está em pé acompanha a pessoa
     o tempo todo (depressa para cima, devagar para baixo): dar um passo não estraga a régua, como estragava na da leitura.js. Devolve { agachado, pulando }. */
@@ -45,11 +45,20 @@ function reguaDoCorpo(LIM) {
   };
 }
 
+/** Um braço no alto, para começar (RN-102): basta a mão passar do ombro ou o cotovelo chegar nele, de qualquer lado, mesmo com a mão fora da imagem ou mal vista. */
+const VE_BRACO = 0.25;
+function bracoNoAlto(l) {
+  if (!l || l[11].visibility < 0.5 || l[12].visibility < 0.5) return false;
+  const T = Math.max(Math.abs((l[23].y + l[24].y - l[11].y - l[12].y) / 2), 0.05), certo = (i) => l[i].visibility >= VE_BRACO || l[i].y < 0.02;
+  return [[11, 13, 15], [12, 14, 16]].some(([o, c, p]) => (certo(p) && l[o].y - l[p].y > 0.2 * T) || (certo(c) && l[o].y - l[c].y > 0.05 * T));
+}
+
 /** Do corpo lido (leitura.js) para a fonte. */
 export function leitorDeCorpo(corpo, LIM) {
   const r = { ...VAZIA }; let tAnt = null, historia = [], solto = false; const regua = reguaDoCorpo(LIM); let lida = null;
   return () => {
     if (corpo.t !== lida) { lida = corpo.t; const c = regua(corpo); r.agachado = c.agachado; r.pulando = c.pulando; } r.vendo = corpo.valido; r.motivo = corpo.motivo; r.ultimoVisto = corpo.ultimoVisto * 1000;
+    r.braco = bracoNoAlto(corpo.pontos);
     if (!corpo.valido || !corpo.pontos) { r.dir = corpo.dir; tAnt = null; historia = []; return r; }
     if (corpo.t === tAnt) return r;                                       // a mesma leitura de antes
     tAnt = corpo.t;
@@ -62,7 +71,7 @@ export function leitorDeCorpo(corpo, LIM) {
     // arremesso: um braço sobe bem acima da linha dos ombros com o outro embaixo; para valer de novo, os dois têm que descer.
     // A linha dos ombros inclina com a pessoa: de braços abertos feito avião, os dois continuam em cima dela. Punho mal visto: vale o cotovelo; sem nenhum, não se sabe.
     const l = corpo.pontos, E = l[11], D = l[12], T = Math.max(0.01, (l[23].y + l[24].y - E.y - D.y) / 2), larg = E.x - D.x, caida = Math.abs(larg) > 0.02 ? (E.y - D.y) / larg : 0;
-    const acima = (i, o) => Math.min(o.y + caida * (l[i].x - o.x), (E.y + D.y) / 2) - l[i].y, ve = (i) => l[i].visibility >= LIM.visivel, alto = (punho, cotovelo, o) => (ve(punho) ? acima(punho, o) / T : ve(cotovelo) ? 2 * acima(cotovelo, o) / T : null), e = alto(15, 13, E), d = alto(16, 14, D);
+    const acima = (i, o) => Math.min(o.y + caida * (l[i].x - o.x), (E.y + D.y) / 2) - l[i].y, ve = (i) => l[i].visibility >= VE_BRACO + 0.05, alto = (punho, cotovelo, o) => (ve(punho) ? acima(punho, o) / T : ve(cotovelo) ? 2 * acima(cotovelo, o) / T : null), e = alto(15, 13, E), d = alto(16, 14, D);
     const embaixo = (v) => v !== null && v < 0.1;
     if (embaixo(e) && embaixo(d)) solto = true;
     else if (solto && (e > ALTO || d > ALTO)) { solto = false; if ((embaixo(e) || embaixo(d)) && !r.pulando) { r.arremessos++; r.lado = d > e ? 1 : -1; } }
