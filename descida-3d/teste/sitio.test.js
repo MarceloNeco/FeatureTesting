@@ -57,6 +57,7 @@ test('CA-51: com a câmera no mais perto, no alto da rampa ela aparece inteira',
     let noAr = 0; for (let i = 0; i < 14; i++) { const r = await p.evaluate(() => Object.assign(Descida.naTela(), { ar: Descida.J.d.noAr })); if (!r.ar) break; noAr++; assert.ok(r.esquerda > -1 && r.direita < 1 && r.baixo > -1 && r.cima < 1, JSON.stringify([viewport, r])); await p.waitForTimeout(60); } assert.ok(noAr >= 5, 'só ' + noAr + ' olhadas no ar');   // o jogo anda no tempo do relógio (RN-110): o voo dura menos de 1 s
     await p.context().close(); }
 });
+test('RN-27: no sítio as três pipas estão no céu', async () => { const p = await abrir({ nivel: 1 }); await comeca(p); assert.equal(await p.evaluate(() => Descida.enfeites().pipas), 3); await p.context().close(); });
 test('RN-24: depois de aliviar o desenho, só os quadros novos contam', () => {
   const m = medidor(); let t = 0; for (let i = 0; i < 80; i++) m.quadro(t += 50); assert.equal(m.recentes().quadros, 20); m.marcar(); assert.equal(m.recentes(), null, 'sem quadros novos, não decide'); for (let i = 0; i < 31; i++) m.quadro(t += 32); assert.ok(m.recentes().quadros >= 28);
 });
