@@ -1,0 +1,34 @@
+// O jogo no computador (FICHA-CAMADA-10.md, RN-114 e RN-115).
+import test, { before, after } from 'node:test'; import assert from 'node:assert/strict'; import { servir, chromium } from './util.js';
+let s, b, url; const ERROS = [];
+before(async () => { s = await servir(); url = `http://localhost:${s.address().port}/FeatureTesting/descida-3d/`; b = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] }); });
+after(async () => { await b.close(); s.close(); });
+async function abrir(busca = '?nivel=4', o = {}) { const c = await b.newContext({ viewport: { width: 1280, height: 640 }, ...o }), p = await c.newPage(); p.setDefaultTimeout(30000); p.on('pageerror', (e) => ERROS.push(String(e))); await p.route('**/kids/**', (r) => r.abort()); await p.routeWebSocket(/.*/, () => {}); await p.goto(url + busca); await p.waitForFunction(() => window.Descida); return p; }
+const cruza = (a, c) => a && c && a.x < c.x + c.width && c.x < a.x + a.width && a.y < c.y + c.height && c.y < a.y + a.height;
+test('CA-166: no computador o começo ensina o teclado, e as teclas fazem tudo', async () => {
+  const p = await abrir(); assert.match(await p.textContent('#btDedo'), /teclado/i); assert.ok(await p.isVisible('#teclasInicio'));
+  for (const t of ['←', '→', '↑', '↓', 'X']) assert.ok((await p.textContent('#teclasInicio')).includes(t), t);
+  await p.keyboard.press('Enter'); await p.waitForFunction(() => Descida.J.rodando && Descida.J.modo === 'dedo' && !(Descida.J.contagem > 0)); await p.evaluate(() => { Descida.J.d.semObstaculos = true; });
+  assert.match(await p.textContent('#aviso'), /APERTE X/); assert.ok(await p.isVisible('#teclas'));
+  const caixa = await p.locator('#teclas').boundingBox(); for (const id of ['sair', 'btAjustes', 'btJoga']) assert.ok(!cruza(caixa, await p.locator('#' + id).boundingBox()), 'as teclas ficaram em cima de ' + id);
+  await p.keyboard.down('ArrowLeft'); await p.waitForFunction(() => Descida.J.d.x < -0.5); await p.keyboard.up('ArrowLeft'); await p.keyboard.down('ArrowRight'); await p.waitForFunction(() => Descida.J.d.x > 0.5); await p.keyboard.up('ArrowRight');
+  await p.keyboard.press('ArrowUp'); await p.waitForFunction(() => Descida.J.d.noAr); await p.waitForFunction(() => !Descida.J.d.noAr); await p.keyboard.down('ArrowDown'); await p.waitForFunction(() => Descida.J.d.agachado); await p.keyboard.up('ArrowDown');
+  await p.keyboard.press('x'); await p.waitForFunction(() => Descida.J.d.municao === 4); await p.keyboard.press('Escape'); await p.waitForFunction(() => !Descida.J.rodando && document.getElementById('inicio').classList.contains('on')); assert.ok(!await p.isVisible('#teclas')); await p.context().close();
+});
+test('CA-166: no fim, Enter joga de novo; com um botão escolhido, Enter é dele', async () => {
+  const p = await abrir(); await p.focus('#cenarios [data-cenario=neve]'); await p.keyboard.press('Enter'); assert.equal(await p.evaluate(() => document.body.dataset.cenario + Descida.J.rodando), 'nevefalse');
+  await p.click('#btDedo'); await p.waitForFunction(() => Descida.J.rodando && !(Descida.J.contagem > 0)); await p.evaluate(() => { Descida.J.d.t = 59.9; }); await p.waitForSelector('#fim.on'); await p.keyboard.press('Enter'); await p.waitForFunction(() => Descida.J.rodando); await p.context().close();
+});
+test('CA-166: as teclas do começo cabem numa janela baixa', async () => {
+  const p = await abrir('?nivel=4', { viewport: { width: 1280, height: 600 } }); for (const id of ['btCorpo', 'btDedo', 'teclasInicio', 'btTV']) { const r = await p.locator('#' + id).boundingBox(); assert.ok(r.y >= 0 && r.y + r.height <= 600, id + JSON.stringify(r)); } await p.context().close();
+});
+test('CA-167: no celular nada fala de teclado', async () => {
+  const p = await abrir('?nivel=4', { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true }); assert.match(await p.textContent('#btDedo'), /dedo/); assert.ok(!await p.isVisible('#teclasInicio')); await p.click('#btDedo'); await p.waitForFunction(() => Descida.J.rodando && !(Descida.J.contagem > 0));
+  assert.ok(!await p.isVisible('#teclas')); assert.match(await p.textContent('#aviso'), /TOQUE NO/); await p.context().close();
+});
+test('CA-168: a tela das letras no computador tem saída; na TV de verdade, não', async () => {
+  const p = await abrir('?tv&nivel=4'); const r = await p.locator('#btSemTV').boundingBox(); assert.ok(r && r.y >= 0 && r.y + r.height <= 640, JSON.stringify(r)); for (const id of ['salaCodigo', 'salaTexto', 'salaEndereco']) assert.ok(!cruza(r, await p.locator('#' + id).boundingBox()), id);
+  await p.click('#btSemTV'); await p.waitForFunction(() => window.Descida && document.getElementById('inicio').classList.contains('on')); assert.ok(!/[?&]tv/.test(p.url())); await p.context().close();
+  const t = await abrir('?nivel=4', { userAgent: 'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.79 Safari/537.36 WebAppManager' }); assert.ok(await t.isVisible('#salaCodigo')); assert.ok(!await t.isVisible('#btSemTV')); await t.context().close();
+});
+test('nenhum erro de página no computador', () => assert.deepEqual(ERROS, []));
