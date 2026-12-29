@@ -29,7 +29,7 @@ test('CA-136 e CA-137: em cada pose ela aparece inteira, de rodas no chão e pé
   for (const viewport of [{ width: 360, height: 740 }, { width: 740, height: 360 }]) {
     const p = await skate({ viewport }); await comeca(p); await p.evaluate(() => { Descida.J.d.semObstaculos = true; });
     const olha = async (nome, noChao = true) => { const r = await p.evaluate(() => ({ ...Descida.naTela(), ...Descida.assento() })); assert.ok(r.esquerda > -1 && r.direita < 1 && r.baixo > -1 && r.cima < 1, nome + JSON.stringify(r));
-      if (noChao) assert.ok(r.rodas > -0.06 && r.rodas < 0.08, `${nome}: rodas a ${r.rodas} do chão`); for (const y of r.solas) assert.ok(y > -0.035 && y < 0.05, `${nome}: pé a ${y.toFixed(3)} da prancha`); return r; };
+      if (noChao) assert.ok(r.rodas > -0.06 && r.rodas < 0.08, `${nome}: rodas a ${r.rodas} do chão`); for (const y of r.solas) assert.ok(y > -0.035 && y < 0.05, `${nome}: pé a ${y.toFixed(3)} da prancha`); for (const f of r.fora) assert.ok(f < 0.03, `${nome}: pé ${f.toFixed(3)} m para fora da prancha`); return r; };
     assert.ok((await olha('em pé')).topo > 1.3); for (const [k, nome] of [['ArrowLeft', 'esquerda'], ['ArrowRight', 'direita'], ['ArrowDown', 'agachada']]) { await p.keyboard.down(k); await p.waitForTimeout(600); const r = await olha(nome); if (nome === 'agachada') assert.ok(r.topo < VAO, 'capacete a ' + r.topo); await p.keyboard.up(k); await p.waitForTimeout(500); }
     await p.keyboard.press('ArrowUp'); await p.waitForFunction(() => Descida.J.d.y > 0.8); const ar = await olha('pulo', false); assert.ok(ar.rodas > 0.6, 'o skate não subiu com ela: ' + ar.rodas);
     await p.waitForFunction(() => !Descida.J.d.noAr); await p.evaluate(() => { const d = Descida.J.d; d.batidas = 1; d.livreAte = d.t + 1; }); await p.waitForTimeout(300); await olha('tonta'); await p.context().close();
@@ -55,4 +55,12 @@ test('CA-142: o recorde do skate não mexe nos outros dois', async () => {
   const p = await skate(); await p.evaluate(() => { localStorage.setItem('descida3d-recorde', '{"dedo":50}'); localStorage.setItem('descida3d-recorde-neve', '{"dedo":60}'); }); await comeca(p); await p.evaluate(() => { Descida.J.d.pontos = 777; Descida.J.d.t = 59.9; }); await p.waitForSelector('#fim.on');
   assert.deepEqual(await p.evaluate(() => [localStorage.getItem('descida3d-recorde'), localStorage.getItem('descida3d-recorde-neve'), JSON.parse(localStorage.getItem('descida3d-recorde-skate')).dedo >= 777]), ['{"dedo":50}', '{"dedo":60}', true]); await p.context().close();
 });
+test('revisão: na rua os passarinhos pousam no meio-fio, não no ar', async () => {
+  const p = await skate(); await comeca(p); const l = await p.evaluate(() => { const r = []; for (let k = 0; k < 8; k++) for (const a of Descida.revoada(k, 60)) r.push(a); return r; }); assert.ok(l.length > 3); for (const a of l) { assert.equal(a.voando, false); assert.ok(a.y > 0.1 && a.y < 0.3, 'pousado a ' + a.y); } await p.context().close();
+});
+test('revisão: o skate não abre com a música de outro cenário', async () => {
+  const p = await abrir(); await p.click('#cenarios [data-cenario=neve]'); await comeca(p); assert.equal(await p.evaluate(() => Descida.som().musica), 'Avalanche'); await p.click('#sair'); await p.click('#cenarios [data-cenario=skate]'); await comeca(p);
+  assert.ok(!['Avalanche', 'Ladeira Abaixo'].includes(await p.evaluate(() => Descida.som().musica)), 'tocou a música de outro cenário'); await p.context().close();
+});
+test("revisão: os textos da tela falam do balão d'água", () => { const h = readFileSync(new URL('../index.html', import.meta.url), 'utf8'); assert.match(h, /tomate, bola de neve ou balão d'água\)/); assert.match(h, /Jogue tomate, bola de neve ou balão d'água no outro/); });
 test('nenhum erro de página na rua', () => assert.deepEqual(ERROS, []));
