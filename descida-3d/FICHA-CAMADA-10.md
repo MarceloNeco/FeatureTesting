@@ -30,7 +30,7 @@ A causa provável é o tempo de cada leitura do corpo; o tablet não foi medido 
 - **RN-113** A leitura só encolhe a pessoa (RN-101) quando o quadril passa da borda; quem está longe continua valendo como antes.
 
 - **RN-114** No computador (mouse e teclado) o jogo fala do teclado, não do dedo: o botão do começo diz "Descer com o teclado", as teclas ficam escritas embaixo dele e no pé da tela durante a descida (← → vira, ↑ pula, ↓ agacha, X joga, Esc sai). Enter começa e joga de novo. No celular e na TV nada muda. (Marcelo, 29/12/2026, com foto: "como é que joga no desktop?")
-- **RN-115** A tela das letras (?tv) aberta em aparelho que não é uma TV mostra "Jogar aqui, sem TV", que leva ao começo normal. Na TV reconhecida esse botão não aparece.
+- **RN-115** A tela das letras só abre em TV, ou quando a pessoa escolhe "Esta tela é a TV" (`?tv=sim`). O endereço `?tv` que vem da estante é só um palpite: em computador, celular e tablet abre o começo normal; em aparelho desconhecido, sem toque e que não é computador, vale como TV. (Marcelo, 29/12/2026: "se for na TV, continua tentando detectar [...] Mas ele não tem que forçar eu entrar com esse código se eu tiver num tablet, num desktop, num celular".) Escolhida num aparelho que não é TV, ela mostra "Jogar aqui, sem TV", que leva ao começo.
 
 ## Critérios de aceite
 - **CA-143** Dada uma leitura que demora 400 ms e uma pessoa que inclina de um lado para o outro, então o ângulo usado no jogo anda no máximo 120 ms atrás do corpo (sem isso, mais de 400).
@@ -59,3 +59,4 @@ A causa provável é o tempo de cada leitura do corpo; o tablet não foi medido 
 - **CA-166** Dado um computador, então o começo diz "teclado" e mostra as teclas; Enter começa; durante a descida as teclas continuam à vista, sem ficar em cima dos botões; setas viram, pulam e agacham, X joga e Esc sai.
 - **CA-167** Dado um celular, então nada de teclado aparece.
 - **CA-168** Dada a tela das letras num computador, então há "Jogar aqui, sem TV", dentro da tela, que abre o começo sem o código; numa TV de verdade, não há.
+- **CA-169** Dado o endereço com `?tv` ou `?tv=auto`, quando aberto em computador Windows, Mac ou Linux, celular ou tablet, então aparece o começo, sem letras e sem conexão; em TV (LG, Samsung, Fire TV, Android TV ou desconhecida sem toque), aparecem as letras.
