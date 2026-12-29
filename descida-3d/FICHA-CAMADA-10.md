@@ -19,6 +19,9 @@ A causa provável é o tempo de cada leitura do corpo; o tablet não foi medido 
 - **RN-104** A TV conta ao celular em que tela está e, se não conseguiu abrir o cenário, por quê. O celular mostra isso escrito. (Marcelo, 28/12/2026: "o botão no celular de começar não vai".)
 - **RN-105** O pedido de começar se repete até a TV confirmar. Sem confirmação em 12 s, o celular diz o que fazer.
 - **RN-106** Uma falha ao abrir nunca deixa a TV presa: o pedido seguinte tenta de novo.
+- **RN-107** O jogo abre também em aparelho sem o 3D novo (WebGL 2), como podem ser as TVs de 2021: nesse caso usa uma cópia do three.js r158, o último que desenha com o WebGL 1
+  (pasta `semwebgl2/`, convertida para o Chromium 79, licença ao lado). O desenho é o mesmo, sem o tratamento de imagem da neve. (Provado só em laboratório: não se sabe se a TV do dono é assim.)
+- **RN-108** A TV confere ao abrir se consegue desenhar. Se não consegue, diz isso na tela, antes de qualquer celular ligar.
 
 ## Critérios de aceite
 - **CA-143** Dada uma leitura que demora 400 ms e uma pessoa que inclina de um lado para o outro, então o ângulo usado no jogo anda no máximo 120 ms atrás do corpo (sem isso, mais de 400).
@@ -36,3 +39,6 @@ A causa provável é o tempo de cada leitura do corpo; o tablet não foi medido 
 - **CA-155** Dada uma TV que não desenha em 3D, quando se toca em Começar, então o celular mostra que a TV recebeu e o motivo.
 - **CA-156** Dado que os primeiros pedidos se perdem na internet, então a TV começa mesmo assim.
 - **CA-157** Dado um erro qualquer ao abrir, então o próximo Começar funciona.
+- **CA-158** Dado um navegador sem WebGL 2, quando se joga no sítio e na neve, então a descida roda, com a menina na tela, sem erro de página nem de desenho.
+- **CA-159** A cópia em `semwebgl2/` é o three.js r158 e não tem nada novo demais para o Chromium 79.
+- **CA-160** Dada uma TV sem 3D nenhum, então a tela das letras já avisa.
