@@ -41,7 +41,7 @@ export function fazerVida({ THREE, scene, ladeira, altura, sorteio, cai, sitio }
     return geometria(pos, c, idx);
   }
   const matPipa = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false, emissive: '#503a20' }); matPipa.onBeforeCompile = (s) => { s.uniforms.uT = uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT; attribute float aQual;').replace('#include <begin_vertex>', 'vec3 transformed = position; { float r = max(0., -.95 - position.y); transformed.x += sin(uT * 3.2 - r * 1.9 + aQual) * r * .2; transformed.z += r * .25; }'); };
-  const pipas = new THREE.InstancedMesh(pipa(), matPipa, 3); pipas.geometry.setAttribute('aQual', new THREE.InstancedBufferAttribute(new Float32Array([0, 1, 2]), 1));   // o WebGL 1 não tem gl_InstanceID pipas.frustumCulled = false; pipas.visible = sitio; scene.add(pipas);
+  const pipas = new THREE.InstancedMesh(pipa(), matPipa, 3); pipas.geometry.setAttribute('aQual', new THREE.InstancedBufferAttribute(new Float32Array([0, 1, 2]), 1)); pipas.frustumCulled = false; pipas.visible = sitio; scene.add(pipas);   // aQual: o WebGL 1 não tem gl_InstanceID
 
   // ---------- pétalas de jacarandá ou flocos de neve: caem e voltam a cair em volta da câmera ----------
   const PETALAS = cai.n, gp = new THREE.InstancedBufferGeometry(); gp.setAttribute('position', new THREE.Float32BufferAttribute((sitio ? [-0.045, 0, 0, 0, 0, -0.075, 0.045, 0, 0, 0, 0, 0.075] : [-0.03, 0, 0, 0, 0, -0.03, 0.03, 0, 0, 0, 0, 0.03]), 3)); gp.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); gp.setIndex([0, 1, 2, 0, 2, 3]); gp.instanceCount = PETALAS;
@@ -62,6 +62,7 @@ export function fazerVida({ THREE, scene, ladeira, altura, sorteio, cai, sitio }
   }
   let ultimo = -1, leve = false;
   return {
+    pipas: () => (pipas.parent && pipas.visible ? pipas.count : 0),
     revoada, nivel(l) { leve = l; borboletas.m.visible = !l && sitio; petalas.visible = !l; },
     /** Devolve verdadeiro no quadro em que um bando levanta voo. */
     atualizar({ d, larg, tempo, camera, giro }) {
