@@ -8,6 +8,7 @@ import { criarSala, decide } from './dupla.js';
 import { entrarEmDupla, duelar, receberLance } from './duelo.js';
 import { leituraLenta, usarModo, modoAtual, contagem, contar, ficarSoCom, leitoresAbertos, resumoLeitura, zerarLeituras } from './modos.js';
 import { criarMundo, preparar } from './cena.js';
+import { tresD } from './motor.js';
 import { TEMAS } from './temas.js';
 import { MUSICAS } from './musicas.js';
 import { musica, efeitos, estado as som, escuta } from './som.js';
@@ -201,7 +202,6 @@ function relatorio() {
   $('relTexto').value = JSON.stringify({ ...L.INFO, jogo: 'descida-3d', quando: new Date().toISOString(), ...r, ajustes: aj, limites: L.LIM });
   mostrar('relatorio');
 }
-function semTresD() { try { return !document.createElement('canvas').getContext('webgl2'); } catch (e) { return true; } }
 function falhou(e, vale) {
   try { vale(); } catch (x) { return; }                                     // sessão cancelada: quem cancelou já arrumou a tela
   const nome = e && e.name;
@@ -209,7 +209,7 @@ function falhou(e, vale) {
     : nome === 'NotFoundError' ? 'Não achei câmera neste aparelho. Dá para jogar com o dedo.'
     : 'Não consegui abrir (' + String(e && e.message || e).slice(0, 80) + '). Tente de novo, ou jogue com o dedo.';
   if (sala && sala.ligada) { fecharMundo(); L.soltarCamera(); musica.parar(); mostrarPronto(); $('duplaFalha').textContent = texto; return; }   // a dupla continua ligada
-  if (TV) { porqueTV = semTresD() ? 'esta TV não desenha em 3D' : String(e && e.message || e).slice(0, 120); falhaTV = NAO_ABRIU + ' (' + porqueTV + ')'; pararTudo(); escrever('salaTexto', falhaTV); return; }
+  if (TV) { porqueTV = !tresD() ? 'esta TV não desenha em 3D' : String(e && e.message || e).slice(0, 120); falhaTV = NAO_ABRIU + ' (' + porqueTV + ')'; pararTudo(); escrever('salaTexto', falhaTV); return; }
   pararTudo(texto);
 }
 
@@ -273,10 +273,12 @@ let abrindo = false;
 function estadoTV() { return J.rodando || abrindo ? 'jogo' : $('fim').classList.contains('on') ? 'fim' : 'sala'; }
 if (NA_TV) {
   document.body.classList.add('tv');
-  TV = ladoTV({ cenarios: Object.keys(TEMAS), estado: estadoTV, cenario: (q) => { if (q !== cenario) escolher(q); }, sala: () => pararTudo(), texto: (t, ligada) => { escrever('salaTexto', ligada && falhaTV ? falhaTV : t); $('sala').classList.toggle('ligada', !!ligada); },
+  TV = ladoTV({ cenarios: Object.keys(TEMAS), estado: estadoTV, cenario: (q) => { if (q !== cenario) escolher(q); }, sala: () => pararTudo(), texto: (t, ligada) => { escrever('salaTexto', falhaTV && (ligada || !tresD()) ? falhaTV : t); $('sala').classList.toggle('ligada', !!ligada); },
     falha: () => porqueTV,
     comecar: () => { falhaTV = porqueTV = ''; abrindo = true; const quieto = () => { abrindo = false; }; jogar('corpo').then(quieto, (e) => { quieto(); falhou(e, () => {}); }); } });
   $('salaCodigo').textContent = TV.codigo; escrever('salaTexto', 'Ligando à internet…'); mostrar('sala');
+  // a TV confere já se consegue desenhar, e adianta o cenário para a primeira descida abrir depressa (RN-108)
+  if (!tresD()) { porqueTV = 'esta TV não desenha em 3D'; falhaTV = 'Esta TV não consegue desenhar o jogo em 3D. Jogue no celular ou no tablet.'; escrever('salaTexto', falhaTV); } else preparar(cenario).catch(() => {});
 }
 // ---------- jogar na TV: esta página é o celular ----------
 function largarTV() { if (cel) { cel.sair(); cel = null; } }
