@@ -10,11 +10,20 @@ export const TEMAS = {
     cacos: { cubo: ['#e9b84a', '#c98f2c', '#fbe08d'], cone: ['#b5623a', '#8a4527', '#d98a58'], tronco: ['#8a5a36', '#5f3d24', '#c89a63'], galho: ['#4f8f2a', '#6f4a2e', '#8fbf3c'] }
   },
   neve: {
-    nome: 'a montanha', coisa: '❄️', coisas: 'bola de neve', chao: 'neve', macio: 'gelo', vivo: '#cfe0f5', textura: 'chao.webp', esqui: true,
+    nome: 'a montanha', coisa: '❄️', coisas: 'bola de neve', chao: 'neve', macio: 'gelo', vivo: '#cfe0f5', pintada: true, textura: 'chao.webp', esqui: true,
     bruma: '#dbe9f8', neblina: 60, fundo: '#4f9be2', luz: ['#9cc4ff', '#8fb0e6', 0.75], sol: ['#ffe6bd', 3.6],
     ceu: [[0.86, 0.93, 0.98], [0.52, 0.76, 0.96], [0.18, 0.48, 0.88], [0.08, 0.30, 0.72], [1, 0.97, 0.88]],
     pista: [[0.86, 0.92, 1.02], [0.92, 0.96, 1.02], [0.98, 1, 1.03]], pe: '#4a7ab8', sombra: 0.38, beira: [0.9, 1.05, 1.3],
     ciscos: ['#ffffff', '#dcebfb', '#c3dcf7'], respingo: ['#ffffff', '#cfe5fb'], cai: { cor: '#ffffff', n: 260 },
     cacos: { cubo: ['#9fdcf7', '#4fa9de', '#f0fbff'], cone: ['#ffffff', '#d5e6f8', '#b9d3ef'], tronco: ['#8a5a36', '#ffffff', '#c89a63'], galho: ['#2f7a57', '#ffffff', '#6f4a2e'] }
+  },
+  // rua: em pé no skate, casas dos dois lados; pintada: a menina vem com cor e relevo em imagem (FICHA-CAMADA-9.md)
+  skate: {
+    nome: 'a ladeira', coisa: '🎈', coisas: "balão d'água", chao: 'asfalto', macio: 'agua', textura: 'chao.webp', rua: true, pintada: true, brilho: '#123a8a',
+    bruma: '#bfe3f2', neblina: 58, fundo: '#4f9be2', luz: ['#eaf4ff', '#b7a892', 1.4], sol: ['#fff0cf', 3.0],
+    ceu: [[0.80, 0.93, 0.98], [0.45, 0.76, 0.97], [0.20, 0.56, 0.93], [0.10, 0.40, 0.84], [1, 0.96, 0.85]],
+    pista: [[1.45, 1.38, 1.24], [1, 1, 1], [1.07, 1.07, 1.1]], pe: '#1c2030', sombra: 0.5, beira: [0.9, 1.0, 1.2],
+    ciscos: ['#c9ccd4', '#9aa0ad', '#eef0f5'], respingo: ['#3fa9ff', '#d8f1ff'], cai: { cor: '#ffd23a', n: 50 },
+    cacos: { cubo: ['#c98f2c', '#e9b84a', '#e2432f'], cone: ['#ff6a1c', '#ffffff', '#d94f10'], tronco: ['#e2432f', '#ffffff', '#c9c9c9'], galho: ['#ff4f86', '#3fb8e8', '#ffd23a'] }
   }
 };

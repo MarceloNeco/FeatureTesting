@@ -63,9 +63,11 @@ button.sec{background:#2c5e2a} #barra button.sec{background:rgba(20,54,29,.85)}
   #aviso.alto{top:calc(6px + env(safe-area-inset-top))}
   #inicio h1{font-size:34px;margin-top:0} #inicio p{font-size:13px;margin:2px 0} #inicio button{padding:9px 18px;margin:3px;font-size:17px}}
 @media (min-width:900px) and (min-height:600px){#hudTempo,#hudVezes{font-size:52px} #hudPontos{font-size:84px} #dica{top:calc(112px + env(safe-area-inset-top))} #hud.on~#placa{top:calc(98px + env(safe-area-inset-top));font-size:17px;text-align:right;padding-right:20px} #btJoga{font-size:54px;right:22px} #aviso{font-size:38px;max-width:900px;margin:auto} #aviso.alto{top:calc(118px + env(safe-area-inset-top))} button.peq{font-size:18px}}
-#cenarios,#cenariosTV{display:flex;width:min(440px,92vw);margin:4px 0} #cenarios button,#cenariosTV button{flex:1 1 0;width:auto;margin:0 4px;padding:12px 6px;font-size:15px;border:3px solid transparent} #cenarios button[aria-pressed=true],#cenariosTV button[aria-pressed=true]{border-color:#ffe066;background:#3d7f38}
+#cenarios,#cenariosTV{display:flex;width:min(440px,92vw);margin:4px 0} #cenarios button,#cenariosTV button{flex:1 1 0;width:auto;margin:0 3px;padding:12px 4px;font-size:14px;line-height:1.25;border:3px solid transparent} #cenarios button[aria-pressed=true],#cenariosTV button[aria-pressed=true]{border-color:#ffe066;background:#3d7f38}
 body[data-cenario=neve] #inicio,body[data-cenario=neve] #fim,body[data-cenario=neve] #sala{background-image:linear-gradient(rgba(10,30,70,.05),rgba(10,30,70,.22) 40%,rgba(8,24,60,.92) 78%),url(neve/capa.webp)} body[data-cenario=neve]{background:#16305c} body[data-cenario=neve] button.sec{background:#2a4f8f} body[data-cenario=neve] #cenarios button[aria-pressed=true]{background:#2f6fc0} body[data-cenario=neve] #barra button.sec,body[data-cenario=neve] #btJoga{background:rgba(18,44,92,.8)}
 body[data-cenario=neve] #hud,body[data-cenario=neve] #contagem{text-shadow:0 2px 0 #143a78,0 0 8px rgba(10,40,100,.9),0 0 3px #143a78} body[data-cenario=neve] #placa{text-shadow:0 0 4px #143a78,0 0 3px #143a78} body[data-cenario=neve] #inicio h1{text-shadow:0 4px 0 #1f58a8,0 0 14px rgba(8,30,80,.8)}
+body[data-cenario=skate] #inicio,body[data-cenario=skate] #fim,body[data-cenario=skate] #sala{background-image:linear-gradient(rgba(20,40,90,.05),rgba(20,40,90,.2) 40%,rgba(22,30,70,.92) 78%),url(skate/capa.webp)} body[data-cenario=skate]{background:#1d2a5e} body[data-cenario=skate] button.sec{background:#34449a} body[data-cenario=skate] #cenarios button[aria-pressed=true]{background:#e0527f} body[data-cenario=skate] #barra button.sec,body[data-cenario=skate] #btJoga{background:rgba(26,34,84,.8)}
+body[data-cenario=skate] #hud,body[data-cenario=skate] #contagem{text-shadow:0 2px 0 #1d2a5e,0 0 8px rgba(20,30,80,.9),0 0 3px #1d2a5e} body[data-cenario=skate] #placa{text-shadow:0 0 4px #1d2a5e,0 0 3px #1d2a5e} body[data-cenario=skate] #inicio h1{text-shadow:0 4px 0 #c43a6c,0 0 14px rgba(20,24,70,.8)} body[data-cenario=skate] #dupla,body[data-cenario=skate] #duplaPronto,body[data-cenario=skate] #duplaFim{background:#1d2a5e}
 @media (orientation:landscape) and (max-height:500px){#cenarios button{padding:6px;font-size:14px}}
 /* jogar na TV */
 #tvLetras,.letras{font:inherit;font-size:44px;font-weight:900;letter-spacing:.3em;text-align:center;text-transform:uppercase;width:min(320px,86vw);padding:10px 0 10px .3em;border-radius:18px;border:0;margin:10px 0;color:#14233f}
@@ -103,7 +105,7 @@ body[data-cenario=neve] #hud,body[data-cenario=neve] #contagem{text-shadow:0 2px
 <div id="inicio" class="tela on">
   <h1>Slide</h1>
   <p><b>Incline</b>, <b>pule</b> o tronco, <b>agache</b> no galho e <b>voe</b> na rampa! Atrapalhou? <b>Jogue <span id="coisa">um tomate</span>!</b></p>
-  <div id="cenarios" role="group" aria-label="Cenário"><button type="button" class="sec" data-cenario="sitio" aria-pressed="true">🌱 Papelão na grama</button><button type="button" class="sec" data-cenario="neve" aria-pressed="false">⛷️ Esqui na neve</button></div>
+  <div id="cenarios" role="group" aria-label="Cenário"><button type="button" class="sec" data-cenario="sitio" aria-pressed="true">🌱 Papelão na grama</button><button type="button" class="sec" data-cenario="neve" aria-pressed="false">⛷️ Esqui na neve</button><button type="button" class="sec" data-cenario="skate" aria-pressed="false">🛹 Skate na ladeira</button></div>
   <p id="recordes" class="ok" aria-label="Recordes" hidden></p>
   <button id="btCorpo" type="button">🤸 Descer com o corpo</button>
   <button id="btDedo" type="button" class="sec">👆 Descer com o dedo</button>
@@ -177,7 +179,7 @@ body[data-cenario=neve] #hud,body[data-cenario=neve] #contagem{text-shadow:0 2px
   <p>Deixe o celular apoiado e olhe para a TV. Quando ela te vir, começa sozinho. Para jogar de novo, levante um braço.</p>
   <button id="btComecarTV" type="button">▶ Começar</button>
   <p id="controleAviso" role="status"></p>
-  <div id="cenariosTV" role="group" aria-label="Cenário"><button type="button" class="sec" data-cenario="sitio">🌱 Papelão na grama</button><button type="button" class="sec" data-cenario="neve">⛷️ Esqui na neve</button></div>
+  <div id="cenariosTV" role="group" aria-label="Cenário"><button type="button" class="sec" data-cenario="sitio">🌱 Papelão na grama</button><button type="button" class="sec" data-cenario="neve">⛷️ Esqui na neve</button><button type="button" class="sec" data-cenario="skate">🛹 Skate na ladeira</button></div>
   <button id="btSairTV" type="button" class="peq sec">✕ Sair</button>
 </div>
 

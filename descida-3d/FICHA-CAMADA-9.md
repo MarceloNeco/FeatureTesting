@@ -42,6 +42,7 @@ A imagem parada usa cerca de 1,2 milhão de faces e luz calculada com calma. No 
 O desenho, as cores e a arrumação da rua são os da imagem; o que se perde é maciez de luz e detalhe visto de muito perto.
 
 ## Desempenho
+Os sons de todos os cenários juntos passam a caber em 700 KB (eram 600): entraram a roda no asfalto e o balão d'água (CA-59).
 Mesma conta de quadro da neve: repetidos num desenho só (casas, bandeirinhas, postes, meio-fio), o resto no panorama. Aparelho lento desliga sombra e tratamento da imagem.
 
 ## Fora desta versão
