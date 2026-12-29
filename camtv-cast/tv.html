@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>SolverONE · receptor de transmissão (teste)</title>
+<style>
+html,body{margin:0;height:100%;background:#0b1026;color:#fff;font-family:sans-serif;overflow:hidden}
+h1{position:absolute;left:4%;top:4%;margin:0;font-size:5vh}
+#estado{position:absolute;left:4%;top:13%;font-size:3.5vh;color:#cfd6ff}
+#numeros{position:absolute;right:4%;top:4%;font-size:3.5vh;text-align:right;color:#7dffb0;line-height:1.5}
+#pista{position:absolute;left:8%;right:8%;top:62%;height:1vh;background:rgba(255,255,255,.2)}
+#boneco{position:absolute;top:50%;left:50%;width:14vh;height:14vh;margin:-7vh 0 0 -7vh;border-radius:50%;background:#ffb300}
+#gesto{position:absolute;left:0;right:0;top:28%;text-align:center;font-size:9vh;font-weight:bold;color:#ffb300}
+</style>
+<!-- A Google exige que esta biblioteca venha do site dela. -->
+<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+</head>
+<body>
+<h1>SolverONE · teste de transmissão</h1>
+<div id="estado">Esperando o celular…</div>
+<div id="numeros"></div>
+<div id="gesto"></div>
+<div id="pista"></div>
+<div id="boneco"></div>
+<script>
+/* Roda dentro do Chromecast. Escrito sem recursos novos de JavaScript. Não recebe imagem: só números. */
+var CANAL = 'urn:x-cast:br.com.solverone.camtv';
+var $ = function (id) { return document.getElementById(id); };
+var alvo = 0, x = 0, pulo = false, agacho = false, braco = false;
+var recebidas = 0, ultimaMsg = 0, intervalos = [], quadros = 0, tQuadros = 0, qps = 0, mps = 0, tAnt = 0;
+function recebeu(d) {
+  var agora = Date.now();
+  if (ultimaMsg) { intervalos.push(agora - ultimaMsg); if (intervalos.length > 60) intervalos.shift(); }
+  ultimaMsg = agora; recebidas++;
+  if (typeof d.d === 'number') alvo = Math.max(-1, Math.min(1, d.d));
+  pulo = !!d.p; agacho = !!d.a; braco = !!d.b;
+  $('estado').textContent = 'Celular conectado ✅';
+}
+function quadro(t) {
+  var dt = tAnt ? Math.min(0.1, (t - tAnt) / 1000) : 0.016; tAnt = t;
+  x += (alvo - x) * (1 - Math.exp(-dt / 0.06));
+  var b = $('boneco').style;
+  b.left = (50 + x * 40) + '%';
+  b.top = (pulo ? 38 : 50) + '%';
+  b.transform = agacho ? 'scale(1.2,0.55)' : 'none';
+  b.background = braco ? '#ff5a5a' : '#ffb300';
+  $('gesto').textContent = pulo ? '⬆ PULO' : agacho ? '⬇ AGACHOU' : braco ? '✋ BRAÇO' : '';
+  quadros++;
+  if (t - tQuadros >= 1000) {
+    qps = Math.round(quadros * 1000 / (t - tQuadros)); quadros = 0; tQuadros = t;
+    var soma = 0, maior = 0, i; for (i = 0; i < intervalos.length; i++) { soma += intervalos[i]; if (intervalos[i] > maior) maior = intervalos[i]; }
+    mps = intervalos.length ? Math.round(1000 / (soma / intervalos.length)) : 0;
+    $('numeros').innerHTML = 'TV: ' + qps + ' quadros/s<br>mensagens: ' + mps + '/s<br>maior espera: ' + maior + ' ms<br>recebidas: ' + recebidas;
+    if (ultimaMsg && Date.now() - ultimaMsg > 3000) $('estado').textContent = 'Sem notícia do celular há ' + Math.round((Date.now() - ultimaMsg) / 1000) + ' s';
+  }
+  requestAnimationFrame(quadro);
+}
+requestAnimationFrame(quadro);
+if (window.cast && cast.framework && cast.framework.CastReceiverContext) {
+  var ctx = cast.framework.CastReceiverContext.getInstance();
+  var op = new cast.framework.CastReceiverOptions();
+  op.disableIdleTimeout = true;              // não há vídeo tocando: sem isto o Chromecast fecha a página sozinho
+  op.customNamespaces = {}; op.customNamespaces[CANAL] = cast.framework.system.MessageType.JSON;
+  ctx.addCustomMessageListener(CANAL, function (ev) {
+    var d = ev.data || {};
+    if (d.eco) { ctx.sendCustomMessage(CANAL, ev.senderId, { eco: d.eco, qps: qps, mps: mps }); return; }   // ida e volta, para o celular medir o atraso
+    recebeu(d);
+  });
+  ctx.start(op);
+} else {
+  $('estado').textContent = 'Esta página é o lado da TV. Ela só funciona aberta pelo Chromecast.';
+}
+</script>
+</body>
+</html>

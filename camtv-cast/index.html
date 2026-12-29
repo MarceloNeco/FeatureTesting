@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="robots" content="noindex">
+<title>Transmitir para a TV · teste</title>
+<style>
+body{margin:0;padding:16px;background:#0b1026;color:#fff;font:17px/1.45 system-ui,sans-serif;touch-action:manipulation}
+h1{font-size:24px;margin:0 0 6px} p{color:#cfd6ff;margin:8px 0}
+input[type=text]{width:100%;box-sizing:border-box;padding:12px;font-size:20px;border-radius:10px;border:0;text-transform:uppercase}
+button{padding:14px 18px;font-size:18px;border:0;border-radius:12px;background:#ffb300;color:#0b1026;font-weight:700;margin:6px 6px 6px 0}
+#botao{display:flex;align-items:center;gap:14px;margin:14px 0;padding:12px;border-radius:12px;background:#1b2a6b}
+google-cast-launcher{width:54px;height:54px;--disconnected-color:#fff;--connected-color:#7dffb0;cursor:pointer}
+#controle{display:none} #controle.on{display:block}
+#barra{height:90px;border-radius:14px;background:#1b2a6b;position:relative;margin:10px 0;touch-action:none}
+#pino{position:absolute;top:15px;left:50%;width:60px;height:60px;margin-left:-30px;border-radius:50%;background:#ffb300}
+#estado{font-weight:700;color:#7dffb0} #erro{color:#ff9d9d}
+table{border-collapse:collapse;margin:8px 0} td{padding:4px 12px 4px 0}
+textarea{width:100%;box-sizing:border-box;height:90px;border-radius:10px;border:0;padding:8px;font:13px monospace}
+small{color:#9aa5dc}
+</style>
+</head>
+<body>
+<h1>📺 Transmitir para a TV</h1>
+<p>Teste do botão "transmitir" (Chromecast). Aqui o celular manda só números; a TV desenha.</p>
+
+<p><b>1.</b> Código do aplicativo, que a Google te dá no cadastro (8 letras e números, não é segredo):</p>
+<input type="text" id="app" maxlength="8" placeholder="ex.: A1B2C3D4" autocomplete="off">
+<button id="guardar">Guardar</button>
+
+<div id="passo2" style="display:none">
+  <p><b>2.</b> Toque no ícone e escolha o Chromecast:</p>
+  <div id="botao"><google-cast-launcher id="lancador"></google-cast-launcher><span id="estado">Desconectado</span></div>
+</div>
+<p id="erro"></p>
+
+<div id="controle">
+  <p><b>3.</b> Arraste a bolinha e veja a bolinha da TV acompanhar:</p>
+  <div id="barra"><div id="pino"></div></div>
+  <button id="bPulo">⬆ Pulo</button><button id="bAgacho">⬇ Agacho</button><button id="bBraco">✋ Braço</button>
+  <p><b>4.</b> <button id="medir">Medir por 10 segundos</button></p>
+  <table id="tabela"></table>
+  <textarea id="rel" readonly placeholder="O relatório aparece aqui"></textarea>
+  <button id="copiar">Copiar o relatório</button>
+</div>
+<p><small>Versão <span id="versao"></span> · página de teste do motor de câmera. Nenhuma imagem sai do celular.</small></p>
+
+<script>
+var VERSAO = '0.1.0', CANAL = 'urn:x-cast:br.com.solverone.camtv', CHAVE = 'camtv-cast-app';
+var $ = function (id) { return document.getElementById(id); };
+$('versao').textContent = VERSAO;
+var sessao = null, cmd = { d: 0, p: 0, a: 0, b: 0 }, laco = null, enviadas = 0, falhas = 0, ecos = {}, voltas = [], tv = {};
+try { $('app').value = localStorage.getItem(CHAVE) || ''; } catch (e) {}
+
+function ligarCast() {
+  var id = $('app').value.trim().toUpperCase();
+  if (!/^[A-Z0-9]{8}$/.test(id)) { $('erro').textContent = 'O código tem 8 letras e números.'; return; }
+  if (!window.cast || !cast.framework) { $('erro').textContent = 'O navegador não carregou o "transmitir". Use o Chrome no Android ou no computador.'; return; }
+  $('erro').textContent = '';
+  try { localStorage.setItem(CHAVE, id); } catch (e) {}
+  var ctx = cast.framework.CastContext.getInstance();
+  ctx.setOptions({ receiverApplicationId: id, autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED });
+  ctx.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, function (ev) {
+    var S = cast.framework.SessionState;
+    if (ev.sessionState === S.SESSION_STARTED || ev.sessionState === S.SESSION_RESUMED) conectou(ctx.getCurrentSession());
+    else if (ev.sessionState === S.SESSION_ENDED) desconectou();
+    else if (ev.sessionState === S.SESSION_START_FAILED) $('erro').textContent = 'Não abriu na TV (' + (ev.errorCode || 'sem código') + '). Confira o código, se o Chromecast foi cadastrado como aparelho de teste e se foi religado depois.';
+  });
+  $('passo2').style.display = 'block';
+}
+function conectou(s) {
+  sessao = s; $('estado').textContent = 'Conectado em ' + s.getCastDevice().friendlyName + ' ✅'; $('controle').className = 'on';
+  s.addMessageListener(CANAL, function (ns, texto) {
+    var m; try { m = JSON.parse(texto); } catch (e) { return; }
+    if (m.eco && ecos[m.eco]) { voltas.push(performance.now() - ecos[m.eco]); delete ecos[m.eco]; tv = { qps: m.qps, mps: m.mps }; }
+  });
+  var n = 0;
+  laco = setInterval(function () {            // 20 vezes por segundo, como a leitura do corpo
+    enviar(cmd);
+    if (++n % 10 === 0) { var id = String(n); ecos[id] = performance.now(); enviar({ eco: id }); }
+  }, 50);
+  if ('wakeLock' in navigator) navigator.wakeLock.request('screen').catch(function () {});
+}
+function desconectou() { sessao = null; clearInterval(laco); $('estado').textContent = 'Desconectado'; $('controle').className = ''; }
+function enviar(o) { if (!sessao) return; enviadas++; sessao.sendMessage(CANAL, o).catch(function () { falhas++; }); }
+
+window['__onGCastApiAvailable'] = function (ok) { if (ok && $('app').value) ligarCast(); };
+$('guardar').onclick = ligarCast;
+
+var barra = $('barra');
+function mover(ev) { var r = barra.getBoundingClientRect(); cmd.d = Math.max(-1, Math.min(1, ((ev.clientX - r.left) / r.width) * 2 - 1)); $('pino').style.left = (50 + cmd.d * 42) + '%'; }
+barra.addEventListener('pointerdown', mover); barra.addEventListener('pointermove', function (ev) { if (ev.buttons || ev.pointerType === 'touch') mover(ev); });
+function pulso(id, campo) { $(id).onpointerdown = function () { cmd[campo] = 1; setTimeout(function () { cmd[campo] = 0; }, 600); }; }
+pulso('bPulo', 'p'); pulso('bAgacho', 'a'); pulso('bBraco', 'b');
+
+$('medir').onclick = function () {
+  voltas = []; enviadas = 0; falhas = 0; $('medir').disabled = true; $('medir').textContent = 'Medindo…';
+  setTimeout(function () {
+    var o = voltas.slice().sort(function (a, b) { return a - b; });
+    var rel = { versao: VERSAO, quando: new Date().toISOString(), aparelho: navigator.userAgent, tv: sessao ? sessao.getCastDevice().friendlyName.length + ' letras no nome' : null,
+      enviadas: enviadas, falhas: falhas, idaEVoltaMs: o.length ? { mediana: Math.round(o[Math.floor(o.length / 2)]), pior: Math.round(o[o.length - 1]), medidas: o.length } : null,
+      tvQuadrosPorSegundo: tv.qps == null ? null : tv.qps, tvMensagensPorSegundo: tv.mps == null ? null : tv.mps };
+    var linhas = [['Atraso de ida e volta', rel.idaEVoltaMs ? rel.idaEVoltaMs.mediana + ' ms (pior ' + rel.idaEVoltaMs.pior + ')' : 'sem resposta'], ['Quadros por segundo na TV', rel.tvQuadrosPorSegundo], ['Mensagens por segundo na TV', rel.tvMensagensPorSegundo], ['Enviadas / falhas', enviadas + ' / ' + falhas]];
+    $('tabela').innerHTML = ''; for (var i = 0; i < linhas.length; i++) { var tr = $('tabela').insertRow(); tr.insertCell().textContent = linhas[i][0]; tr.insertCell().textContent = linhas[i][1]; }
+    $('rel').value = JSON.stringify(rel); $('medir').disabled = false; $('medir').textContent = 'Medir por 10 segundos';
+  }, 10000);
+};
+$('copiar').onclick = function () { var t = $('rel'); if (navigator.clipboard) navigator.clipboard.writeText(t.value); else { t.select(); document.execCommand('copy'); } $('copiar').textContent = '✅ Copiado'; };
+</script>
+<!-- A Google exige que esta biblioteca venha do site dela. -->
+<script src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1"></script>
+</body>
+</html>
