@@ -1,7 +1,7 @@
 /* O que se mexe no sítio sem ser obstáculo: garças, passarinhos da cerca, borboletas, pipas, balão e pétalas. Ficha: FICHA-CAMADA-3B.md (RN-27).
    Tudo é calculado do tempo ou da distância, sem guardar estado, e cada bando é um desenho só. */
 const TAU = Math.PI * 2, BANDO = 5, ENTRE = 62;                            // passarinhos por pouso, metros entre um pouso e outro
-export function fazerVida({ THREE, scene, ladeira, altura, sorteio, cai, sitio }) {
+export function fazerVida({ THREE, scene, ladeira, altura, sorteio, cai, sitio, pouso = 0.98 }) {   // pouso: a altura de onde os passarinhos pousam (cerca ou meio-fio)
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), p = new THREE.Vector3(), e3 = new THREE.Vector3(), cor = new THREE.Color(), uT = { value: 0 };
   const geometria = (pos, cores, idx) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cores, 3)); if (idx) g.setIndex(idx); g.computeVertexNormals(); return g; };
   /** Corpo em gomos (z para a frente é -z), bico, rabo e duas asas. A asa é o que passa de "ombro" para o lado. */
@@ -55,7 +55,7 @@ export function fazerVida({ THREE, scene, ladeira, altura, sorteio, cai, sitio }
   function revoada(k, em, larg = 10) {
     const r = [], l = lado(k), beira = l * (larg / 2 + 1.62);
     for (let j = 0; j < BANDO; j++) {
-      const s = metros(k) + j * 0.42 + sorteio(k * 9 + j, 33) * 0.2, u = Math.max(0, (17 - em - j * 0.7 - sorteio(k * 9 + j, 34) * 1.5) / 14), pousado = altura(beira, s, larg) + 0.98, abre = Math.min(1, u * 9), y = pousado + u * 1.7 + u * u * 2.1, cruza = Math.max(0, u - 0.75);
+      const s = metros(k) + j * 0.42 + sorteio(k * 9 + j, 33) * 0.2, u = Math.max(0, (17 - em - j * 0.7 - sorteio(k * 9 + j, 34) * 1.5) / 14), pousado = altura(beira, s, larg) + pouso, abre = Math.min(1, u * 9), y = pousado + u * 1.7 + u * u * 2.1, cruza = Math.max(0, u - 0.75);
       r.push({ x: beira + l * u * (0.5 + 0.7 * sorteio(j, 35)) - l * cruza * cruza * 5, y, s: s + u * (15 + 3 * sorteio(j, 36)), voando: u > 0, abre, u, l });
     }
     return r;

@@ -23,8 +23,8 @@ As regras do jogo não mudam: mesma pista, mesmos tamanhos, mesmos pontos, mesmo
 - **CA-137** Dada a pose agachada, então ela fica abaixo do vão do varal.
 - **CA-138** Dado o cenário, então até 40 desenhos e 300 mil triângulos por quadro, e a pasta pesa menos de 1.900 KB, sem contar a música (a menina pintada, com relevo, pesa o mesmo que a da neve).
 - **CA-139** Dado o skate escolhido, então nada do sítio nem da neve é baixado, e o contrário também.
-- **CA-140** Dado o arremesso, então sai balão d'água e o botão mostra 🎈; quem leva na dupla bambeia e segue.
-- **CA-141** Dada a TV de 2021 (Chromium 79), então o cenário abre e desenha.
+- **CA-140** Dado o arremesso, então sai balão d'água e o botão mostra 🎈; quem leva na dupla bambeia e segue. O bambear não tem teste (é só desenho); o resto tem.
+- **CA-141** Dada a TV de 2021 (Chromium 79), então o cenário abre e desenha. Sem teste automático (o Chromium 79 não entra na bateria): conferido à mão em 29/12/2026 num Chromium 79, com e sem WebGL 2; o teste CA-91 confere a escrita dos arquivos e o CA-158 roda o skate sem WebGL 2.
 - **CA-142** Dado o fim da partida, então o recorde do skate não mexe nos outros dois.
 
 ## O que na imagem é do Blender e fica mais simples no jogo
