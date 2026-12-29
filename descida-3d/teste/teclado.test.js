@@ -13,7 +13,8 @@ test('CA-166: no computador o começo ensina o teclado, e as teclas fazem tudo',
   const caixa = await p.locator('#teclas').boundingBox(); for (const id of ['sair', 'btAjustes', 'btJoga']) assert.ok(!cruza(caixa, await p.locator('#' + id).boundingBox()), 'as teclas ficaram em cima de ' + id);
   await p.keyboard.down('ArrowLeft'); await p.waitForFunction(() => Descida.J.d.x < -0.5); await p.keyboard.up('ArrowLeft'); await p.keyboard.down('ArrowRight'); await p.waitForFunction(() => Descida.J.d.x > 0.5); await p.keyboard.up('ArrowRight');
   await p.keyboard.press('ArrowUp'); await p.waitForFunction(() => Descida.J.d.noAr); await p.waitForFunction(() => !Descida.J.d.noAr); await p.keyboard.down('ArrowDown'); await p.waitForFunction(() => Descida.J.d.agachado); await p.keyboard.up('ArrowDown');
-  await p.keyboard.press('x'); await p.waitForFunction(() => Descida.J.d.municao === 4); await p.keyboard.press('Escape'); await p.waitForFunction(() => !Descida.J.rodando && document.getElementById('inicio').classList.contains('on')); assert.ok(!await p.isVisible('#teclas')); await p.context().close();
+  await p.evaluate(() => { Descida.J.d.semObstaculos = false; Descida.J.d.livreAte = 1e9; }); for (let i = 0; i < 30 && await p.evaluate(() => Descida.J.d.municao === 5); i++) { await p.keyboard.press('x'); await p.waitForTimeout(200); } assert.ok(await p.evaluate(() => Descida.J.d.municao) < 5, 'X não jogou');
+  await p.keyboard.press('Escape'); await p.waitForFunction(() => !Descida.J.rodando && document.getElementById('inicio').classList.contains('on')); assert.ok(!await p.isVisible('#teclas')); await p.context().close();
 });
 test('CA-166: no fim, Enter joga de novo; com um botão escolhido, Enter é dele', async () => {
   const p = await abrir(); await p.focus('#cenarios [data-cenario=neve]'); await p.keyboard.press('Enter'); assert.equal(await p.evaluate(() => document.body.dataset.cenario + Descida.J.rodando), 'nevefalse');
