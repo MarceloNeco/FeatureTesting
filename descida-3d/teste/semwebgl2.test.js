@@ -19,5 +19,5 @@ test('CA-159: a cópia sem WebGL 2 é o three r158 e serve no Chromium 79', () =
   for (const f of ['libs/three.module.js', 'libs/three-addons/controls/OrbitControls.js', 'modulos/cena3d/index.js', 'modulos/nucleo/index.js', 'motor.js']) assert.doesNotMatch(ler(f), /[\w)\]]\?\.[a-zA-Z_$([]|\w\s*\?\?\s*\w|static\{|\|\|=/, f);
 });
 test('CA-160: a TV sem 3D nenhum avisa na tela das letras', async () => {
-  const p = await abre('?tv', ['webgl2', 'webgl', 'experimental-webgl']); await p.waitForFunction(() => /não (consegue|desenha)/i.test(document.getElementById('salaTexto').textContent)); await p.context().close();
+  const p = await abre('?tv=sim', ['webgl2', 'webgl', 'experimental-webgl']); await p.waitForFunction(() => /não (consegue|desenha)/i.test(document.getElementById('salaTexto').textContent)); await p.context().close();
 });

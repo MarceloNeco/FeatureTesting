@@ -52,8 +52,10 @@ function escolher(qual) {
 // ---------- a descida ----------
 const J = { rodando: false, modo: 'dedo', d: null, dir: 0, dedo: 0, teclas: { ArrowLeft: false, ArrowRight: false, ArrowDown: false }, ponteiro: null, puloAte: 0, agachaAte: 0, joga: false, ajustando: false, medindo: false, contagem: 0, tempo: 0, semValido: 0, quadrosJogo: 0, colar: 0, ultimaEstrela: -9, canto: 3, semente: 1, ant: 0, olhou: 0, vez: 0 };
 const M = medidor(), CONTAGEM = 3, TECNICO = new URLSearchParams(location.search).has('medir');   // números na tela só com ?medir no endereço
-const TV_MESMO = /Web0S|SMART-?TV|SmartTV|Tizen.*TV|Android ?TV|Google ?TV|BRAVIA|\bAFT[A-Z0-9]+/i.test(navigator.userAgent);                // esta página é a TV: desenha com os comandos que vêm do celular
-const NA_TV = TV_MESMO || new URLSearchParams(location.search).has('tv');
+// esta página é a TV? (RN-115) Pelo nome do navegador; ou por escolha da pessoa (?tv=sim). O ?tv da estante é só um palpite: não vale em computador, celular nem tablet.
+const TV_MESMO = /Web0S|webOS|SMART-?TV|SmartTV|Tizen.*TV|Android ?TV|Google ?TV|BRAVIA|NetCast|HbbTV|VIDAA|Viera|Roku|CrKey|AppleTV|\bAFT[A-Z0-9]+/i.test(navigator.userAgent);
+const PEDIU_TV = new URLSearchParams(location.search).get('tv'), CONHECIDO = navigator.maxTouchPoints > 0 || /Windows NT|Macintosh|X11|CrOS|Mobile|iPhone|iPad/i.test(navigator.userAgent);
+const NA_TV = TV_MESMO || PEDIU_TV === 'sim' || (PEDIU_TV !== null && !CONHECIDO);
 // no computador o jogo fala do teclado, não do dedo (RN-114)
 const TECLADO = !NA_TV && matchMedia('(hover: hover) and (pointer: fine)').matches, COM_A_MAO = TECLADO ? 'com o teclado' : 'com o dedo';
 let nivelBom = Math.min(4, +new URLSearchParams(location.search).get('nivel') || nitidezGuardada() || (NA_TV ? 3 : 1));                                                         // o que este aparelho aguentou na última partida
@@ -293,7 +295,7 @@ $('creditos').textContent = 'Músicas: ' + [...new Set(MUSICAS.map((m) => m.auto
 for (const b of document.querySelectorAll('#cenarios button')) b.onclick = () => { escolher(b.dataset.cenario); guardar(GUARDA_CENARIO, cenario); };
 escolher(ler(GUARDA_CENARIO));
 
-// ---------- jogar na TV: esta página é a TV (?tv) ----------
+// ---------- jogar na TV: esta página é a TV ----------
 let abrindo = false;
 function estadoTV() { return J.rodando || abrindo ? 'jogo' : $('fim').classList.contains('on') ? 'fim' : 'sala'; }
 if (NA_TV) {
@@ -309,7 +311,7 @@ if (NA_TV) {
 function largarTV() { if (cel) { cel.sair(); cel = null; } }
 const erroTV = (t) => { $('tvErro').textContent = t; $('btLigarTV').disabled = false; };
 $('btTV').onclick = () => { $('tvErro').textContent = ''; escrever('posAviso', ''); $('tvLetras').value = ''; mostrar('ligarTV'); $('tvLetras').focus(); };
-$('btSouTV').onclick = () => { location.search = '?tv'; };
+$('btSouTV').onclick = () => { location.search = '?tv=sim'; };
 $('btSemTV').onclick = () => { location.href = location.pathname; };       // abriu a tela das letras sem ser TV (RN-115)
 $('btVoltarTV').onclick = () => { largarTV(); $('btLigarTV').disabled = false; mostrar('inicio'); };
 $('tvLetras').onkeydown = (ev) => { if (ev.key === 'Enter') $('btLigarTV').click(); };

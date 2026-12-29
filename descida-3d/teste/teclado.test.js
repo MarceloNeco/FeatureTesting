@@ -28,8 +28,15 @@ test('CA-167: no celular nada fala de teclado', async () => {
   assert.ok(!await p.isVisible('#teclas')); assert.match(await p.textContent('#aviso'), /TOQUE NO/); await p.context().close();
 });
 test('CA-168: a tela das letras no computador tem saída; na TV de verdade, não', async () => {
-  const p = await abrir('?tv&nivel=4'); const r = await p.locator('#btSemTV').boundingBox(); assert.ok(r && r.y >= 0 && r.y + r.height <= 640, JSON.stringify(r)); for (const id of ['salaCodigo', 'salaTexto', 'salaEndereco']) assert.ok(!cruza(r, await p.locator('#' + id).boundingBox()), id);
+  const p = await abrir('?tv=sim&nivel=4'); const r = await p.locator('#btSemTV').boundingBox(); assert.ok(r && r.y >= 0 && r.y + r.height <= 640, JSON.stringify(r)); for (const id of ['salaCodigo', 'salaTexto', 'salaEndereco']) assert.ok(!cruza(r, await p.locator('#' + id).boundingBox()), id);
   await p.click('#btSemTV'); await p.waitForFunction(() => window.Descida && document.getElementById('inicio').classList.contains('on')); assert.ok(!/[?&]tv/.test(p.url())); await p.context().close();
   const t = await abrir('?nivel=4', { userAgent: 'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.79 Safari/537.36 WebAppManager' }); assert.ok(await t.isVisible('#salaCodigo')); assert.ok(!await t.isVisible('#btSemTV')); await t.context().close();
+});
+test('CA-169: ?tv vindo da estante só mostra as letras numa TV', async () => {
+  const PC = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36', casos = [
+    [PC, {}, 0], ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', {}, 0], ['Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36', {}, 0],
+    ['Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36', { hasTouch: true, isMobile: true }, 0], ['Mozilla/5.0 (Linux; Android 11; KFTRWI) AppleWebKit/537.36 (KHTML, like Gecko) Silk/100.0 Safari/537.36', { hasTouch: true }, 0],
+    ['Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.79 Safari/537.36 WebAppManager', {}, 1], ['Mozilla/5.0 (Linux; Android 9; AFTMM) AppleWebKit/537.36 (KHTML, like Gecko) Silk/100.0 Safari/537.36', {}, 1], ['Mozilla/5.0 (Linux; Caixinha) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0 Safari/537.36', {}, 1]];
+  for (const busca of ['?tv', '?tv=auto']) for (const [userAgent, o, letras] of casos) { const p = await abrir(busca, { userAgent, ...o }); assert.deepEqual(await p.evaluate(() => document.querySelector('.tela.on').id), letras ? 'sala' : 'inicio', busca + ' ' + userAgent); await p.context().close(); }
 });
 test('nenhum erro de página no computador', () => assert.deepEqual(ERROS, []));

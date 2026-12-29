@@ -21,7 +21,7 @@ async function abre(C, quem, busca, viewport) {
   const c = await b.newContext({ viewport, permissions: ['camera'] }), p = await c.newPage(); p.setDefaultTimeout(20000); p.erros = []; p.on('pageerror', (e) => p.erros.push(String(e)));
   await p.routeWebSocket(/.*/, C.para(quem)); await p.goto(url + busca); return p;
 }
-const tv = async (C, busca = '?tv&nivel=4', viewport = { width: 960, height: 540 }) => { const p = await abre(C, 'tv', busca, viewport); await p.waitForFunction(() => /^[A-Z]{4}$/.test(document.getElementById('salaCodigo').textContent)); return p; };
+const tv = async (C, busca = '?tv=sim&nivel=4', viewport = { width: 960, height: 540 }) => { const p = await abre(C, 'tv', busca, viewport); await p.waitForFunction(() => /^[A-Z]{4}$/.test(document.getElementById('salaCodigo').textContent)); return p; };
 const codigoDe = (p) => p.textContent('#salaCodigo');
 async function digita(p, codigo) { await p.click('#btTV'); await p.fill('#tvLetras', codigo.toLowerCase()); await p.click('#btLigarTV'); }
 // uma pessoa feita de números: inclina, pula, agacha e levanta o braço
@@ -91,7 +91,7 @@ test('CA-91: nada no caminho da TV é novo demais para o Chromium 79, e o motor 
   for (const f of ['libs/three.core.js', 'libs/three.module.js', 'modulos/cena3d/index.js', 'modulos/nucleo/index.js', 'motor.js']) assert.doesNotMatch(ler('tv2021/' + f), /[\w)\]]\?\.[a-zA-Z_$([]|\w\s*\?\?\s*\w|static\{|\|\|=/, f);
 });
 test('RN-50: na TV as letras e o aviso cabem na tela, em 1080p e 720p', async () => {
-  for (const viewport of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }]) { const C = correio(), t = await tv(C, '?tv&nivel=4', viewport); for (const id of ['salaCodigo', 'salaTexto', 'salaEndereco']) { const r = await t.locator('#' + id).boundingBox(); assert.ok(r && r.y >= 0 && r.y + r.height <= viewport.height && r.x >= 0 && r.x + r.width <= viewport.width, id + JSON.stringify(r)); if (id === 'salaCodigo') assert.ok(r.height > viewport.height * 0.18); } await t.context().close(); }
+  for (const viewport of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }]) { const C = correio(), t = await tv(C, '?tv=sim&nivel=4', viewport); for (const id of ['salaCodigo', 'salaTexto', 'salaEndereco']) { const r = await t.locator('#' + id).boundingBox(); assert.ok(r && r.y >= 0 && r.y + r.height <= viewport.height && r.x >= 0 && r.x + r.width <= viewport.width, id + JSON.stringify(r)); if (id === 'salaCodigo') assert.ok(r.height > viewport.height * 0.18); } await t.context().close(); }
 });
 const fecha = async (...ps) => { for (const p of ps) await p.context().close(); };
 test('CA-90: câmera travada ou celular em segundo plano também pausa, e volta sozinha', async () => {
