@@ -160,6 +160,19 @@
     "revoada.mp3"
    ],
    "volume": 0.5
+  },
+  "asfalto": {
+   "arquivos": [
+    "asfalto.wav"
+   ],
+   "volume": 0.5,
+   "laco": true
+  },
+  "agua": {
+   "arquivos": [
+    "agua.mp3"
+   ],
+   "volume": 0.9
   }
  }
 }

@@ -76,6 +76,13 @@ def gelo():
     y = junta(0.8, (0, pancada(0.3, 260, 120, 0.05), 0.7), (0, raspa(0.3, 1800, 9000, 0.002, 0.04), 0.4))
     for _ in range(16): em = R.uniform(0, 0.4); f = R.uniform(1900, 5200); q = tempo(0.22); y = y + junta(0.8, (em, np.sin(TAU * f * q) * np.exp(-q / 0.035), R.uniform(0.1, 0.32) * (1 - em)))
     return sala(y, 0.25)
+def asfalto():
+    n = int(2.0 * SR); t = np.arange(n) / n; gira = 1 + 0.2 * np.sin(TAU * 3 * t) + 0.1 * np.sin(TAU * 7 * t + 1); grao = np.maximum(ruido(n, faixa(30, 220)), 0) ** 1.2   # roda de skate: ronco grave, chiado e os estalinhos do asfalto
+    return 0.9 * ruido(n, faixa(110, 520, 0.6)) * gira + 0.4 * ruido(n, faixa(900, 3200, 0.4)) * (0.5 + 0.9 * grao) * gira + 0.12 * ruido(n, faixa(4000, 9000, 0.3)) * grao
+def agua():
+    y = junta(0.8, (0, pancada(0.2, 320, 110, 0.03), 0.8), (0, raspa(0.5, 500, 7000, 0.004, 0.09), 0.6), (0.03, raspa(0.6, 1500, 9000, 0.02, 0.14), 0.3))
+    for _ in range(12): em = R.uniform(0.04, 0.45); q = tempo(0.09); y = y + junta(0.8, (em, np.sin(TAU * np.cumsum(R.uniform(500, 900) + 1400 * q / 0.09) / SR) * np.exp(-q / 0.025), R.uniform(0.08, 0.2)))   # pingos
+    return sala(y, 0.12)
 def quebra(): return junta(0.42, (0, pancada(0.25, 210, 85, 0.05), 0.9), (0, raspa(0.3, 350, 3200, 0.003, 0.05), 0.5), (0.03, raspa(0.35, 1400, 7000, 0.01, 0.06), 0.2))
 def estrela(n): return sala(junta(0.7, (0, corda(nota(n), 0.7, 0.9, 0.992), 1), (0.045, corda(nota(n + 7), 0.6, 0.9, 0.99), 0.55), (0, np.sin(TAU * nota(n + 12) * tempo(0.4)) * np.exp(-tempo(0.4) / 0.09), 0.16)), 0.22)
 def toco(f): t = tempo(0.16); return (np.sin(TAU * f * t) + 0.5 * np.sin(TAU * f * 2.71 * t) * np.exp(-t / 0.01)) * np.exp(-t / 0.028) * np.minimum(t / 0.001, 1)
@@ -109,4 +116,5 @@ if __name__ == '__main__':
     som('neve', grava('neve', neve(), 0.6, laco=True), volume=0.5, laco=True); som('gelo', grava('gelo', gelo(), mp3=True), volume=0.9)
     som('joga', grava('joga', joga(), mp3=True), volume=0.7); som('quebra', grava('quebra', quebra(), mp3=True), volume=1)
     som('revoada', grava('revoada', revoada(), mp3=True), volume=0.5)
+    som('asfalto', grava('asfalto', asfalto(), 0.6, laco=True), volume=0.5, laco=True); som('agua', grava('agua', agua(), mp3=True), volume=0.9)
     json.dump({'sons': S}, open(os.path.join(AQUI, 'sons.json'), 'w'), indent=1)

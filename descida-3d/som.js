@@ -27,7 +27,7 @@ function abrirTocador() {
 }
 export const musica = {
   /** Chamar dentro do toque da pessoa: é o que libera o som no celular. */
-  comecar(cenario) { clearInterval(desce); quer = true; if (muda) return; abrirTocador(); const sua = MUSICAS.find((x) => x.nossa === cenario); if (sua) { falhas = 0; fila = fila.filter((x) => x !== sua); por(sua); } else if (agora && !tocador.error) { volume(altura()); toca(); } else { falhas = 0; proxima(); } },
+  comecar(cenario) { clearInterval(desce); quer = true; if (muda) return; abrirTocador(); const sua = MUSICAS.find((x) => x.nossa === cenario); if (sua) { falhas = 0; fila = fila.filter((x) => x !== sua); por(sua); } else if (agora && !agora.nossa && !tocador.error) { volume(altura()); toca(); } else { falhas = 0; proxima(); while (agora.nossa) proxima(); } },   // cenário sem música própria: uma do catálogo, nunca a de outro cenário
   /** Some aos poucos e para. */
   parar() { quer = false; if (!tocador || tocador.paused) return; clearInterval(desce); const v = altura(); let n = 12; desce = setInterval(() => { if (--n > 0) volume(v * n / 12); else { clearInterval(desce); tocador.pause(); } }, 40); },
   outra() { if (tocador && !muda) { falhas = 0; proxima(); } },

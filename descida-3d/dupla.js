@@ -45,7 +45,7 @@ export function criarSala({ codigo, versao, cenario }, aoSaber) {
       if (dele !== null && dele !== m.de) { canal.mandar({ t: 'cheia', de, para: m.de }); return; }
       canal.mandar({ t: 'ola', de, para: m.de, v: versao, s: cenario }); if (dele === null && m.v === versao) ligar(m.de); return;
     }
-    if (!dono && fase === 'procura' && m.para === de) { if (m.t === 'cheia') { fechar(); aoSaber('cheia'); } else if (m.t === 'ola') { if (m.v !== versao) { fechar(); aoSaber('versao'); return; } S.cenario = m.s === 'neve' ? 'neve' : 'sitio'; ligar(m.de); } return; }
+    if (!dono && fase === 'procura' && m.para === de) { if (m.t === 'cheia') { fechar(); aoSaber('cheia'); } else if (m.t === 'ola') { if (m.v !== versao) { fechar(); aoSaber('versao'); return; } S.cenario = m.s === 'neve' || m.s === 'skate' ? m.s : 'sitio'; ligar(m.de); } return; }
     if (m.de !== dele || fase !== 'ligado') return;
     if (m.t === 'tchau') { foi(); return; }
     if (m.t === 'r' && valeR(m)) {

@@ -15,16 +15,16 @@ As regras do jogo não mudam: mesma pista, mesmos tamanhos, mesmos pontos, mesmo
 | RN-92 | Obstáculos: caixotes de feira (cubo, 1,4 m de largura), cone de trânsito (cone, 1,2 m), cavalete de obra (tronco, 0,45 m, de lado a lado), varal de roupa (galho, vão de 1,02 m) e rampa de madeira (2,6 x 3 m, borda a 0,9 m) |
 | RN-93 | O que se joga é balão d'água 🎈. Obstáculo acertado estoura em água; quem leva, na dupla, fica encharcado e o skate bambeia. Nada violento |
 | RN-94 | Rua viva: bandeirinhas ao vento, roupa balançando, pipas, cachorro caramelo na calçada, fusca parado, coqueiros, barcos no mar e nuvens |
-| RN-95 | Música própria do cenário, instrumental e animada, que abre a partida; sons de roda no asfalto, batida na madeira e balão estourando |
+| RN-95 | Sons de roda no asfalto, batida na madeira e balão estourando. A música própria do cenário fica para depois (os créditos não chegam; ver "Fora desta versão"): até lá a partida abre com uma música do catálogo |
 
 ## Critérios de aceite
 - **CA-135** Dado o skate, então cada obstáculo tem o tamanho da regra (o mesmo teste do sítio e da neve).
 - **CA-136** Dada cada pose (reta, curvas, pulo, agachada, levou balão), então as rodas ficam no chão ou no ar junto com ela, os dois pés tocam a prancha e nada fica solto ou atravessado.
 - **CA-137** Dada a pose agachada, então ela fica abaixo do vão do varal.
-- **CA-138** Dado o cenário, então até 40 desenhos e 300 mil triângulos por quadro, e a pasta pesa menos de 1.200 KB, sem contar a música.
+- **CA-138** Dado o cenário, então até 40 desenhos e 300 mil triângulos por quadro, e a pasta pesa menos de 1.900 KB, sem contar a música (a menina pintada, com relevo, pesa o mesmo que a da neve).
 - **CA-139** Dado o skate escolhido, então nada do sítio nem da neve é baixado, e o contrário também.
-- **CA-140** Dado o arremesso, então sai balão d'água e o botão mostra 🎈; quem leva na dupla bambeia e segue.
-- **CA-141** Dada a TV de 2021 (Chromium 79), então o cenário abre e desenha.
+- **CA-140** Dado o arremesso, então sai balão d'água e o botão mostra 🎈; quem leva na dupla bambeia e segue. O bambear não tem teste (é só desenho); o resto tem.
+- **CA-141** Dada a TV de 2021 (Chromium 79), então o cenário abre e desenha. Sem teste automático (o Chromium 79 não entra na bateria): conferido à mão em 29/12/2026 num Chromium 79, com e sem WebGL 2; o teste CA-91 confere a escrita dos arquivos e o CA-158 roda o skate sem WebGL 2.
 - **CA-142** Dado o fim da partida, então o recorde do skate não mexe nos outros dois.
 
 ## O que na imagem é do Blender e fica mais simples no jogo
@@ -42,9 +42,12 @@ A imagem parada usa cerca de 1,2 milhão de faces e luz calculada com calma. No 
 O desenho, as cores e a arrumação da rua são os da imagem; o que se perde é maciez de luz e detalhe visto de muito perto.
 
 ## Desempenho
+Os sons de todos os cenários juntos passam a caber em 700 KB (eram 600): entraram a roda no asfalto e o balão d'água (CA-59).
 Mesma conta de quadro da neve: repetidos num desenho só (casas, bandeirinhas, postes, meio-fio), o resto no panorama. Aparelho lento desliga sombra e tratamento da imagem.
 
 ## Fora desta versão
+- Música própria do skate: a estimativa (894 créditos) passa do que há (790). Decide o dono: agora, com outra música mais curta, ou depois de 25/01/2027.
+- Fusca parado, roupa balançando no varal da calçada e barcos se mexendo no mar: ficam na imagem de fundo, parados.
 Bicicleta (próximo cenário), manobras com pontos, escolher personagem, trânsito andando.
 
 ## Como refazer a imagem
