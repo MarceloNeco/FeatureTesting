@@ -20,7 +20,7 @@ async function abre(C, quem, busca, viewport, antes) {
   const c = await b.newContext({ viewport, permissions: ['camera'] }), p = await c.newPage(); p.setDefaultTimeout(20000); p.erros = []; p.on('pageerror', (e) => p.erros.push(String(e)));
   if (antes) await p.addInitScript(antes); await p.routeWebSocket(/.*/, C.para(quem)); await p.goto(url + busca); return p;
 }
-const tv = async (C, antes) => { const p = await abre(C, 'tv', '?tv&nivel=4', { width: 480, height: 270 }, antes); await p.waitForFunction(() => /^[A-Z]{4}$/.test(document.getElementById('salaCodigo').textContent)); return p; };
+const tv = async (C, antes) => { const p = await abre(C, 'tv', '?tv=sim&nivel=4', { width: 480, height: 270 }, antes); await p.waitForFunction(() => /^[A-Z]{4}$/.test(document.getElementById('salaCodigo').textContent)); return p; };
 const codigoDe = (p) => p.textContent('#salaCodigo');
 async function digita(p, codigo) { await p.click('#btTV'); await p.fill('#tvLetras', codigo.toLowerCase()); await p.click('#btLigarTV'); }
 /** Um celular já com a câmera pronta: o botão não depende do corpo. */
