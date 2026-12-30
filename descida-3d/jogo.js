@@ -7,7 +7,7 @@ import { ladoTV, ladoCelular } from './tv.js';
 import { criarSala, decide } from './dupla.js';
 import { entrarEmDupla, duelar, receberLance } from './duelo.js';
 import { leituraLenta, usarModo, modoAtual, contagem, contar, ficarSoCom, leitoresAbertos, resumoLeitura, zerarLeituras } from './modos.js';
-import { criarMundo, preparar } from './cena.js';
+import { criarMundo, preparar, abertos } from './cena.js';
 import { tresD } from './motor.js';
 import { TEMAS } from './temas.js';
 import { MUSICAS } from './musicas.js';
@@ -73,12 +73,28 @@ async function abrirMundo(modo, vale, partida) {
   const velha = $('mundo'), nova = velha.cloneNode(); velha.replaceWith(nova); nova.classList.add('on'); mostrar('');
   const m = await prazo(criarMundo(nova, qual), (x) => x.destruir());
   try { vale(); } catch (e) { m.destruir(); throw e; }
-  mundo = m; if (modo === 'corpo' && !TV && leituraLenta()) nivelBom = Math.max(nivelBom, 2); m.nitidez(nivelBom); J.semente = Math.floor(Math.random() * 1e9);
+  mundo = m; perdas = consertos = 0; vigiar(nova, m); if (modo === 'corpo' && !TV && leituraLenta()) nivelBom = Math.max(nivelBom, 2); m.nitidez(nivelBom); J.semente = Math.floor(Math.random() * 1e9);
   Object.assign(J, { rodando: true, modo, d: criarDescida(aj, J.semente, partida), contagem: partida ? CONTAGEM : 0, dir: 0, dedo: 0, ponteiro: null, puloAte: 0, agachaAte: 0, joga: false, ajustando: false, medindo: false, tempo: 0, semValido: 0, quadrosJogo: 0, colar: 0, ultimaEstrela: -9, canto: 3, ant: 0, olhou: 0 });
   naDupla = !!sala && partida; ajuste = naDupla ? { ...PADRAO, camera: aj.camera } : aj; $('placarOutro').classList.toggle('on', naDupla); if (naDupla) novaDescida(0);
   if (modo === 'corpo') usarFonte(TV ? TV.fonte : leitorDeCorpo(L.corpo, L.LIM)); zerarComandos(); $('btJoga').classList.toggle('on', partida);
   M.zerar(); zerarLeituras(); $('barra').classList.add('on'); document.body.classList.toggle('descendo', modo === 'dedo' && !naDupla); $('placa').classList.add('on'); $('btAjustes').hidden = naDupla; $('hud').classList.toggle('on', partida);
   saiDoLaco = mundo.aCadaQuadro(quadro);
+}
+/** O navegador pode tirar o desenho em 3D do jogo (pouca memória de vídeo, volta de segundo plano). O jogo percebe, reabre o cenário e continua a mesma descida (RN-144 a 146). */
+let perdas = 0, consertos = 0, arrumando = false;
+function vigiar(tela, m) { tela.addEventListener('webglcontextlost', () => { if (m === mundo && J.rodando && !arrumando) arrumar(); }); }
+async function arrumar() {
+  const fora = document.hidden, vez = J.vez, NAO = 'não está aguentando o desenho do jogo';
+  if (!fora && ++perdas > 2) { if (TV) { porqueTV = 'a TV ' + NAO; falhaTV = 'A TV ' + NAO + '. Levante um braço (ou aperte OK) para tentar de novo'; pararTudo(); escrever('salaTexto', falhaTV); } else pararTudo('Este aparelho ' + NAO + '. Toque para jogar de novo.'); return; }
+  arrumando = true; M.parar(); aviso('Arrumando o desenho…'); if (saiDoLaco) { saiDoLaco(); saiDoLaco = null; } mundo.destruir(); mundo = null;
+  try {
+    await new Promise((r) => setTimeout(r, 300)); if (vez !== J.vez) return;   // o aviso aparece na tela antes de o cenário reabrir; saíram do jogo nesse meio tempo: nada a reabrir
+    const velha = $('mundo'), nova = velha.cloneNode(); velha.replaceWith(nova);
+    const m = await prazo(criarMundo(nova, cenario), (x) => x.destruir());
+    if (vez !== J.vez) { m.destruir(); return; }                              // saíram do jogo enquanto arrumava
+    if (!fora) { nivelBom = Math.min(4, nivelBom + 1); guardar(GUARDA_NITIDEZ, { n: nivelBom, em: Date.now() }); }
+    mundo = m; vigiar(nova, m); m.nitidez(nivelBom); J.ant = 0; M.marcar(); consertos++; saiDoLaco = m.aCadaQuadro(quadro);
+  } catch (e) { if (vez === J.vez) falhou(e, () => {}); } finally { arrumando = false; }
 }
 function fecharMundo() {
   J.vez++; J.rodando = false; J.medindo = false; L.cancelar(); efeitos.chao(null);
@@ -413,4 +429,4 @@ function veredito(saiu) {
 $('btDuplaDeNovo').onclick = () => mostrarPronto();
 addEventListener('pagehide', () => { if (sala) pararTudo(); });
 if (/^[A-Z]{4}$/.test(doLink) && !NA_TV) $('btDupla').click();
-API = window.Descida = { J, L, aj, SEG_MEDIDA: 7, naTela: () => mundo.naTela(), leitoresAbertos, fileira: (i) => fileira(J.d, ajuste, i), desenhos: () => mundo.desenhos(), triangulos: () => mundo.triangulos(), enfeites: () => mundo.enfeites(), nitidez: (n) => mundo.nitidez(n), nivel: () => mundo.nivel, assento: () => mundo.assento(), camadas: (x, dist, seg) => mundo.camadas(x, dist, seg), revoada: (k, em) => mundo.revoada(k, em), som, escuta, usarFonte, pinta: (dt) => mundo.atualizar(J.d, ajuste, J.dir, dt), dupla: () => sala };
+API = window.Descida = { J, L, aj, SEG_MEDIDA: 7, naTela: () => mundo.naTela(), leitoresAbertos, fileira: (i) => fileira(J.d, ajuste, i), desenhos: () => mundo.desenhos(), triangulos: () => mundo.triangulos(), enfeites: () => mundo.enfeites(), nitidez: (n) => mundo.nitidez(n), nivel: () => mundo.nivel, assento: () => mundo.assento(), camadas: (x, dist, seg) => mundo.camadas(x, dist, seg), abertos, desenho: () => ({ perdas, consertos, arrumando }), revoada: (k, em) => mundo.revoada(k, em), som, escuta, usarFonte, pinta: (dt) => mundo.atualizar(J.d, ajuste, J.dir, dt), dupla: () => sala };

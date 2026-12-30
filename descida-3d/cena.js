@@ -31,12 +31,20 @@ varying float vNuvem;
 float nuvem(float x, float s){ return smoothstep(.15, .95, sin(x * .055 + s * .021 + uTempo * .11) + .6 * sin(s * .048 - x * .03 - uTempo * .07)); }
 float altura(float x, float s){ float a = abs(x) - uLarg * .5 - 1.3; return a <= 0. ? 0. : smoothstep(0., 1., a / 9.) * (1.3 + .9 * sin(s * ${TAU / 48} + (x > 0. ? 2. : 0.)) + .5 * sin(s * ${TAU / 24} + x * .3)) + a * .05; }`;
 
+// O desenho em 3D nunca é desligado no meio de um quadro: o motor ainda desenharia uma vez em cima dele (a tela verde da TV, FICHA-CAMADA-13.md, RN-142 e 143).
+const adiados = []; let ligados = 0;
+function desligarOsFechados() { while (adiados.length) adiados.shift()(); }
+/** Quantos desenhos em 3D estão ligados agora. */
+export const abertos = () => ligados;
+
 /** Baixa tudo o que o cenário precisa. Chamado já na entrada, para a partida abrir na hora. */
 export async function preparar(qual = 'sitio') { const cena3d = await abrirCena3d(); return baixar(cena3d.THREE, qual); }
 
 export async function criarMundo(tela, qual = 'sitio') {
   const tema = TEMAS[qual], cena3d = await abrirCena3d(), [G, grama, mata, morros, nuvens, corMenina, relevoMenina] = await baixar(cena3d.THREE, qual);
+  desligarOsFechados();                                                    // um cenário novo só abre com o anterior desligado
   const c = cena3d.criarCena(tela, { fundo: tema.fundo, neblina: [tema.neblina, VISAO + 12], sombra: true }), { THREE, scene, camera, renderer, sol } = c;
+  ligados++; let fechado = false;
   renderer.shadowMap.type = THREE.PCFShadowMap; scene.fog.color.set(tema.bruma); camera.near = 0.2; camera.far = 170;
   let doCeu; scene.traverse((o) => { if (o.isHemisphereLight) { doCeu = o; o.color.set(tema.luz[0]); o.groundColor.set(tema.luz[1]); o.intensity = tema.luz[2]; } });
   const ladeira = new THREE.Group(); ladeira.rotation.x = -LADEIRA; scene.add(ladeira);
@@ -287,6 +295,11 @@ export async function criarMundo(tela, qual = 'sitio') {
         for (let i = 0; i < g.position.count; i++) { const n = nomes[g.skinIndex.getX(i)]; if (n !== 'skate' && n !== 'cabeca' && !(n in sola)) continue; menina.localToWorld(menina.getVertexPosition(i, p)); if (n in sola) { const q = p.clone().applyMatrix4(sk); sola[n] = Math.min(sola[n], q.y); meio[n][0] += q.x; meio[n][1] += q.z; meio[n][2]++; continue; } if (n === 'skate') { const q = p.clone().applyMatrix4(sk); if (q.y > -0.03) { cx[0] = Math.min(cx[0], q.x); cx[1] = Math.max(cx[1], q.x); cx[2] = Math.min(cx[2], q.z); cx[3] = Math.max(cx[3], q.z); } } if (n === 'skate') r.rodas = Math.min(r.rodas, ladeira.worldToLocal(p).y); else r.topo = Math.max(r.topo, p.applyMatrix4(inv).y); } r.solas = [sola.peE, sola.peD]; r.fora = [meio.peE, meio.peD].map(([x, z, k]) => Math.max(0, cx[0] - x / k, x / k - cx[1], cx[2] - z / k, z / k - cx[3])); }   // fora: quanto o meio de cada tênis sai do retângulo da prancha
       return r;
     },
-    destruir() { if (filme) filme.destruir(); if (luzDoCeu) luzDoCeu.dispose(); c.destruir(); scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.skeleton) o.skeleton.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); if (sol.shadow.map) sol.shadow.map.dispose(); renderer.forceContextLoss(); }
+    /** Para de desenhar já; o 3D é desligado depois que a tela trocou, fora de qualquer quadro, ou antes de abrir outro cenário. */
+    destruir() {
+      if (fechado) return; fechado = true; scene.visible = false;
+      const agora = () => { ligados--; if (filme) filme.destruir(); if (luzDoCeu) luzDoCeu.dispose(); c.destruir(); scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.skeleton) o.skeleton.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); if (sol.shadow.map) sol.shadow.map.dispose(); renderer.forceContextLoss(); };
+      adiados.push(agora); setTimeout(() => { const i = adiados.indexOf(agora); if (i >= 0) { adiados.splice(i, 1); agora(); } }, 250);
+    }
   };
 }
