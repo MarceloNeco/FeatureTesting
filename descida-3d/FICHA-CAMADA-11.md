@@ -17,6 +17,13 @@ sem isso): quem joga continua vendo três cenários.
 
 A RN-121 e os CA-175 e CA-176 (curvas) já valem para os quatro cenários desde a 0.12.0 (ficha 14).
 
+### Fatia 1, o que já está feito (30/Dez/2026)
+- **Escolha escondida, download e recorde** (RN-116, CA-178, CA-181): testes em `teste/bicicleta.test.js`.
+- **Bola de lama no botão e no aviso** (RN-120, CA-179): no tema, `desenho: 'lama'` diz que a coisa que se joga é um desenho da página (`i.lama` no `index.html`,
+  feito só com cores, sem imagem) e `coisa` vira só a marca do lugar dele no texto; `comCoisa` no `jogo.js` troca a marca pelo desenho. Os outros cenários seguem com a figurinha.
+- **Achado no caminho, consertado** (defeito antigo, valia para o skate): quando a música do catálogo não chegava, a seguinte da fila podia ser a própria de outro
+  cenário. `alheia()` em `som.js` pula essa música; teste RN-123 em `teste/bicicleta.test.js` (seis começos seguidos com o acervo fora do ar).
+
 **Para que serve:** descer de bicicleta por quatro lugares do Brasil numa descida só. Pedido do dono (30/Dez/2026): "mistura de ciclovia na beira da
 praia, estrada de terra na roça, chapada de terra vermelha, trilha na mata (com curvas e obstáculos)". Rumo do desenho, o mesmo do skate: "Eu quero que
 continue parecendo um desenho, não um filme. Mas ele tem que ser com o mínimo de detalhe decente."
