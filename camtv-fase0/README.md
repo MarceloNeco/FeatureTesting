@@ -30,7 +30,8 @@ laboratório não responde. Pesquisa e contexto: repositório `motor-camtv`, pas
 3. Toque em **2. Testar a conversa com a TV** e espere 1 minuto. Aparecem três linhas (✓ ou ✗).
 4. Toque em **3. Testar a câmera e a leitura do corpo**, permita a câmera, apoie o celular e fique de corpo inteiro
    na frente dele, a 2 ou 3 metros. Dura uns 2 minutos. Na TV, bolinhas amarelas devem acompanhar seu corpo.
-5. Toque em **3b. Testar rosto e mãos** e siga os pedidos na faixa amarela (boca aberta, sorriso, piscar, sobrancelha,
+   Durante o teste a câmera ocupa a tela toda do celular e o pedido aparece em amarelo por cima dela (kit 0.2.1).
+5. Toque em **3b. Testar rosto e mãos** e siga os pedidos na faixa amarela, por cima da câmera (boca aberta, sorriso, piscar, sobrancelha,
    bochecha, inclinar a cabeça; depois mão aberta, punho, joinha e "V", de perto e a 2 metros). Dura uns 2 minutos.
 6. (Opcional) **4. Teste de 5 minutos**, para ver se o celular esquenta e fica lento.
 7. Toque em **5. Montar o resultado**, depois **Copiar o resultado**, e cole na conversa com o Claude.
