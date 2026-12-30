@@ -88,6 +88,7 @@ async function arrumar() {
   if (!fora && ++perdas > 2) { if (TV) { porqueTV = 'a TV ' + NAO; falhaTV = 'A TV ' + NAO + '. Levante um braço (ou aperte OK) para tentar de novo'; pararTudo(); escrever('salaTexto', falhaTV); } else pararTudo('Este aparelho ' + NAO + '. Toque para jogar de novo.'); return; }
   arrumando = true; M.parar(); aviso('Arrumando o desenho…'); if (saiDoLaco) { saiDoLaco(); saiDoLaco = null; } mundo.destruir(); mundo = null;
   try {
+    await new Promise((r) => setTimeout(r, 300)); if (vez !== J.vez) return;   // o aviso aparece na tela antes de o cenário reabrir; saíram do jogo nesse meio tempo: nada a reabrir
     const velha = $('mundo'), nova = velha.cloneNode(); velha.replaceWith(nova);
     const m = await prazo(criarMundo(nova, cenario), (x) => x.destruir());
     if (vez !== J.vez) { m.destruir(); return; }                              // saíram do jogo enquanto arrumava
