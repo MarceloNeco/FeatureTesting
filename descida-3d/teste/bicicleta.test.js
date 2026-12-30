@@ -48,4 +48,16 @@ test('RN-123: até ter música própria, a bicicleta abre com uma do catálogo, 
   for (let i = 0; i < 6; i++) { await comeca(p); await p.waitForTimeout(700); assert.ok(!['Avalanche', 'Ladeira Abaixo'].includes(await p.evaluate(() => Descida.som().musica)), 'tocou a música de outro cenário, na vez ' + i); await p.click('#sair'); }
   await p.context().close();
 });
+test('RN-122 e RN-124: na chapada há paredões dos dois lados da trilha, a roda levanta poeira e não há pipas no céu', async () => {
+  const p = await bici({ viewport: { width: 960, height: 540 } }); await comeca(p);
+  const olha = (dist) => p.evaluate(async (dist) => { const d = Descida.J.d; Descida.J.rodando = false; d.dist = dist; d.x = 0; d.vx = 0; d.vel = 14; d.noAr = false; for (let i = 0; i < 12; i++) Descida.pinta(0.03); return Descida.enfeites(); }, dist);
+  const lados = [0, 0]; let poeira = 0; for (const dist of [120, 260, 400, 540]) { const e = await olha(dist); assert.equal(e.pipas, 0, 'pipas no céu da chapada'); assert.ok(e.paredoes && e.paredoes.length === 2, 'a cena conta os paredões de cada lado: ' + JSON.stringify(e.paredoes)); lados[0] += e.paredoes[0]; lados[1] += e.paredoes[1]; poeira += e.poeira; }
+  assert.ok(lados[0] >= 4 && lados[1] >= 4, 'paredões à esquerda e à direita nos quatro trechos: ' + lados); assert.ok(poeira >= 8, 'poeira atrás da roda em linha reta: ' + poeira);
+  assert.deepEqual(await p.evaluate(() => Descida.semCurva()), [], 'os paredões entortam com a pista'); assert.ok(await p.evaluate(() => Descida.desenhos()) <= 40); await p.context().close();
+});
+test('RN-122: nos outros cenários nada disso muda (sem paredão, e a poeira só sai na curva)', async () => {
+  const p = await abrir(); await p.click('#cenarios [data-cenario=sitio]'); await comeca(p);
+  const e = await p.evaluate(async () => { const d = Descida.J.d; Descida.J.rodando = false; d.dist = 260; d.x = 0; d.vx = 0; d.vel = 14; d.noAr = false; for (let i = 0; i < 12; i++) Descida.pinta(0.03); return Descida.enfeites(); });
+  assert.deepEqual([e.paredoes, e.poeira, e.pipas], [null, 0, 3]); await p.context().close();
+});
 test('nenhum erro de página na bicicleta', () => assert.deepEqual(ERROS, []));
