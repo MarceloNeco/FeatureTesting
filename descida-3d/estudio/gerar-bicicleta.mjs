@@ -1,0 +1,6 @@
+// Gera bicicleta/modelos.bin. Rodar da pasta descida-3d: node estudio/gerar-bicicleta.mjs
+// A menina na bicicleta (estudio/ciclista.json, feita à parte, com ossos) entra como na neve e no skate; enquanto ela não existe, entra a do skate, provisória.
+import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs'; import { empacotar } from './sdf.mjs'; import * as T from './terra.mjs'; import { RAMPA, VAO } from '../regras.js';
+const ela = [new URL('./ciclista.json', import.meta.url), new URL('./skatista.json', import.meta.url)].find((u) => existsSync(u));
+const m = { ...(ela ? { menina: JSON.parse(readFileSync(ela)) } : {}), feno: T.pedras(), cupim: T.cupinzeiro(), tronco: T.troncoCaido(), galho: T.cipo(VAO), rampa: T.monte(RAMPA), estrela: T.estrela(), mangueira: T.arvore(), jacaranda: T.palmeira(), moita: T.moita(), cerca: T.beira(), pedra: T.pedra(), vaca: T.bicho(), cadeira: T.enfeite(), poste: T.mourao(), casa: T.paredao() };
+mkdirSync(new URL('../bicicleta/', import.meta.url), { recursive: true }); const bin = empacotar(m); writeFileSync(new URL('../bicicleta/modelos.bin', import.meta.url), bin); for (const k in m) console.log(k, m[k].pos.length, 'pontos', m[k].idx.length / 3, 'triângulos'); console.log(Math.round(bin.length / 1024), 'KB');

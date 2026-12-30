@@ -1,7 +1,22 @@
 # Slide, camada 11: bicicleta, da chapada até a praia (quarto cenário)
 
-**Situação: imagem aprovada pelo dono em 30/Dez/2026** ("se essa for a imagem, tá aprovada"; `estudio/bicicleta-proposta.webp`). **As regras abaixo ainda são
-proposta:** falta o "pode" dele nas decisões abertas (curvas, peso). Nada disto está no jogo ainda.
+**Situação: aprovada pelo dono em 30/Dez/2026.** A imagem: "se essa for a imagem, tá aprovada" (`estudio/bicicleta-proposta.webp`). As curvas: "Esse curva só no
+desenho, tem que ter curvas em todos os cenários" (feitas na 0.12.0, ficha 14). O peso (saída A, teto de 2.400 KB): "Pode sim" (à pergunta "Posso construir o cenário
+da bicicleta com esse teto de 2.400 KB?"). **Em construção, em fatias (abaixo); nada aparece para quem joga até a última.**
+
+## Fatias (como a construção foi dividida)
+O cenário é grande demais para uma fatia só. Até a última, a bicicleta só aparece para quem abre o jogo com `?bicicleta` no endereço (o tema é apagado em `temas.js`
+sem isso): quem joga continua vendo três cenários.
+
+| Fatia | O que entra | Regras e critérios |
+|---|---|---|
+| 1. A menina na bicicleta, na chapada | escolha escondida, a menina e a bicicleta com as poses, os obstáculos da terra, a bola de lama e o botão com o desenho dela, chão, beira e fundo da chapada, recorde próprio | RN-116 (escondida), RN-118, RN-119 (terra), RN-120, parte da RN-122; CA-170 (terra), CA-171, CA-172, CA-178, CA-179, CA-181, e o CA-177 só nos desenhos e triângulos |
+| 2. Os lugares trocam: a mata | a troca de lugar pelo tempo, vinda de longe, e a trilha na mata | RN-117, RN-122 (mata); CA-173 (dois lugares), CA-174 |
+| 3. Roça e praia | os dois lugares que faltam, os obstáculos da ciclovia, a beira até as bordas na tela deitada | RN-119 (ciclovia), RN-122, RN-124; CA-170 (ciclovia), CA-173 inteiro, CA-182, CA-177 inteiro (peso) |
+| 4. Sons e estreia | sons de pneu e lama, conferência na TV de 2021, a escolha aparece para todos, card da estante | RN-116 inteira, RN-123; CA-180 |
+
+A RN-121 e os CA-175 e CA-176 (curvas) já valem para os quatro cenários desde a 0.12.0 (ficha 14).
+
 **Para que serve:** descer de bicicleta por quatro lugares do Brasil numa descida só. Pedido do dono (30/Dez/2026): "mistura de ciclovia na beira da
 praia, estrada de terra na roça, chapada de terra vermelha, trilha na mata (com curvas e obstáculos)". Rumo do desenho, o mesmo do skate: "Eu quero que
 continue parecendo um desenho, não um filme. Mas ele tem que ser com o mínimo de detalhe decente."

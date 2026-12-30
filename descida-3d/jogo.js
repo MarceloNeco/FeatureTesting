@@ -42,9 +42,10 @@ $('btAjustes').onclick = () => { J.ajustando = true; mostrarAjustes(); $('ajuste
 $('btFecharAjustes').onclick = () => { J.ajustando = false; $('ajustes').classList.remove('on'); };
 
 // ---------- o cenário ----------
+if (TEMAS.bicicleta) for (const id of ['cenarios', 'cenariosTV']) { const b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.dataset.cenario = 'bicicleta'; b.textContent = '🚲 Bicicleta na trilha'; if (id === 'cenarios') b.setAttribute('aria-pressed', 'false'); $(id).appendChild(b); }   // só com ?bicicleta no endereço, até o cenário ficar pronto (temas.js)
 let cenario = 'sitio', tema = TEMAS.sitio;
 function escolher(qual) {
-  if (!Object.keys(TEMAS).includes(qual)) qual = 'sitio'; cenario = qual; tema = TEMAS[qual]; document.body.dataset.cenario = qual; $('coisa').textContent = (qual === 'neve' ? 'uma ' : 'um ') + tema.coisas;
+  if (!Object.keys(TEMAS).includes(qual)) qual = 'sitio'; cenario = qual; tema = TEMAS[qual]; document.body.dataset.cenario = qual; $('coisa').textContent = (/^bola/.test(tema.coisas) ? 'uma ' : 'um ') + tema.coisas;
   for (const b of document.querySelectorAll('#cenarios button')) b.setAttribute('aria-pressed', b.dataset.cenario === qual);
   mostrarRecordes(); preparar(qual).catch(() => { /* a partida tenta de novo e avisa */ });
 }
