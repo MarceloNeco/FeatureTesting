@@ -53,3 +53,8 @@ test('CA-194: chegar perto, ir para longe, pular, agachar e dobrar o corpo não 
 test('RN-132: quem saiu da câmera por mais de 1 s recomeça com o centro onde reaparecer', () => {
   const f = filma({ porSegundo: 11, dur: 9, some: (t) => t > 3 && t < 5, move: (t) => ({ x: t > 4 ? 0.4 : 0 }) }); assert.equal(maior(f, 5.3, 9), 0, 'voltou em outro lugar e a direção foi a ' + maior(f, 5.3, 9).toFixed(2));
 });
+
+test('RN-130: a força acompanha o tamanho do passo (até 0,2 tronco nada, com 0,7 tronco tudo)', () => {
+  const P = PESSOAS[1][1], tronco = 0.5 * P.altura / 1.7, forca = (troncos) => { const f = filma({ ...P, porSegundo: 20, ruido: 0.001, dur: 4, move: (t) => ({ z: P.z, x: troncos * tronco * lisa((t - 3) / 0.3) }) }); return maior(f, 3.3, 3.5, 'passo'); };
+  assert.equal(forca(0.15), 0); const pouco = forca(0.35), meio = forca(0.45); assert.ok(pouco > 0.1 && pouco < 0.4, 'passo de 0,35 tronco: ' + pouco.toFixed(2)); assert.ok(meio > 0.35 && meio < 0.6, 'passo de 0,45 tronco: ' + meio.toFixed(2)); assert.ok(forca(0.75) > 0.9, 'passo de 0,75 tronco: ' + forca(0.75).toFixed(2));
+});

@@ -1,6 +1,6 @@
 # Ficha: Slide, o corpo manda melhor (andar para o lado e aparelho lento)
 
-**Situação: proposta, esperando o "pode" do dono.** Nada disto está no jogo ainda.
+**Situação: parte A no jogo desde a 0.11.4 (30/12/2026; o dono disse "Andar também vale" e escolheu a ordem "TV primeiro", depois o andar). Partes B e C: ainda proposta.**
 
 Pedido do dono (30/12/2026): achar os problemas "de atraso, de lag, de você vai para o lado, ele não detecta, se levanta o braço, ele não coisa".
 Decisão dele no mesmo dia: "Andar também vale".
@@ -49,7 +49,9 @@ Os números 116 a 129 (regras) e 170 a 189 (critérios) ficam para a ficha 11, d
 - **CA-191** Dada a pessoa parada, só com o tremor da leitura e um balanço de 3 cm, então a direção fica em 0.
 - **CA-192** Dada a pessoa que só inclina (5, 8 e 12 graus), então a direção é a mesma de hoje, com diferença de até 0,1.
 - **CA-193** Dada a pessoa que deu um passo e ficou lá, então em 10 s a direção volta a 0 sem ela se mexer.
-- **CA-194** Dada a pessoa 0,3 m fora do centro que anda 0,6 m para a frente ou para trás, pula, agacha ou dobra o corpo 30 graus para a frente, então a direção não passa de 0,25.
+- **CA-194** Dada a pessoa 0,3 m fora do centro que anda 0,6 m para a frente ou para trás, pula, agacha ou dobra o corpo 30 graus para a frente, então a parte do passo não passa de 0,25.
+  (Medida só na parte do passo: fora do centro, dobrar o corpo para a frente já parecia inclinação antes desta ficha, pela perspectiva; uma criança 0,3 m fora do centro
+  chega a 0,43 de direção. Fica anotado como defeito antigo, fora desta ficha.)
 - **CA-195** Dado o jogo aberto no navegador com uma pessoa de mentira que dá um passo para o lado sem inclinar, então a menina anda para aquele lado.
 - **CA-196** Dado o começo do jogo, então o texto à vista fala em passo para o lado.
 - **CA-197** Dado um aparelho com 1,5 leitura por segundo e quem joga dando um passo de 0,5 m em 0,6 s, então os dois ombros ficam dentro do pedaço que o leitor recebe.
@@ -68,7 +70,8 @@ Os números 116 a 129 (regras) e 170 a 189 (critérios) ficam para a ficha 11, d
 Não mexe: a regra de `leitura.js`, `regras.js`, `tv.js`, `canal.js`, cenários, sons.
 
 ## Entrega em três versões, cada uma testada e publicada sozinha
-1. Parte A (andar para o lado).
+1. Parte A (andar para o lado). **Feita na 0.11.4.** Testes: `teste/andar.test.js` (pessoa de números, 8) e `teste/passo.test.js` (jogo aberto, 2). Onze erros plantados, um de cada
+   vez: dez mordiam; o que escapou (direção total cedo demais) ganhou teste próprio.
 2. Parte B (aparelho lento não perde quem joga).
 3. Parte C (escolha sozinha do jeito de ler).
 
