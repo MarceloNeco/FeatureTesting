@@ -78,6 +78,14 @@ Não mexe: a regra de `leitura.js`, `regras.js`, `tv.js`, `canal.js`, cenários,
 ## O que só aparelho de verdade mostra
 - Se a placa de vídeo é mesmo mais rápida no celular e no tablet da casa. O computador da conversa não tem placa de vídeo: a parte C é provada com leitores de mentira.
 - Se o passo para o lado fica gostoso de jogar para criança (os números 0,2 e 0,7 tronco são um chute bem pensado, fáceis de mudar).
+- Como fica voltar para a marca: quem dá um passo, fica 2 s e volta leva a menina um pouco para o outro lado (criança: até 0,32 da força por uns 2,6 s; adulto: 0,10),
+  porque o centro já tinha andado. É o combinado da RN-132; se incomodar, o número a mexer é o tempo de 4 s.
+- Se o meio do quadril que o leitor de verdade enxerga balança quando a pessoa só inclina ou levanta o braço.
+
+## Revisão independente da parte A (30/12/2026, uma rodada)
+Dois achados reproduzidos, consertados com teste antes: uma leitura perdida derrubava o passo que a pessoa segurava (agora segura 0,4 s, como a inclinação); com 2 leituras por
+segundo o centro acompanhava na metade da velocidade (agora usa o tempo de verdade entre as leituras). Suspeitas não reproduzidas, deixadas: girar o celular no meio da descida não
+recomeça o centro; a tela do começo, num celular de 320 x 568, rola 4 pontos com a frase mais comprida. Sem teste: RN-134 (TV e dois: conferido só lendo o código).
 
 ## Fora desta versão
 - TV com ligação direta pelo Wi-Fi, sem dar a volta pela internet (próxima ficha).
