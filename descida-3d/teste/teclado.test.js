@@ -9,7 +9,7 @@ test('CA-166: no computador o começo ensina o teclado, e as teclas fazem tudo',
   const p = await abrir(); assert.match(await p.textContent('#btDedo'), /teclado/i); assert.ok(await p.isVisible('#teclasInicio'));
   for (const t of ['←', '→', '↑', '↓', 'X']) assert.ok((await p.textContent('#teclasInicio')).includes(t), t);
   await p.keyboard.press('Enter'); await p.waitForFunction(() => Descida.J.rodando && Descida.J.modo === 'dedo' && !(Descida.J.contagem > 0)); await p.evaluate(() => { Descida.J.d.semObstaculos = true; });
-  assert.match(await p.textContent('#aviso'), /APERTE X/); assert.ok(await p.isVisible('#teclas'));
+  assert.match(await p.textContent('#aviso'), /^APERTE X PARA ATIRAR .+!$/); assert.ok(await p.isVisible('#teclas'));
   const caixa = await p.locator('#teclas').boundingBox(); for (const id of ['sair', 'btAjustes', 'btJoga']) assert.ok(!cruza(caixa, await p.locator('#' + id).boundingBox()), 'as teclas ficaram em cima de ' + id);
   await p.keyboard.down('ArrowLeft'); await p.waitForFunction(() => Descida.J.d.x < -0.5); await p.keyboard.up('ArrowLeft'); await p.keyboard.down('ArrowRight'); await p.waitForFunction(() => Descida.J.d.x > 0.5); await p.keyboard.up('ArrowRight');
   await p.keyboard.press('ArrowUp'); await p.waitForFunction(() => Descida.J.d.noAr); await p.waitForFunction(() => !Descida.J.d.noAr); await p.keyboard.down('ArrowDown'); await p.waitForFunction(() => Descida.J.d.agachado); await p.keyboard.up('ArrowDown');
@@ -25,7 +25,13 @@ test('CA-166: as teclas do começo cabem numa janela baixa', async () => {
 });
 test('CA-167: no celular nada fala de teclado', async () => {
   const p = await abrir('?nivel=4', { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true }); assert.match(await p.textContent('#btDedo'), /dedo/); assert.ok(!await p.isVisible('#teclasInicio')); await p.click('#btDedo'); await p.waitForFunction(() => Descida.J.rodando && !(Descida.J.contagem > 0));
-  assert.ok(!await p.isVisible('#teclas')); assert.match(await p.textContent('#aviso'), /TOQUE NO/); await p.context().close();
+  assert.ok(!await p.isVisible('#teclas')); assert.match(await p.textContent('#aviso'), /^TOQUE NO .+ PARA ATIRAR!$/); await p.context().close();
+});
+test('RN-37: o recado do começo cabe inteiro na tela mais estreita e não cobre o botão de atirar', async () => {
+  for (const viewport of [{ width: 320, height: 568 }, { width: 568, height: 320 }]) {
+    const p = await abrir('?nivel=4', { viewport, hasTouch: true, isMobile: true }); await p.click('#btDedo'); await p.waitForFunction(() => Descida.J.rodando && !(Descida.J.contagem > 0) && document.getElementById('aviso').classList.contains('on'));
+    const a = await p.locator('#aviso').boundingBox(), j = await p.locator('#btJoga').boundingBox(); assert.match(await p.textContent('#aviso'), /PARA ATIRAR/); assert.ok(a.x >= 0 && a.x + a.width <= viewport.width, JSON.stringify(a)); assert.ok(!cruza(a, j), 'o recado cobre o botão'); await p.context().close();
+  }
 });
 test('CA-168: a tela das letras no computador tem saída; na TV de verdade, não', async () => {
   const p = await abrir('?tv=sim&nivel=4'); const r = await p.locator('#btSemTV').boundingBox(); assert.ok(r && r.y >= 0 && r.y + r.height <= 640, JSON.stringify(r)); for (const id of ['salaCodigo', 'salaTexto', 'salaEndereco']) assert.ok(!cruza(r, await p.locator('#' + id).boundingBox()), id);
