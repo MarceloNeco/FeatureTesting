@@ -35,7 +35,7 @@ test('CA-207: jogar de novo na hora abre a descida nova com um só 3D ligado', a
 });
 
 test('CA-208: perdeu o desenho no meio da descida, o cenário volta mais leve e a descida é a mesma', async () => {
-  const p = await desce(); await p.evaluate(() => { Descida.J.d.pontos = 730; });   // logo no começo: o aparelho lento ainda não baixou a nitidez sozinho
+  const p = await desce(); await p.evaluate(() => { Descida.J.d.pontos = 730; Descida.J.tempo = -1e3; });   // tempo de jogo lá atrás: o aparelho lento não baixa a nitidez sozinho no meio da medida
   const antes = await p.evaluate(() => ({ t: Descida.J.d.t, dist: Descida.J.d.dist, nivel: Descida.nivel() })), em = Date.now();
   await perde(p); await consertou(p, 1); const levou = Date.now() - em, d = await p.evaluate(() => ({ t: Descida.J.d.t, dist: Descida.J.d.dist, pontos: Descida.J.d.pontos, rodando: Descida.J.rodando, nivel: Descida.nivel() }));
   assert.ok(levou < 5000, 'levou ' + levou + ' ms'); assert.ok(d.rodando); assert.ok(d.pontos >= 730, 'pontos ' + d.pontos); assert.ok(d.dist >= antes.dist, 'voltou para trás'); assert.equal(d.nivel, antes.nivel + 1);
@@ -62,7 +62,7 @@ test('CA-209: na terceira perda da mesma descida o jogo para e explica', async (
 
 test('CA-210: perda com o jogo em segundo plano reabre o cenário sem contar e sem deixar mais leve', async () => {
   const p = await desce(); await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); });
-  const antes = await p.evaluate(() => Descida.nivel()); await perde(p); await consertou(p, 1); const d = await p.evaluate(() => ({ ...Descida.desenho(), nivel: Descida.nivel() })); assert.equal(d.perdas, 0); assert.equal(d.nivel, antes);
+  const antes = await p.evaluate(() => { Descida.J.tempo = -1e3; return Descida.nivel(); }); await perde(p); await consertou(p, 1); const d = await p.evaluate(() => ({ ...Descida.desenho(), nivel: Descida.nivel() })); assert.equal(d.perdas, 0); assert.equal(d.nivel, antes);
   assert.deepEqual(p.erros, []); await p.context().close();
 });
 

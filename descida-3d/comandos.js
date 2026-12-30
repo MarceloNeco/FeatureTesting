@@ -62,7 +62,7 @@ export function leitorDeCorpo(corpo, LIM, forma) {
   return () => {
     if (corpo.t !== lida) { lida = corpo.t; const c = regua(corpo); r.agachado = c.agachado; r.pulando = c.pulando; } r.vendo = corpo.valido; r.motivo = corpo.motivo; r.ultimoVisto = corpo.ultimoVisto * 1000;
     r.braco = bracoNoAlto(corpo.pontos);
-    if (!corpo.valido || !corpo.pontos) { r.dir = corpo.dir; r.passo = 0; tAnt = null; historia = []; return r; }
+    if (!corpo.valido || !corpo.pontos) { if (!(corpo.t - tPasso < LIM.segura)) r.passo = 0; r.dir = Math.max(-1, Math.min(1, corpo.dir + r.passo)); tAnt = null; historia = []; return r; }   // leitura perdida: o passo segura o mesmo tempo que a inclinação
     if (corpo.t === tAnt) return r;                                       // a mesma leitura de antes
     tAnt = corpo.t;
     // direção: quando o tronco está se mexendo de verdade (e não só tremendo), vale a leitura crua, mais um pouco do caminho que ele já está fazendo
@@ -72,7 +72,7 @@ export function leitorDeCorpo(corpo, LIM, forma) {
     if (Math.abs(mudou) > MEXE) { a = cru + Math.max(-SALTO, Math.min(SALTO, vel * ANTECIPA)); if (a * cru <= 0) a = 0; }   // antecipar nunca troca de lado
     const m = Math.abs(a); r.dir = m <= LIM.folga ? 0 : Math.sign(a) * Math.min(1, (m - LIM.folga) / (LIM.cheio - LIM.folga));
     // passo para o lado: soma com a inclinação, sem passar do total
-    const P = corpo.pontos, tronco = (P[23].y + P[24].y - P[11].y - P[12].y) / 2, dtp = Math.min(0.25, corpo.t - tPasso), novo = casa === null || corpo.t - tPasso > VOLTOU; tPasso = corpo.t;
+    const P = corpo.pontos, tronco = (P[23].y + P[24].y - P[11].y - P[12].y) / 2, dtp = Math.min(VOLTOU, corpo.t - tPasso), novo = casa === null || corpo.t - tPasso > VOLTOU; tPasso = corpo.t;   // o tempo de verdade entre as leituras: em aparelho lento o centro acompanha igual
     if (tronco > 0.03) {
       Tp = novo ? tronco : Tp + (tronco - Tp) * (1 - Math.exp(-dtp / 0.3)); const onde = (0.5 - (P[23].x + P[24].x) / 2) * (forma ? forma() : 0.75) / Tp;
       casa = novo ? onde : casa + (onde - casa) * (1 - Math.exp(-dtp / CASA)); const u = onde - casa, mu = Math.abs(u);
