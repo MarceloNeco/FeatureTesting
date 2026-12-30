@@ -244,7 +244,21 @@ export async function criarMundo(tela, qual = 'sitio') {
   }
   const pecas = (f) => ladeira.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) f(m, o); });
   const entortarTudo = () => pecas((m, o) => { entortar(m); o.frustumCulled = false; });   // a peça entortada pode estar na tela com o lugar reto fora dela
-  const semCurva = () => { const l = semJeito.slice(); pecas((m, o) => { if (!m.userData.torto) l.push(o.type + ' ' + m.type); }); return l; };
+  /** Para os testes: o que está pendurado na ladeira e não entorta. Olha o programa com que a peça é desenhada de verdade (não só a marca) e a aresta mais comprida na descida:
+      a curva só move os pontos, e a aresta entre dois pontos continua reta. RETA = quanto o meio de uma aresta pode ficar longe da curva (m). */
+  const RETA = 0.1, semCurva = () => {
+    const l = semJeito.slice(), I = new THREE.Matrix4(), M = new THREE.Matrix4(), volta = new THREE.Matrix4().copy(ladeira.matrixWorld).invert(), nome = (o, m) => o.type + ' ' + (o.geometry ? o.geometry.type : '') + ' ' + m.type;
+    pecas((m, o) => { const prog = renderer.properties.get(m).currentProgram; if (!m.userData.torto || (prog && !prog.getUniforms().map.uCurva)) l.push('sem curva: ' + nome(o, m)); });
+    ladeira.traverse((o) => {
+      if (!o.isMesh || o.isSkinnedMesh || !o.geometry.attributes.position) return; const at = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : at.count; let pior = 0;
+      for (let i = 0, vezes = o.isInstancedMesh ? o.count : 1; i < vezes; i++) {
+        M.multiplyMatrices(volta, o.matrixWorld); if (o.isInstancedMesh) { o.getMatrixAt(i, I); M.multiply(I); } const e = M.elements;
+        for (let t = 0; t + 2 < n; t += 3) for (let k = 0; k < 3; k++) { const a = ix ? ix.getX(t + k) : t + k, b = ix ? ix.getX(t + (k + 1) % 3) : t + (k + 1) % 3; pior = Math.max(pior, Math.abs(e[2] * (at.getX(a) - at.getX(b)) + e[6] * (at.getY(a) - at.getY(b)) + e[10] * (at.getZ(a) - at.getZ(b)))); }
+      }
+      if (CURVA * pior * pior / 4 > RETA) l.push('reta por ' + pior.toFixed(0) + ' m: ' + nome(o, [].concat(o.material)[0]));
+    });
+    return l;
+  };
 
   // ---------- cada quadro ----------
   let nivel = 1, ralo = false, aspecto = 0, camX = 0, camY = 0, atras = -Infinity, tempo = 0;

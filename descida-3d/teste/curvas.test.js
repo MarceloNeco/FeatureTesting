@@ -56,5 +56,14 @@ for (const cenario of CENARIOS) test(`CA-216 (${cenario}): nenhuma peça pendura
   const p = await parada(cenario); await tela(p, 1); const fora = await p.evaluate(() => Descida.semCurva()); assert.deepEqual(fora, []); await p.context().close();
 });
 
+/* Achados da revisão independente (30/12/2026): a sombra do outro jogador nascia depois do primeiro quadro e ficava sem a curva; e uma peça com poucos pontos
+   (o cabo do teleférico, uma caixa de 150 m) ficava reta, porque a curva só move os pontos. CA-216 acima passou a medir as duas coisas. */
+const RIVAL = (longe) => { const d = Descida.J.d; d.rival = { dist: d.dist + longe, x: 1.5, y: 0, vel: 14, vx: 0, vy: 0, t: d.t, noAr: false, agachado: false, livreAte: 0, batidas: 0, jogouEm: -9, jogouLado: 1, levouEm: -9 }; };
+for (const cenario of CENARIOS) test(`CA-220 (${cenario}): o outro jogador, com a sombra e a seta dele, já aparece entortando`, async () => {
+  const p = await parada(cenario); await tela(p, 1); await p.evaluate(RIVAL, 30); await tela(p, 1);
+  assert.deepEqual(await p.evaluate(() => Descida.semCurva()), [], 'logo que ele aparece'); await p.evaluate(() => { for (let i = 0; i < 200; i++) Descida.pinta(0); }); await tela(p, 1);
+  assert.deepEqual(await p.evaluate(() => Descida.semCurva()), [], 'duzentos quadros depois'); await p.context().close();
+});
+
 test('CA-217: as regras do jogo não sabem da curva', () => { assert.doesNotMatch(readFileSync(new URL('../regras.js', import.meta.url), 'utf8'), /curva|entort/i); });
 test('nenhum erro de página nas curvas', () => { assert.deepEqual(ERROS, []); });

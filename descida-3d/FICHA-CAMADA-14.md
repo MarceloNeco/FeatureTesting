@@ -27,7 +27,11 @@ virasse. Mas o chão, a beira e os obstáculos são desenhados sempre retos, ent
 - **CA-214** Dada uma descida de 700 m, então a pista passa por curva para os dois lados (pelo menos 80 % da curva mais forte em cada um), nos primeiros
   5 m quase não há curva (menos de um décimo da mais forte), e de um metro para o outro a curva nunca muda mais que 3 % da mais forte. Mesmo teste.
 - **CA-215** Dado qualquer ponto da descida, então a pista entorta para o mesmo lado para o qual o fundo está girando. Mesmo teste.
-- **CA-216** Dado cada cenário, no meio da descida, então nenhuma peça pendurada no chão ficou sem entortar. Mesmo teste.
+- **CA-216** Dado cada cenário, no meio da descida, então nenhuma peça pendurada no chão ficou sem entortar. Mesmo teste. Desde a revisão de 30/12/2026 a lista olha o programa
+  com que cada peça é desenhada de verdade e mede a aresta mais comprida de cada peça no sentido da descida: o meio de uma aresta não fica a mais de 10 cm da curva (a curva só move
+  os pontos; uma peça de 150 m com um ponto em cada ponta ficava reta).
+- **CA-220** Dado cada cenário e o outro jogador 30 m à frente, então ele, a sombra e a seta dele entortam desde o primeiro quadro em que aparecem, e continuam 200 quadros depois.
+  Mesmo teste.
 - **CA-217** Dadas as mesmas ações de quem joga, então a partida dá o mesmo resultado de antes: o arquivo das regras não sabe da curva (teste: nenhuma
   palavra de curva em `regras.js`), e os testes de regras, pontos e batidas que já existiam continuam passando sem mudança.
 - **CA-218** Dado o trecho mais cheio da pista, então os desenhos e os triângulos por quadro continuam dentro dos limites de antes (teste que já existe:
