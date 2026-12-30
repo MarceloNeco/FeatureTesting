@@ -44,6 +44,16 @@ test('CA-208: perdeu o desenho no meio da descida, o cenário volta mais leve e 
   assert.equal(await p.evaluate(() => Descida.abertos()), 1); assert.deepEqual(p.erros, []); await p.context().close();
 });
 
+test('CA-208: durante o conserto o aviso "Arrumando o desenho…" chega a ser pintado na tela', async () => {
+  const p = await desce();
+  await p.evaluate(() => {                                                  // o recado do canal chega depois da pintura do quadro: o que ele lê é o que foi pintado
+    const a = document.getElementById('aviso'), c = new MessageChannel(); window.PINTADO = 0; c.port1.onmessage = () => { if (/Arrumando o desenho/.test(a.textContent) && a.classList.contains('on')) window.PINTADO++; };
+    (function f() { c.port2.postMessage(0); requestAnimationFrame(f); })();
+  });
+  await perde(p); await consertou(p, 1); assert.ok(await p.evaluate(() => window.PINTADO) > 0, 'o aviso foi escrito e apagado sem nenhum quadro pintado no meio: ninguém vê');
+  await p.waitForTimeout(600); assert.doesNotMatch(await p.textContent('#aviso'), /Arrumando/); assert.deepEqual(p.erros, []); await p.context().close();
+});
+
 test('CA-209: na terceira perda da mesma descida o jogo para e explica', async () => {
   const p = await desce(); await perde(p); await consertou(p, 1); await perde(p); await consertou(p, 2); await perde(p);
   await p.waitForSelector('#inicio.on'); assert.match(await p.textContent('#erroInicio'), /não está aguentando o desenho/); assert.equal(await p.evaluate(() => Descida.J.rodando), false);
