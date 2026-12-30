@@ -46,9 +46,9 @@ test('CA-208: perdeu o desenho no meio da descida, o cenário volta mais leve e 
 
 test('CA-208: durante o conserto o aviso "Arrumando o desenho…" chega a ser pintado na tela', async () => {
   const p = await desce();
-  await p.evaluate(() => {                                                  // o recado do canal chega depois da pintura do quadro: o que ele lê é o que foi pintado
-    const a = document.getElementById('aviso'), c = new MessageChannel(); window.PINTADO = 0; c.port1.onmessage = () => { if (/Arrumando o desenho/.test(a.textContent) && a.classList.contains('on')) window.PINTADO++; };
-    (function f() { c.port2.postMessage(0); requestAnimationFrame(f); })();
+  await p.evaluate(() => {                                                  // visto em dois quadros seguidos = houve uma pintura com o aviso na tela, seja qual for a ordem dos laços
+    const a = document.getElementById('aviso'); let antes = false; window.PINTADO = 0;
+    (function f() { const tem = /Arrumando o desenho/.test(a.textContent) && a.classList.contains('on'); if (tem && antes) window.PINTADO++; antes = tem; requestAnimationFrame(f); })();
   });
   await perde(p); await consertou(p, 1); assert.ok(await p.evaluate(() => window.PINTADO) > 0, 'o aviso foi escrito e apagado sem nenhum quadro pintado no meio: ninguém vê');
   await p.waitForTimeout(600); assert.doesNotMatch(await p.textContent('#aviso'), /Arrumando/); assert.deepEqual(p.erros, []); await p.context().close();
