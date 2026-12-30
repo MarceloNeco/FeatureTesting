@@ -1,7 +1,7 @@
 /* O que se mexe no sítio sem ser obstáculo: garças, passarinhos da cerca, borboletas, pipas, balão e pétalas. Ficha: FICHA-CAMADA-3B.md (RN-27).
    Tudo é calculado do tempo ou da distância, sem guardar estado, e cada bando é um desenho só. */
 const TAU = Math.PI * 2, BANDO = 5, ENTRE = 62;                            // passarinhos por pouso, metros entre um pouso e outro
-export function fazerVida({ THREE, scene, ladeira, altura, sorteio, cai, sitio, pouso = 0.98 }) {   // pouso: a altura de onde os passarinhos pousam (cerca ou meio-fio)
+export function fazerVida({ THREE, scene, ladeira, altura, sorteio, cai, sitio, comPipas = sitio, pouso = 0.98 }) {   // pouso: a altura de onde os passarinhos pousam (cerca ou meio-fio)
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), p = new THREE.Vector3(), e3 = new THREE.Vector3(), cor = new THREE.Color(), uT = { value: 0 };
   const geometria = (pos, cores, idx) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cores, 3)); if (idx) g.setIndex(idx); g.computeVertexNormals(); return g; };
   /** Corpo em gomos (z para a frente é -z), bico, rabo e duas asas. A asa é o que passa de "ombro" para o lado. */
@@ -41,7 +41,7 @@ export function fazerVida({ THREE, scene, ladeira, altura, sorteio, cai, sitio, 
     return geometria(pos, c, idx);
   }
   const matPipa = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false, emissive: '#503a20' }); matPipa.onBeforeCompile = (s) => { s.uniforms.uT = uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT; attribute float aQual;').replace('#include <begin_vertex>', 'vec3 transformed = position; { float r = max(0., -.95 - position.y); transformed.x += sin(uT * 3.2 - r * 1.9 + aQual) * r * .2; transformed.z += r * .25; }'); };
-  const pipas = new THREE.InstancedMesh(pipa(), matPipa, 3); pipas.geometry.setAttribute('aQual', new THREE.InstancedBufferAttribute(new Float32Array([0, 1, 2]), 1)); pipas.frustumCulled = false; pipas.visible = sitio; scene.add(pipas);   // aQual: o WebGL 1 não tem gl_InstanceID
+  const pipas = new THREE.InstancedMesh(pipa(), matPipa, 3); pipas.geometry.setAttribute('aQual', new THREE.InstancedBufferAttribute(new Float32Array([0, 1, 2]), 1)); pipas.frustumCulled = false; pipas.visible = comPipas; scene.add(pipas);   // aQual: o WebGL 1 não tem gl_InstanceID
 
   // ---------- pétalas de jacarandá ou flocos de neve: caem e voltam a cair em volta da câmera ----------
   const PETALAS = cai.n, gp = new THREE.InstancedBufferGeometry(); gp.setAttribute('position', new THREE.Float32BufferAttribute((sitio ? [-0.045, 0, 0, 0, 0, -0.075, 0.045, 0, 0, 0, 0, 0.075] : [-0.03, 0, 0, 0, 0, -0.03, 0.03, 0, 0, 0, 0, 0.03]), 3)); gp.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); gp.setIndex([0, 1, 2, 0, 2, 3]); gp.instanceCount = PETALAS;

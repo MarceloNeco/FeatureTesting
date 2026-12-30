@@ -138,7 +138,8 @@ export async function criarMundo(tela, qual = 'sitio') {
   const pes = varios(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), 160, { sombra: false, recebe: false, material: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(mancha), color: tema.pe, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }) });
   const setas = varios(new THREE.ConeGeometry(0.2, 0.36, 4).rotateX(Math.PI), 1, { sombra: false, recebe: false, material: new THREE.MeshBasicMaterial({ color: '#ff4fa3', fog: false }) });   // mostra onde o outro está
   const TODOS = [setas, cupins, fenos, troncos, galhos, rampas, estrelas, cercas, mangas, jacas, moitas, pedras, vacas, pes];
-  const vida = fazerVida({ THREE, scene, ladeira, altura, sorteio, cai: tema.cai, sitio: !tema.esqui, pouso: tema.rua ? 0.17 : 0.98 }), rastro = tema.esqui && marcas({ THREE, ladeira }), lift = tema.esqui && teleferico({ THREE, ladeira, varios, poe, G, altura }), rua = tema.rua && fazerRua({ THREE, ladeira, varios, poe, G, altura, sorteio }); if (lift) TODOS.push(...lift.lista); if (rua) TODOS.push(...rua.lista);
+  const vida = fazerVida({ THREE, scene, ladeira, altura, sorteio, cai: tema.cai, sitio: !tema.esqui, comPipas: !tema.esqui && !tema.bici, pouso: tema.rua ? 0.17 : tema.bici ? 0.5 : 0.98 }), rastro = tema.esqui && marcas({ THREE, ladeira }), lift = tema.esqui && teleferico({ THREE, ladeira, varios, poe, G, altura }), rua = tema.rua && fazerRua({ THREE, ladeira, varios, poe, G, altura, sorteio }); if (lift) TODOS.push(...lift.lista); if (rua) TODOS.push(...rua.lista);
+  const paredoes = tema.bici && G.casa ? varios(G.casa, 16, { sombra: false }) : null; if (paredoes) TODOS.push(paredoes);   // a chapada: paredões de arenito dos dois lados, com vãos para o vale aparecer (FICHA-CAMADA-11.md, RN-124)
 
   // ---------- a menina: eu e, no jogo de dois, o outro, com as mesmas peças e roupa de outra cor ----------
   function criarMenina(outro) {
@@ -194,13 +195,14 @@ export async function criarMundo(tela, qual = 'sitio') {
 
   // ---------- ciscos de grama e palha que voam ----------
   const gc = new THREE.BufferGeometry(); gc.setAttribute('position', new THREE.Float32BufferAttribute([-0.025, 0, 0, 0.025, 0, 0, 0, 0.17, 0.02], 3)); gc.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
-  const ciscos = new THREE.InstancedMesh(tema.esqui ? new THREE.IcosahedronGeometry(vivo ? 0.026 : 0.05, 0) : gc, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, ...(vivo && { emissive: '#8fa9cc' }) }), CISCOS); ciscos.frustumCulled = false; ladeira.add(ciscos); const voo = Array.from({ length: CISCOS }, () => ({ vida: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), g: 0 })); let vez = 0, resto = 0;
+  const ciscos = new THREE.InstancedMesh(tema.esqui ? new THREE.IcosahedronGeometry(vivo ? 0.026 : 0.05, 0) : gc, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, ...(vivo && { emissive: '#8fa9cc' }) }), CISCOS); ciscos.frustumCulled = false; ladeira.add(ciscos); const voo = Array.from({ length: CISCOS }, () => ({ vida: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), g: 0 })); let vez = 0, resto = 0, poeira = 0, soprou = 0;
   ciscos.setColorAt(0, tinta.set('#ffffff'));
   const sopra = (x, y, z, forca, cor) => { const i = vez++ % CISCOS, o = voo[i], r = () => Math.random() - 0.5; o.vida = 0.45 + Math.random() * 0.35; o.p.set(x + r() * 0.5, y, z + r() * 0.5); o.v.set(r() * 2.5 + forca, 1.4 + Math.random() * 2, 2 + Math.random() * 3); o.g = Math.random() * 6; ciscos.setColorAt(i, tinta.set(cor)); ciscos.instanceColor.needsUpdate = true; };
   const po = vivo ? polvilho(THREE, ladeira) : null; let noAr = false, batidas = 0;
   function voar(d, aj, dt) {
     if (po) po.atualizar(d, dt, Math.abs(d.vx) / aj.lateral, renderer.getPixelRatio() * renderer.domElement.clientHeight);
     const forca = Math.abs(d.vx) / aj.lateral; if (!d.noAr && forca > 0.35 && dt) { resto += forca * dt * (tema.esqui ? 90 : 38); while (resto > 1) { resto--; sopra(d.x + Math.sign(d.vx) * 0.35, 0.05, 0.4, -d.vx * 0.35, tema.ciscos[Math.random() < 0.6 ? 0 : 1]); } }
+    if (tema.bici && dt) { if (!d.noAr && d.vel > 2) { poeira += d.vel * dt * 1.5; while (poeira > 1) { poeira--; sopra(d.x, 0.04, 0.6, 0, tema.ciscos[Math.random() < 0.7 ? 0 : 1]); soprou++; } } }   // a roda de trás levanta a terra vermelha
     if (noAr && !d.noAr) for (let i = 0; i < 18; i++) sopra(d.x + (i % 2 ? 0.5 : -0.5), 0.05, 0.2, (i % 2 ? 2 : -2), tema.ciscos[i % 3 ? 0 : 1]);
     if (d.batidas > batidas) for (let i = 0; i < 30; i++) sopra(d.x, 0.5, -0.5, 0, tema.ciscos[i % 3 ? 2 : 0]); noAr = d.noAr; batidas = d.batidas;
     voo.forEach((o, i) => { if (o.vida > 0) { o.vida -= dt; o.v.y -= 7 * dt; o.p.addScaledVector(o.v, dt); if (o.p.y < 0.02) { o.p.y = 0.02; o.v.set(0, 0, d.vel); } o.g += dt * 9; ciscos.setMatrixAt(i, M.makeRotationFromEuler(giroC.set(o.g, o.g * 0.7, o.g * 0.4)).setPosition(o.p)); } else ciscos.setMatrixAt(i, M2.makeScale(0, 0, 0)); }); ciscos.instanceMatrix.needsUpdate = true;
@@ -275,6 +277,7 @@ export async function criarMundo(tela, qual = 'sitio') {
     for (const m of TODOS) { m.count = 0; m.userData.perto = 0; } atras = -Infinity;
     // beira da pista: cerca, árvores, moitas e pedras, sempre as mesmas em cada trecho
     for (let i = Math.floor((d.dist - 5) / LANCE); i * LANCE - d.dist < (ralo ? 30 : vivo ? 60 : 72); i++) for (const l of [-1, 1]) { const s = i * LANCE, x = l * (L + 1.55 + 0.05 * Math.sin(i * 2.1)); poe(cercas, x, altura(x, s, aj.largura) - 0.03, d.dist - s, l > 0 ? 0 : Math.PI, 1, 0.94 + 0.1 * sorteio(i, l + 3)); }
+    if (paredoes) for (let i = Math.floor((d.dist - 14) / 13); i * 13 - d.dist < (ralo ? 45 : VISAO); i++) for (const l of [-1, 1]) { if (sorteio(i, l + 50) < 0.3) continue; const s = i * 13 + sorteio(i, l + 51) * 4, x = l * (L + 10.5 + sorteio(i, l + 52) * 5); poe(paredoes, x, altura(x, s, aj.largura) - 0.5, d.dist - s, l > 0 ? -Math.PI / 2 : Math.PI / 2, 0.9 + 0.4 * sorteio(i, l + 53), 0.75 + 0.6 * sorteio(i, l + 54), 1); }
     for (let i = Math.floor((d.dist - 6) / 5.5); i * 5.5 - d.dist < (ralo ? 45 : VISAO); i++) {
       const s = i * 5.5 + sorteio(i, 1) * 3, z = d.dist - s, longeDoCabo = (x) => (lift ? foraDoCabo(x, aj.largura) : x), l = sorteio(i, 2) < 0.5 ? -1 : 1, q = sorteio(i, 3), planta = (m, x, e, sm) => { const y = altura(x, s, aj.largura); poe(m, x, y - 0.05, z, sorteio(i, 4) * TAU, e); if (sm) poe(pes, x + sm * 0.12, y + 0.06, z, 0, sm, 1, sm * 0.8); };
       if (rua) { const cal = (m, x, e, sm) => { poe(m, x, altura(x, s, aj.largura) - 0.02, z, sorteio(i, 4) * TAU, e); if (sm) poe(pes, x + sm * 0.1, altura(x, s, aj.largura) + 0.05, z, 0, sm, 1, sm * 0.8); };   // a calçada: ipê, coqueiro, vaso, hidrante e o caramelo
@@ -284,6 +287,7 @@ export async function criarMundo(tela, qual = 'sitio') {
       if (vivo && !ralo) for (let k = 0; k < 4; k++) if (sorteio(i, 20 + k) < 0.78) planta(pinho, longeDoCabo((k < 2 ? -1 : 1) * (L + 6.5 + sorteio(i, 24 + k) * 17)), 0.7 + sorteio(i, 28 + k) * 0.7, 0);   // a mata fechada dos dois lados
       planta(moitas, -l * (L + 2.7 + sorteio(i, 7) * 5), 0.7 + sorteio(i, 8) * 0.7, 2.3); if (sorteio(i, 9) < 0.35) planta(pedras, l * (L + 2.4 + sorteio(i, 10) * 3), 0.6 + sorteio(i, 11) * 0.8, 1.3);
       if (i % 5 === 2 || i % 11 === 4) planta(vacas, -l * (L + 5 + sorteio(i, 12) * 5), 0.95 + sorteio(i, 13) * 0.15, 2.6);
+      if (tema.bici) { planta(moitas, l * (L + 2.3 + sorteio(i, 14) * 3.5), 0.6 + sorteio(i, 15) * 0.6, 1.8); if (sorteio(i, 16) < 0.3) planta(pedras, -l * (L + 3.2 + sorteio(i, 17) * 4), 0.7 + sorteio(i, 18) * 0.5, 1.3); }   // a chapada é mais cheia de perto: capim dourado e mandacaru dos dois lados
     }
     // a pista
     if (!d.semObstaculos) for (let i = primeiraDesde(d, aj, d.dist - 45); ; i++) {
@@ -316,7 +320,7 @@ export async function criarMundo(tela, qual = 'sitio') {
   const p = new THREE.Vector3(), inv = new THREE.Matrix4();
   return {
     atualizar, camadas, curva: () => uCurva.value / CURVA, curvar: (f) => { forcada = f; }, semCurva, revoada: (k, em) => vida.revoada(k, em, largura), nitidez, get nivel() { return nivel; }, aCadaQuadro: c.aCadaQuadro, desenhos: () => renderer.info.render.calls, triangulos: () => renderer.info.render.triangles,
-    enfeites: () => ({ pipas: vida.pipas(), rua: rua ? rua.conta() : null, sombra: sol.castShadow, grama: capim.instanceCount, filme: !!filme && filme.ligado, relevo: !!menina.material.normalMap, arvores: [...mangas.count ? [mangas] : [], ...jacas.count ? [jacas] : []].flatMap((m) => Array.from({ length: m.count }, (_, i) => { m.getMatrixAt(i, M); return [M.elements[12], M.elements[14]]; })) }),
+    enfeites: () => ({ pipas: vida.pipas(), rua: rua ? rua.conta() : null, poeira: soprou, paredoes: paredoes ? [-1, 1].map((l) => { let n = 0; for (let i = 0; i < paredoes.count; i++) { paredoes.getMatrixAt(i, M); if (M.elements[12] * l > 0) n++; } return n; }) : null, sombra: sol.castShadow, grama: capim.instanceCount, filme: !!filme && filme.ligado, relevo: !!menina.material.normalMap, arvores: [...mangas.count ? [mangas] : [], ...jacas.count ? [jacas] : []].flatMap((m) => Array.from({ length: m.count }, (_, i) => { m.getMatrixAt(i, M); return [M.elements[12], M.elements[14]]; })) }),
     naTela() {
       const x = (v) => p.set(v, 0.8, 0).applyMatrix4(ladeira.matrixWorld).project(camera).x, topo = O.cabeca.localToWorld(p.set(0, tema.esqui ? 0.405 : 0.445, 0)).clone(); ladeira.worldToLocal(topo);
       const r = { boneco: x(boneco.position.x), meio: x(0), esquerda: 9, direita: -9, baixo: 9, cima: -9, atras, vao: VAO, ceu: p.set(Math.sin(0) * 100, camera.position.y + 100 * Math.tan(8 * GRAU), camera.position.z - 100).project(camera).y, cabeca: topo.y - boneco.position.y };
