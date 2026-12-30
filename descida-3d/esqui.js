@@ -38,10 +38,10 @@ export function marcas({ THREE, ladeira }) {
 }
 /** Árvore que cairia no caminho das cadeirinhas vai para depois dele. */
 export const foraDoCabo = (x, larg) => { const perto = -x - larg / 2 - (FORA - LIVRE); return x < 0 && perto > 0 && perto < LIVRE * 2 ? x - LIVRE * 2 : x; };
-/** Teleférico à esquerda: postes, cabos e cadeirinhas que sobem de um lado e descem do outro. */
+/** Teleférico à esquerda: postes, cabos e cadeirinhas que sobem de um lado e descem do outro. O cabo tem um ponto a cada 5 m para entortar com a pista (FICHA-CAMADA-14.md). */
 export function teleferico({ THREE, ladeira, varios, poe, G, altura }) {
   const ALTO = 8.6, POSTES = 26, CADEIRAS = 11, postes = varios(G.poste, 7, { sombra: false }), cadeiras = varios(G.cadeira, 26, { sombra: false });
-  const cabos = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.05, 150), new THREE.MeshBasicMaterial({ color: '#46516a' }), 2); cabos.frustumCulled = false; ladeira.add(cabos); const M = new THREE.Matrix4();
+  const cabos = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.05, 150, 1, 1, 30), new THREE.MeshBasicMaterial({ color: '#46516a' }), 2); cabos.frustumCulled = false; ladeira.add(cabos); const M = new THREE.Matrix4();
   return { lista: [postes, cadeiras], atualizar(d, larg, tempo) {
     const x = -(larg / 2 + FORA); for (let i = Math.floor((d.dist - 8) / POSTES); i * POSTES - d.dist < 112; i++) { const s = i * POSTES + 9, y = altura(x, s, larg); poe(postes, x, y, d.dist - s, 0, 1, (ALTO - y) / 7.2, 1); }
     for (const l of [-1, 1]) { cabos.setMatrixAt((l + 1) / 2, M.makeTranslation(x + l * 1.35, ALTO, -65)); const anda = d.dist + l * tempo * 2.2; for (let i = Math.floor((anda - 6) / CADEIRAS); i * CADEIRAS - anda < 100; i++) poe(cadeiras, x + l * 1.35, ALTO - 0.05, anda - i * CADEIRAS, l > 0 ? 0 : Math.PI); } cabos.instanceMatrix.needsUpdate = true;

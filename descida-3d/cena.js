@@ -186,7 +186,7 @@ export async function criarMundo(tela, qual = 'sitio') {
   const eu = criarMenina(false), { boneco, corpo, menina, papelao, O } = eu; let outro = null;
   /** O outro jogador. Muito atrás ele sai da tela, para não tapar a minha menina. */
   function desenharOutro(d, aj, dt) {
-    const r = d.rival, z = r ? d.dist - r.dist : 99, ve = z > -VISAO && z < 2.2; if (ve && !outro) outro = criarMenina(true); if (!outro) return;
+    const r = d.rival, z = r ? d.dist - r.dist : 99, ve = z > -VISAO && z < 2.2; if (ve && !outro) { outro = criarMenina(true); entortarTudo(); } if (!outro) return;
     outro.boneco.visible = ve; if (!ve) return; outro.animar(r, aj, 0, dt, !!tema.esqui); outro.boneco.position.z = z;
     poe(setas, r.x, r.y + 2.05 + 0.1 * Math.sin(d.t * 5) - 0.4 * !emPe, z, d.t * 2, 1 + Math.min(2.5, Math.max(0, -z) / 18));
   }
@@ -231,9 +231,9 @@ export async function criarMundo(tela, qual = 'sitio') {
   }
 
   // ---------- a curva: cada material pendurado na ladeira empurra os pontos para o lado, do lugar da menina para a frente (RN-148 e 149) ----------
-  const uCurva = { value: 0 }, uPerto = { value: 5 }, semJeito = [], EMPURRA = 'float alem = max(0.0, -mvPosition.z - uPerto); mvPosition.x += uCurva * alem * alem; gl_Position = projectionMatrix * mvPosition;'; let forcada = null, vezes = 0;
+  const uCurva = { value: 0 }, uPerto = { value: 5 }, semJeito = [], tortos = new WeakSet(), EMPURRA = 'float alem = max(0.0, -mvPosition.z - uPerto); mvPosition.x += uCurva * alem * alem; gl_Position = projectionMatrix * mvPosition;'; let forcada = null, vezes = 0;
   function entortar(m) {
-    if (m.userData.torto) return; m.userData.torto = true;
+    if (tortos.has(m)) return; tortos.add(m);   // a marca fica fora do material: a cópia de um material leva o userData, mas não leva a curva
     const antes = m.onBeforeCompile, tinha = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey') ? m.customProgramCacheKey : null, marca = 'torto|' + (tinha ? tinha.call(m) : antes ? antes.toString() : '');
     m.onBeforeCompile = function (sh, r) {
       if (antes) antes.call(this, sh, r); sh.uniforms.uCurva = uCurva; sh.uniforms.uPerto = uPerto; const v = sh.vertexShader;
@@ -248,12 +248,12 @@ export async function criarMundo(tela, qual = 'sitio') {
       a curva só move os pontos, e a aresta entre dois pontos continua reta. RETA = quanto o meio de uma aresta pode ficar longe da curva (m). */
   const RETA = 0.1, semCurva = () => {
     const l = semJeito.slice(), I = new THREE.Matrix4(), M = new THREE.Matrix4(), volta = new THREE.Matrix4().copy(ladeira.matrixWorld).invert(), nome = (o, m) => o.type + ' ' + (o.geometry ? o.geometry.type : '') + ' ' + m.type;
-    pecas((m, o) => { const prog = renderer.properties.get(m).currentProgram; if (!m.userData.torto || (prog && !prog.getUniforms().map.uCurva)) l.push('sem curva: ' + nome(o, m)); });
+    pecas((m, o) => { const prog = renderer.properties.get(m).currentProgram; if (!tortos.has(m) || (prog && !prog.getUniforms().map.uCurva)) l.push('sem curva: ' + nome(o, m)); });
     ladeira.traverse((o) => {
       if (!o.isMesh || o.isSkinnedMesh || !o.geometry.attributes.position) return; const at = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : at.count; let pior = 0;
       for (let i = 0, vezes = o.isInstancedMesh ? o.count : 1; i < vezes; i++) {
         M.multiplyMatrices(volta, o.matrixWorld); if (o.isInstancedMesh) { o.getMatrixAt(i, I); M.multiply(I); } const e = M.elements;
-        for (let t = 0; t + 2 < n; t += 3) for (let k = 0; k < 3; k++) { const a = ix ? ix.getX(t + k) : t + k, b = ix ? ix.getX(t + (k + 1) % 3) : t + (k + 1) % 3; pior = Math.max(pior, Math.abs(e[2] * (at.getX(a) - at.getX(b)) + e[6] * (at.getY(a) - at.getY(b)) + e[10] * (at.getZ(a) - at.getZ(b)))); }
+        for (let t = 0; t + 2 < n; t += 3) for (let k = 0; k < 3; k++) { const a = ix ? ix.getX(t + k) : t + k, b = ix ? ix.getX(t + (k + 1) % 3) : t + (k + 1) % 3; const za = Math.min(0, e[2] * at.getX(a) + e[6] * at.getY(a) + e[10] * at.getZ(a) + e[14]), zb = Math.min(0, e[2] * at.getX(b) + e[6] * at.getY(b) + e[10] * at.getZ(b) + e[14]); pior = Math.max(pior, Math.abs(za - zb)); }   // só o pedaço da menina para a frente: para trás nada entorta
       }
       if (CURVA * pior * pior / 4 > RETA) l.push('reta por ' + pior.toFixed(0) + ' m: ' + nome(o, [].concat(o.material)[0]));
     });
