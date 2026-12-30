@@ -157,13 +157,18 @@ const letreiro = { nome: '', ate: 0 };
 musica.aoTrocar((m) => { const nome = '♪ ' + m.nome + ' · ' + m.autor; if (nome !== letreiro.nome) { letreiro.nome = nome; letreiro.ate = performance.now() + 6000; J.olhou = 0; } botoesDeSom(); });
 const escrever = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; }, milhar = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
 function placar() {
-  escrever('hudTempo', Math.ceil(Math.max(0, PARTIDA - J.d.t)) + 's'); escrever('hudPontos', milhar(J.d.pontos)); escrever('hudVezes', 'x' + multiplicador(J.d.sequencia)); escrever('btJoga', tema.coisa + ' ' + J.d.municao); $('btJoga').classList.toggle('vazio', !J.d.municao);
+  escrever('hudTempo', Math.ceil(Math.max(0, PARTIDA - J.d.t)) + 's'); escrever('hudPontos', milhar(J.d.pontos)); escrever('hudVezes', 'x' + multiplicador(J.d.sequencia)); comCoisa('btJoga', tema.coisa + ' ' + J.d.municao); $('btJoga').classList.toggle('vazio', !J.d.municao);
   const g = proximoGesto(J.d, ajuste), t = g && g.avisar ? (g.tipo === 'tronco' ? '⬆ PULE!' : '⬇ AGACHE!') : '';
   if (t && !$('dica').classList.contains('on')) efeitos.tocar(g.tipo === 'tronco' ? 'pule' : 'agache');
   if (t) escrever('dica', t); $('dica').classList.toggle('on', !!t);
   escrever('contagem', J.contagem > 0 ? String(Math.ceil(J.contagem)) : ''); $('contagem').classList.toggle('on', J.contagem > 0 && !(naDupla && sala && sala.faltam() === null));
 }
-function aviso(t) { if ($('aviso').textContent !== t) $('aviso').textContent = t; $('aviso').classList.toggle('on', !!t); }
+/** Escreve um texto que pode trazer a coisa que se joga. Onde ela é desenho nosso (tema.desenho: não há figurinha de lama em toda TV antiga), a marca vira o desenho. */
+function comCoisa(id, t) {
+  const e = $(id), partes = tema.desenho ? t.split(tema.coisa) : [t]; if (e.textContent === partes.join('') && e.getElementsByTagName('i').length === partes.length - 1) return;
+  e.textContent = partes[0]; for (let i = 1; i < partes.length; i++) { const d = document.createElement('i'); d.className = tema.desenho; e.appendChild(d); e.appendChild(document.createTextNode(partes[i])); }
+}
+function aviso(t) { comCoisa('aviso', t); $('aviso').classList.toggle('on', !!t); }
 
 // ---------- entrar, medir, sair ----------
 const NOME_MODO = { desenho: 'Só o desenho', junto: 'Leitura junto', junto15: 'Leitura junto, até 15/s', separada: 'Leitura separada', separadaCPU: 'Leitura separada, no processador' };
