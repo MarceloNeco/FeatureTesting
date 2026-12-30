@@ -21,6 +21,17 @@ A RN-121 e os CA-175 e CA-176 (curvas) já valem para os quatro cenários desde 
 - **Escolha escondida, download e recorde** (RN-116, CA-178, CA-181): testes em `teste/bicicleta.test.js`.
 - **Bola de lama no botão e no aviso** (RN-120, CA-179): no tema, `desenho: 'lama'` diz que a coisa que se joga é um desenho da página (`i.lama` no `index.html`,
   feito só com cores, sem imagem) e `coisa` vira só a marca do lugar dele no texto; `comCoisa` no `jogo.js` troca a marca pelo desenho. Os outros cenários seguem com a figurinha.
+- **A menina na bicicleta** (RN-118, CA-171, CA-172): `estudio/ciclista-jogo.py` faz o modelo leve (12.980 triângulos, 1.804 da bicicleta; 29 ossos: os dela de sempre,
+  mais `quadro`, `garfo`, `rodaF`, `rodaT`, `nuca`, as luvas e marcas de lugar) e as duas imagens (337 KB); `bicicleta.js` tem a pose (`poseDeBicicleta`) e a medição do
+  teste (`medirBicicleta`); testes em `teste/bicicleta-pose.test.js`. **O guidão do jogo fica a 0,75 m** (o da imagem aprovada tem 0,815 m): era o ponto apertado
+  previsto, e a imagem não foi refeita (6 cm não se veem). **Agachada, o ponto mais alto fica a 0,99 m (vão de 1,02 m), e para caber o peito entra de 2 a 4 cm no guidão,**
+  escondido da câmera; o teste de "nada atravessado" tolera 2 cm com o corpo em cápsulas. Os pedais não giram (ela desce sem pedalar) e os raios são pintados.
+- **A chapada** (RN-119 da terra, parte da RN-122, CA-170, CA-177 por quadro): peças em `estudio/terra.mjs` (pedras, cupinzeiro, tronco com cogumelos, cipó entre duas
+  árvores, monte de terra com tábuas; ipê, buriti, capim dourado, barranco, pedras com mandacaru, arara no toco, paredão de arenito), 237 KB; chão, fundo, nuvens e capa por
+  `estudio/paisagem-bicicleta.py`; testes em `teste/bicicleta-pecas.test.js`. No `cena.js`, só com `tema.bici`: paredões dos dois lados com vãos (`paredoes`), mais capim e
+  mandacaru de perto, poeira vermelha atrás da roda, sem pipas no céu, passarinhos pousando na altura do barranco. Trecho mais cheio: 33 desenhos e 160 mil triângulos
+  (teto 40 e 300 mil). A pasta pesa 1.196 KB com um lugar (teto 2.400 KB para os quatro).
+- **Não feito nesta fatia:** capim das peças balançando, poças de lama e marca do pneu que a roda deixa (a marca do chão é pintada), sons próprios, os outros três lugares.
 - **Achado no caminho, consertado** (defeito antigo, valia para o skate): quando a música do catálogo não chegava, a seguinte da fila podia ser a própria de outro
   cenário. `alheia()` em `som.js` pula essa música; teste RN-123 em `teste/bicicleta.test.js` (seis começos seguidos com o acervo fora do ar).
 
