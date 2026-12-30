@@ -21,7 +21,7 @@ dizer o que houve, em vez de ficar muda.
 - **RN-143** Um cenário novo só abre depois que o anterior foi desligado: nunca ficam dois desenhos em 3D ligados.
 - **RN-144** Se o navegador perder o desenho em 3D durante a descida, o jogo percebe na hora, para o tempo e os pontos, mostra "Arrumando o desenho…", abre o cenário de novo um degrau
   mais leve (a mesma nitidez menor que o aparelho lento já usa) e continua a mesma descida de onde estava.
-- **RN-145** Na terceira perda da mesma descida o jogo para e explica: "Este aparelho não está aguentando o desenho de <cenário>." Na TV, o celular mostra o motivo (RN-104).
+- **RN-145** Na terceira perda da mesma descida o jogo para e explica: "Este aparelho não está aguentando o desenho do jogo." Na TV, o celular mostra o motivo (RN-104).
 - **RN-146** Perda com o jogo em segundo plano (a pessoa saiu e voltou) só reabre o cenário: não conta para as três e não deixa o desenho mais leve.
 
 ## Critérios de aceite
