@@ -1,0 +1,115 @@
+# Slide, camada 11: bicicleta, da chapada até a praia (quarto cenário)
+
+**Situação: proposta, esperando o ok do dono na imagem** (`estudio/bicicleta-proposta.webp`). Nada disto está no jogo ainda.
+**Para que serve:** descer de bicicleta por quatro lugares do Brasil numa descida só. Pedido do dono (30/Dez/2026): "mistura de ciclovia na beira da
+praia, estrada de terra na roça, chapada de terra vermelha, trilha na mata (com curvas e obstáculos)". Rumo do desenho, o mesmo do skate: "Eu quero que
+continue parecendo um desenho, não um filme. Mas ele tem que ser com o mínimo de detalhe decente."
+
+**Como o pedido foi lido (é proposta, o dono corrige):** uma descida "da chapada até a praia", sempre nesta ordem: chapada de terra vermelha, trilha na
+mata, estrada de terra da roça, ciclovia na beira da praia. A imagem aperta a viagem inteira numa vista só, para o dono ver os quatro de uma vez; no jogo
+cada lugar dura um quarto da partida e os outros aparecem só ao longe.
+
+## Regras
+As regras do jogo não mudam: mesma pista, mesmos tamanhos, mesmos pontos, mesmos comandos. Muda o desenho, o som e o que se joga.
+
+| # | Regra |
+|---|---|
+| RN-116 | A tela inicial ganha a quarta escolha: 🚲 bicicleta, com recorde próprio, também no "Jogar na TV" e no "Jogar de dois" |
+| RN-117 | A descida passa por quatro lugares, sempre na mesma ordem: chapada, mata, roça e praia. Cada um dura 15 dos 60 segundos da partida. A troca é pelo tempo, e não pela distância, para toda partida terminar na praia, mesmo a de quem bateu muito. O lugar novo começa lá longe e vem chegando; nada troca de repente na frente da menina |
+| RN-118 | A menina desce sentada numa bicicleta de trilha de criança (aro 20), de capacete com aba, luvas, joelheira e cotoveleira. Mãos sempre no guidão e pés sempre nos pedais; as rodas giram; na curva, ela inclina junto com a bicicleta; no pulo, a bicicleta vai junto e ela levanta do selim; agachada, deita o peito no guidão |
+| RN-119 | Obstáculos com os tamanhos de sempre (cubo 1,4 m de largura e 1,2 m de altura; cone 1,2 m; tronco 0,45 m, de lado a lado; galho com vão de 1,02 m; rampa de 2,6 x 3 m, borda a 0,9 m). O desenho de cada um está na tabela "Obstáculos" |
+| RN-120 | O que se joga é bola de lama. Obstáculo acertado espirra lama; quem leva, na dupla, fica enlameado e a bicicleta bambeia. Nada violento. O botão de jogar mostra um desenho nosso da bola de lama (não há figurinha de lama que apareça em toda TV antiga) |
+| RN-121 | A trilha faz curvas só no desenho: o chão, a beira e os obstáculos lá na frente aparecem entortados para um lado e para o outro, e o fundo gira junto. A regra continua com a pista reta (ver "Curvas") |
+| RN-122 | Caminho vivo. Chapada: araras, capim dourado balançando, buritis, poeira vermelha atrás da roda. Mata: tucano no cipó, folhas caindo, samambaias. Roça: porteira aberta, vacas, milharal, cata-vento girando. Praia: ciclovia vermelha com faixa branca, coqueiros, guarda-sóis, barcos e farol. Em todos: marca do pneu no chão e poças de lama que espirram quando a roda passa (as poças são só desenho, não contam na regra) |
+| RN-123 | Sons de pneu na terra, lama espirrando e batida na madeira, feitos do mesmo jeito dos outros cenários. A música própria fica para depois (ver "Fora desta versão"): até lá a partida abre com uma música do catálogo |
+
+### Obstáculos
+Dois jogos de desenho, com as mesmas medidas: um para a terra (chapada, mata e roça) e um para a ciclovia. Na imagem só aparece o da terra.
+
+| Na regra | Na terra (está na imagem) | Na ciclovia da praia (não está na imagem) |
+|---|---|---|
+| cubo, 1,4 m de largura e 1,2 m de altura | pedras empilhadas | castelo de areia |
+| cone, 1,2 m | cupinzeiro | guarda-sol fechado, fincado na areia |
+| tronco, 0,45 m, de lado a lado (pula) | tronco caído, com musgo e cogumelos | tronco de coqueiro caído (o mesmo modelo, com outra cor) |
+| galho, vão de 1,02 m (agacha) | cipó de uma árvore à outra, com fios e folhas pendurados | fio de bandeirinhas baixo |
+| rampa, 2,6 x 3 m, borda a 0,9 m | monte de terra batida com tábuas por cima | monte de areia com as mesmas tábuas |
+
+## Critérios de aceite
+- **CA-170** Dada a bicicleta, então cada obstáculo dos dois jogos de desenho tem o tamanho da regra (o mesmo teste do sítio, da neve e do skate).
+- **CA-171** Dada cada pose (reta, curvas, pulo, agachada, levou lama), então as duas rodas ficam no chão ou no ar junto com ela, as duas mãos tocam o guidão, os dois pés tocam os pedais e nada fica solto ou atravessado.
+- **CA-172** Dada a pose agachada, então ela e a bicicleta ficam abaixo do vão do cipó (1,02 m).
+- **CA-173** Dada uma partida inteira, então aparecem chapada, mata, roça e praia, nesta ordem, 15 segundos cada, e a partida termina na praia.
+- **CA-174** Dada a troca de um lugar para o outro, então o chão não mostra buraco nem emenda dura, e nenhuma coisa aparece ou some a menos de 40 m da menina.
+- **CA-175** Dada a mesma partida (mesma semente e mesmos comandos) com a curva do desenho ligada e desligada, então lugares, batidas e pontos são idênticos.
+- **CA-176** Dada a curva do desenho ligada, então na tela a menina e cada obstáculo continuam no mesmo lugar um em relação ao outro: batida que se vê é batida que conta, e o que passa ao lado não conta.
+- **CA-177** Dado o cenário, então até 40 desenhos e 300 mil triângulos por quadro, também durante a troca de lugar, e a pasta pesa menos de 2.400 KB, sem contar a música (ver "Desempenho": é mais que os 1.900 KB dos outros, e o dono decide).
+- **CA-178** Dada a bicicleta escolhida, então nada do sítio, da neve nem do skate é baixado, e o contrário também.
+- **CA-179** Dado o arremesso, então sai bola de lama e o botão mostra o desenho dela; quem leva na dupla bambeia e segue. O bambear não tem teste (é só desenho); o resto tem.
+- **CA-180** Dada a TV de 2021 (Chromium 79), com e sem WebGL 2, então o cenário abre e desenha, com a curva do desenho ou, se ela não couber ali, com a trilha reta. Sem teste automático (o Chromium 79 não entra na bateria): conferir à mão; o teste CA-91 confere a escrita dos arquivos.
+- **CA-181** Dado o fim da partida, então o recorde da bicicleta não mexe nos outros três.
+
+Os números 182 a 189 (critérios) e 124 a 129 (regras) ficam livres para o que a conversa com o dono acrescentar.
+
+## Curvas
+Hoje a pista do jogo é reta. A regra (`regras.js`) só conhece duas medidas: o lado em que a menina está e quanto já desceu. O desenho (`cena.js`) já finge
+curvas largas girando o fundo até 7 graus para cada lado, mas o chão na frente dela continua reto. Há três caminhos:
+
+| Caminho | O que a pessoa vê | O que custa |
+|---|---|---|
+| 1. Deixar como está | O fundo gira, a trilha na frente é reta | Nada |
+| 2. Curva só no desenho (**recomendado**) | A trilha serpenteia na frente dela: chão, beira e obstáculos entortam para o lado conforme a distância | Uma conta a mais no desenho de cada coisa do `cena.js`; conferir sombra, TV de 2021 e os testes de imagem. A regra não muda uma linha |
+| 3. Curva de verdade na regra | A menina teria de virar para acompanhar | Muda pista, comandos e testes dos quatro cenários. Não recomendo |
+
+No caminho 2 a curva começa suave (desvio de até uns 6 m a 60 m de distância) e o horizonte não inclina, para não dar enjoo em criança. Se no aparelho
+lento a conta pesar, a bicicleta cai sozinha para o caminho 1.
+
+## O que na imagem é do Blender e fica mais simples no jogo
+A imagem parada usa cerca de 930 mil faces e luz calculada com calma. No jogo:
+
+| Na imagem | No jogo |
+|---|---|
+| Os quatro lugares na mesma vista | um lugar de cada vez; os outros entram no panorama do fundo e vêm chegando com a descida |
+| Menina esculpida (226 mil pontos) | modelo de até 13 mil triângulos, com cor e relevo assados em imagem, como na neve e no skate, e ossos para as poses |
+| Bicicleta montada peça por peça (48 raios, corrente, cabos de freio, pneu com cravos) | um modelo leve junto com a menina; rodas separadas para girar, com os raios pintados num disco; corrente, cabos e cravos pintados |
+| Paredão de arenito esculpido, com as camadas no relevo | poucos pedaços de paredão com o relevo pintado, repetidos |
+| Árvores com milhares de folhas soltas, cipós fio a fio, samambaias folha a folha | copas e samambaias de cartões com folhas pintadas; o cipó do obstáculo é um modelo simples |
+| Milharal pé a pé, cerca tábua a tábua, vacas e casa modeladas | cartões e peças repetidas num desenho só; casa, vacas e cata-vento simples |
+| Praia, mar, barcos, farol, morros e nuvens | panorama fotografado desta mesma cena |
+| Chão pintado de cima, com rachaduras, pedrinhas e a marca do pneu | uma imagem que se repete para cada lugar, mais poças e pedras soltas por cima |
+| Poça que reflete o céu, luz que rebate no paredão | uma luz de sol com sombra, luz do céu e sombra dos cantos já pintada nas imagens |
+
+O desenho, as cores e a arrumação são os da imagem; o que se perde é maciez de luz e detalhe visto de muito perto.
+
+## Desempenho
+**Por quadro cabe.** Só um lugar é desenhado de cada vez (na troca, o fim de um e o começo do outro), então a conta é a dos outros cenários: repetidos num
+desenho só, o resto no panorama. Aparelho lento desliga sombra e tratamento da imagem, como hoje.
+
+**No peso da pasta, não cabe do mesmo jeito.** O skate pesa 1.604 KB com um lugar só. Aqui, a menina com a bicicleta (perto de 460 KB), os obstáculos e
+a capa servem aos quatro lugares, mas cada lugar pede o seu chão, o seu fundo e as suas coisas de beira de caminho. A conta honesta, com cada lugar mais
+simples que a rua do skate, dá perto de 2.300 KB. Três saídas:
+
+| Saída | O que muda |
+|---|---|
+| A. Teto de 2.400 KB só para a bicicleta (**recomendado**) | A primeira vez demora um pouco mais para abrir (uns 40 % a mais que o skate). Os quatro lugares saem de uma vez |
+| B. Manter 1.900 KB | Cada lugar fica bem mais pobre de beira de caminho (o fundo pintado faz quase tudo). Risco de não ficar "decente" |
+| C. Dois lugares agora, dois depois | Primeiro chapada e mata (os das "curvas e obstáculos"), dentro dos 1.900 KB; roça e praia numa versão seguinte |
+
+Os sons de todos os cenários juntos hoje cabem em 700 KB; os da bicicleta (pneu na terra, lama) pedem subir esse teto, e o número entra aqui quando os
+sons existirem.
+
+## Pontos apertados, ditos antes
+- **Agachar de bicicleta:** o guidão da imagem fica a 0,82 m do chão e o capacete tem de passar abaixo de 1,02 m. Só cabe com ela bem deitada sobre o
+  guidão. Se a pose não ficar natural, o guidão do jogo desce para uns 0,75 m (a bicicleta continua parecendo de criança) e a imagem é refeita igual.
+- **Cupinzeiro na roça e na mata:** o jogo de obstáculos "da terra" foi pensado para os três lugares; na mata o cupinzeiro pode parecer fora de lugar.
+  Trocar por um toco de árvore só na mata é um modelo a mais (cabe na saída A).
+- **A imagem mostra a mata só de um lado da trilha,** para o vale e o mar aparecerem. No jogo, dentro da mata, há árvores dos dois lados.
+
+## Fora desta versão
+- Música própria da bicicleta (os créditos de música voltam depois de 25/01/2027; decide o dono).
+- Obstáculos diferentes em cada um dos quatro lugares (fardo de feno na roça, por exemplo): ficam dois jogos, terra e praia.
+- Bichos atravessando a trilha, outras pessoas na ciclovia, chuva, lama que suja a tela, manobras com pontos, escolher a bicicleta ou a personagem.
+- Vacas, barcos e cata-vento ao longe ficam no fundo pintado; só o cata-vento perto da estrada gira.
+
+## Como refazer a imagem
+Da pasta `descida-3d`: `python estudio/ciclista.py PASTA 0.004` e depois `python estudio/trilha.py PASTA saida.png` (Blender por programa, sem serviço
+de fora e sem crédito). `PASTA` é uma pasta de rascunho, fora do repositório. Para um rascunho rápido: `python estudio/trilha.py PASTA saida.png 400 14`.
