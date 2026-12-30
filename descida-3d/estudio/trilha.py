@@ -324,4 +324,6 @@ for i, q in enumerate(((-250, 1500, 235, 46), (150, 1700, 330, 58), (330, 1400, 
 # ---------- luz, céu e câmera: os mesmos da ladeira de skate ----------
 BX = ZB; FIM_ = FONTE.split('# ---------- luz, céu e câmera ----------')[1].rstrip().split('\n'); exec('\n'.join(FIM_[:-1]))
 if PERTO: x, y, h, dist = [float(q) for q in PERTO.split(',')]; alvo = lugar(x, y, h).translation; olho = alvo + Vector((dist * .25, -dist * .85, dist * .42)); c.location = olho; c.rotation_euler = (alvo - olho).to_track_quat('-Z', 'Y').to_euler(); c.data.angle = math.radians(40); sc.render.resolution_y = LARG
+DEITADO = float(os.environ.get('DEITADO', 0))                                  # tela deitada (largura / altura): a câmera do jogo abre 60 graus, fica um pouco mais longe e olha mais alto (cena.js)
+if DEITADO and not PERTO: D = 6 * .86; olho, alvo = S(.0, -D, .95 + D * .38), S(0, 7.2, 1.7); c.location = olho; c.rotation_euler = (alvo - olho).to_track_quat('-Z', 'Y').to_euler(); c.data.angle = math.radians(60); sc.render.resolution_y = round(LARG / DEITADO)
 exec(FIM_[-1])

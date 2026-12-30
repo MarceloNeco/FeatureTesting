@@ -1,6 +1,7 @@
 # Slide, camada 11: bicicleta, da chapada até a praia (quarto cenário)
 
-**Situação: proposta, esperando o ok do dono na imagem** (`estudio/bicicleta-proposta.webp`). Nada disto está no jogo ainda.
+**Situação: imagem aprovada pelo dono em 30/Dez/2026** ("se essa for a imagem, tá aprovada"; `estudio/bicicleta-proposta.webp`). **As regras abaixo ainda são
+proposta:** falta o "pode" dele nas decisões abertas (curvas, peso). Nada disto está no jogo ainda.
 **Para que serve:** descer de bicicleta por quatro lugares do Brasil numa descida só. Pedido do dono (30/Dez/2026): "mistura de ciclovia na beira da
 praia, estrada de terra na roça, chapada de terra vermelha, trilha na mata (com curvas e obstáculos)". Rumo do desenho, o mesmo do skate: "Eu quero que
 continue parecendo um desenho, não um filme. Mas ele tem que ser com o mínimo de detalhe decente."
@@ -96,6 +97,25 @@ simples que a rua do skate, dá perto de 2.300 KB. Três saídas:
 
 Os sons de todos os cenários juntos hoje cabem em 700 KB; os da bicicleta (pneu na terra, lama) pedem subir esse teto, e o número entra aqui quando os
 sons existirem.
+
+## Telas: como os controles aparecem em cada aparelho
+Pedido do dono (30/Dez/2026): "seria legal ver uma versão com celular deitado, ou TV, tablet, desktop [...] pra saber como os controles vão aparecer na tela".
+Feitas sete imagens paradas (celular deitado com o dedo e com o corpo, tablet deitado, computador com o teclado, TV, celular em pé com o corpo e com o dedo):
+o jogo de verdade aberto em cada tamanho de tela, com a imagem da bicicleta no lugar do desenho 3D e a bola de lama no lugar do balão. Os controles são os
+mesmos dos outros cenários, sem nada novo: tempo, pontos e multiplicador no alto; o aviso de como jogar a bola nos primeiros segundos (levantar o braço,
+tocar no botão ou apertar X); o botão da bola com quantas restam; Sair e Ajustes embaixo; no computador, as teclas à vista; na TV, nenhum botão.
+A imagem deitada sai do mesmo estúdio com `DEITADO=<largura/altura>` (a câmera de tela deitada do jogo: abre 60 graus, fica um pouco mais longe).
+As imagens e o roteiro que as faz (`telas.mjs`) estão no repositório `frentes`, em `passagens/materiais/slide-bicicleta/`.
+
+**O que a imagem deitada mostrou:** a cena foi montada para o celular em pé, e na tela larga as laterais aparecem vazias (chão liso à esquerda, paredão sem
+nada à direita). Vira regra:
+
+| # | Regra |
+|---|---|
+| RN-124 | Em tela deitada (celular, tablet, computador, TV) a beira do caminho vai até as bordas da tela nos quatro lugares: nada de chão liso ou vazio dos lados |
+
+- **CA-182** Dada a tela deitada mais larga que o jogo aceita, quando a descida passa por cada um dos quatro lugares, então nas duas faixas laterais da
+  tela (o quinto de cada lado) há coisas de beira de caminho desenhadas, e não só chão ou céu.
 
 ## Pontos apertados, ditos antes
 - **Agachar de bicicleta:** o guidão da imagem fica a 0,82 m do chão e o capacete tem de passar abaixo de 1,02 m. Só cabe com ela bem deitada sobre o
