@@ -9,6 +9,7 @@ import { ambiente, neveViva, cinema, roupa, polvilho, vidro, ouro } from './cine
 import { TEMAS } from './temas.js';
 import { poseDeEsqui, marcas, teleferico, foraDoCabo } from './esqui.js';
 import { outraRoupa } from './roupa.js';
+import { poseDeBicicleta, medirBicicleta } from './bicicleta.js';
 import { poseDeSkate } from './skate.js';
 import { fazerRua } from './rua.js';
 const VISAO = 110, LADEIRA = 13 * Math.PI / 180, NITIDEZ = [2, 1.5, 1, 0.75, 0.5], TAU = Math.PI * 2;
@@ -71,7 +72,7 @@ export async function criarMundo(tela, qual = 'sitio') {
   /** Quanto cada camada gira (em radianos) com a menina no lado x, a dist metros do começo, seg segundos depois. A ladeira faz curvas largas. */
   function camadas(x, dist, seg = 0) { const curva = Math.sin(dist * TAU / VOLTA) * GIRO; return { mata: x * 0.42 * GRAU + curva, morros: x * 0.2 * GRAU + curva * 0.72, nuvens: x * 0.07 * GRAU + curva * 0.5 + seg * 0.0035, altas: x * 0.03 * GRAU + curva * 0.42 + seg * 0.0016 }; }
 
-  const emPe = !!(tema.esqui || tema.rua);                                    // de esqui ou de skate ela vai em pé, sem papelão
+  const emPe = !!(tema.esqui || tema.rua || tema.bici);                                    // de esqui ou de skate ela vai em pé, sem papelão
   // ---------- chão ----------
   grama.wrapS = grama.wrapT = THREE.RepeatWrapping; grama.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const chao = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: grama, vertexColors: true }));
@@ -148,27 +149,27 @@ export async function criarMundo(tela, qual = 'sitio') {
   const O = {}, ossos = G.menina.userData.ossos.map((b) => { const o = new THREE.Bone(); O[b.nome] = o; return o; });
   G.menina.userData.ossos.forEach((b, i) => { const pai = G.menina.userData.ossos[b.pai]; ossos[i].position.set(...b.em.map((v, j) => v - (pai ? pai.em[j] : 0))); if (pai) ossos[b.pai].add(ossos[i]); });
   const menina = new THREE.SkinnedMesh(G.menina, matMenina); menina.add(ossos[0]); menina.updateMatrixWorld(true); menina.bind(new THREE.Skeleton(ossos)); menina.castShadow = menina.receiveShadow = true; menina.frustumCulled = false;
-  corpo.add(menina); const papelao = emPe ? null : new THREE.Mesh(G.papelao, mat); if (papelao) { papelao.castShadow = papelao.receiveShadow = true; corpo.add(papelao); } const esquiar = tema.esqui ? poseDeEsqui(O, G.menina.userData.ossos) : tema.rua ? poseDeSkate(O, G.menina.userData.ossos, THREE) : null;
-  const sombra = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.1), pes.material.clone()); sombra.material.opacity = tema.sombra; sombra.material.polygonOffset = false; sombra.renderOrder = -0.5; sombra.rotation.x = -Math.PI / 2; boneco.add(sombra);
+  corpo.add(menina); const papelao = emPe ? null : new THREE.Mesh(G.papelao, mat); if (papelao) { papelao.castShadow = papelao.receiveShadow = true; corpo.add(papelao); } const esquiar = tema.esqui ? poseDeEsqui(O, G.menina.userData.ossos) : tema.rua ? poseDeSkate(O, G.menina.userData.ossos, THREE) : tema.bici ? poseDeBicicleta(O, G.menina.userData.ossos, THREE) : null; if (tema.bici) matMenina.alphaTest = 0.4;   // na bicicleta, o vão entre os raios das rodas é transparência do desenho
+  const sombra = new THREE.Mesh(new THREE.PlaneGeometry(tema.bici ? 1.15 : 1.7, tema.bici ? 2.5 : 2.1), pes.material.clone()); sombra.material.opacity = tema.sombra; sombra.material.polygonOffset = false; sombra.renderOrder = -0.5; sombra.rotation.x = -Math.PI / 2; boneco.add(sombra);
   const mola = { x: 0, vx: 0, z: 0, vz: 0 };
   const S = { curva: 0, baixo: 0, ar: 0, tonto: 0 }, chega = (k, alvo, dt, tempo) => { S[k] += (alvo - S[k]) * (1 - Math.exp(-dt / tempo)); };
   const gira = (nome, x, y, z) => O[nome].rotation.set(x, y, z);
   /** Cada pose é um pouco de cada coisa ao mesmo tempo: curva (-1 a 1), agachada, no ar e tonta (0 a 1). */
   function posar(d, aj, dt, tomba) {
     const t = d.t, treme = Math.min(1, d.vel / 14) * (1 - S.ar) * 0.02 * Math.sin(t * 31), c1 = S.curva, dirE = Math.max(0, -c1), dirD = Math.max(0, c1), b = S.baixo, a = S.ar, w = S.tonto, bal = Math.sin(t * 22) * w;
-    if (esquiar) esquiar(S, t, d.vel, tomba); else {
+    if (esquiar) esquiar(S, t, d.vel, tomba, d); else {
     gira('quadril', 0, 0, 0); gira('barriga', 0.1 - 0.62 * b - 0.12 * a + treme, -c1 * 0.18, -c1 * 0.2 + bal * 0.2); gira('peito', 0.05 - 0.6 * b + 0.12 * a, -c1 * 0.16, -c1 * 0.2 + bal * 0.2); gira('cabeca', -0.04 + 0.5 * b + 0.12 * a, c1 * 0.1, c1 * 0.26 - bal * 0.3);
     // braço de dentro da curva procura o chão; o de fora abre; no ar, os dois sobem; tonta, sacodem
     const sacode = Math.sin(t * 19) * 0.5 * w, alto = 1.95 * a + 1.1 * w;
     gira('bracoE', 0.95 * b - 0.35 * (1 - b) * (1 - a), 0, 0.42 * (1 - a) * (1 - w) - alto - sacode - dirD * 1.05 * (1 - a) - dirE * 0.3); gira('bracoD', 0.95 * b - 0.35 * (1 - b) * (1 - a), 0, -0.42 * (1 - a) * (1 - w) + alto - sacode + dirE * 1.05 * (1 - a) + dirD * 0.3);
     gira('maoE', 0.3 * b, 0, 0.25 * a + 0.15 * Math.sin(t * 9) * a - 0.15); gira('maoD', 0.3 * b, 0, -0.25 * a + 0.15 * Math.sin(t * 9 + 1) * a + 0.15);
     }
-    const u = (d.t - d.jogouEm) / 0.42; if (u >= 0 && u < 1) {               // arremesso: o braço sobe para trás e vem por cima, com o corpo junto
+    const u = (d.t - d.jogouEm) / 0.42; if (u >= 0 && u < 1 && !tema.bici) {               // arremesso: o braço sobe para trás e vem por cima, com o corpo junto
       const s = d.jogouLado, arma = macio(u / 0.25), solta = macio((u - 0.25) / 0.3), volta = 1 - macio((u - 0.62) / 0.38); O[s > 0 ? 'bracoD' : 'bracoE'].rotation.set((0.55 * arma - 2.1 * solta) * volta, 0, s * 2.25 * arma * volta); O[s > 0 ? 'maoD' : 'maoE'].rotation.set((0.9 * arma - 0.9 * solta) * volta, 0, 0); O.peito.rotation.y += s * (-0.5 * arma + 0.95 * solta) * volta;
     }
     const p1 = 0.05 * Math.sin(t * 13) * (1 - a); if (!esquiar) { gira('coxaE', -0.16 * b + 0.3 * a + p1 * 0.4 + dirE * 0.08, 0.06, 0); gira('coxaD', -0.16 * b + 0.3 * a - p1 * 0.4 + dirD * 0.08, -0.06, 0); gira('canelaE', 0.18 * b - 0.35 * a - p1, 0, 0); gira('canelaD', 0.18 * b - 0.35 * a + p1, 0, 0); }
     // rabo de cavalo: uma mola que fica para trás quando ela vira, sobe quando ela cai
-    const px = 0.25 + Math.min(1, d.vel / 16) * 0.28 + (d.noAr ? -d.vy * 0.14 : 0) + 0.5 * b, pz = -d.vx / aj.lateral * 0.7, n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n;
+    const px = 0.25 + Math.min(1, d.vel / 16) * 0.28 + (d.noAr ? -d.vy * 0.14 : 0) + (tema.bici ? 0 : 0.5 * b), pz = -d.vx / aj.lateral * 0.7, n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n;
     for (let i = 0; i < n; i++) { mola.vx += ((px - mola.x) * 150 - mola.vx * 9) * h; mola.vz += ((pz - mola.z) * 130 - mola.vz * 7) * h; mola.x += mola.vx * h; mola.z += mola.vz * h; }
     const lim = (v) => Math.max(-0.95, Math.min(1.1, v)); gira('rabo1', -lim(mola.x) * 0.75, 0, lim(mola.z) * 0.8); gira('rabo2', -lim(mola.x) * 0.6 + 0.08 * Math.sin(t * 8), 0, lim(mola.z) * 0.8);
   }
@@ -177,9 +178,9 @@ export async function criarMundo(tela, qual = 'sitio') {
     const tonta = d.t < d.livreAte && d.batidas ? Math.min(1, d.livreAte - d.t) : 0, jogou = d.t - d.jogouEm, abaixa = d.agachado || (fazBola && jogou > 0.5 && jogou < 1.05 && !d.noAr);
     chega('curva', Math.max(-1, Math.min(1, d.vx / aj.lateral * 0.7 + dir * 0.4)), dt, 0.07); chega('baixo', abaixa ? 1 : 0, dt, 0.06); chega('ar', d.noAr && !d.agachado ? 1 : 0, dt, d.noAr ? 0.07 : 0.1); chega('tonto', tonta, dt, 0.05);
     const curva = d.vx / aj.lateral, k = d.t - (d.levouEm === undefined ? -9 : d.levouEm), levou = k >= 0 && k < 1 ? k : 0, cai = Math.min(1, Math.sin(levou * Math.PI) * 1.6);   // quem leva: na neve tomba de lado e levanta; no papelão roda como pião
-    const tomba = -curva * (tema.esqui ? 0.34 : tema.rua ? 0.13 : 0.2) + Math.sin(d.t * 28) * 0.16 * tonta + (tema.rua ? Math.sin(levou * 30) * 0.2 * cai : 0); posar(d, aj, dt, tomba);   // na rua, quem leva o balão bambeia no skate
-    boneco.position.set(d.x, d.y + 0.03, 0); sombra.position.set(0, 0.02 - (d.noAr ? d.y : 0), -0.05); sombra.scale.setScalar(1 - Math.min(0.5, d.y * 0.18));
-    corpo.rotation.set(d.noAr ? Math.max(-0.3, Math.min(0.35, d.vy * 0.07)) : d.y > 0.02 ? 0.29 : 0, -curva * 0.4 + (emPe ? 0 : macio(levou) * TAU * 2), tomba + (tema.esqui ? cai * 1.35 : 0)); corpo.position.y = Math.abs(Math.sin(tomba)) * (tema.esqui ? 0.04 : tema.rua ? 0.11 : 0.4) + 0.012 * Math.sin(d.t * 23) * (d.noAr ? 0 : 1) + (tema.esqui ? cai * 0.16 : 0);
+    const tomba = -curva * (tema.esqui ? 0.34 : tema.rua ? 0.13 : tema.bici ? 0.26 : 0.2) + Math.sin(d.t * 28) * (tema.bici ? 0.1 : 0.16) * tonta + (tema.rua || tema.bici ? Math.sin(levou * 30) * 0.2 * cai : 0); posar(d, aj, dt, tomba);   // na rua, quem leva o balão bambeia no skate; na trilha, quem leva a bola de lama bambeia na bicicleta
+    boneco.position.set(d.x, d.y + (tema.bici ? 0.004 : 0.03), 0); sombra.position.set(0, 0.02 - (d.noAr ? d.y : 0), -0.05); sombra.scale.setScalar(1 - Math.min(0.5, d.y * 0.18));
+    corpo.rotation.set(d.noAr ? Math.max(-0.3, Math.min(0.35, d.vy * 0.07)) : d.y > 0.02 ? 0.29 : 0, -curva * 0.4 + (emPe ? 0 : macio(levou) * TAU * 2), tomba + (tema.esqui ? cai * 1.35 : 0)); corpo.position.y = Math.abs(Math.sin(tomba)) * (tema.esqui ? 0.04 : tema.rua ? 0.11 : tema.bici ? 0 : 0.4) + (tema.bici ? 0.003 : 0.012) * Math.sin(d.t * 23) * (d.noAr ? 0 : 1) + (tema.esqui ? cai * 0.16 : 0);
   }
   return { boneco, corpo, menina, papelao, O, animar };
   }
@@ -209,12 +210,13 @@ export async function criarMundo(tela, qual = 'sitio') {
   // ---------- o que ela joga, e os cacos do que quebra ----------
   function bola() {                                                       // bola de neve; ou tomate: gomos, umbigo e folhinhas em cima
     if (tema.esqui) { const g = new THREE.IcosahedronGeometry(0.17, 1), q = g.attributes.position; g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(q.count * 3).fill(1), 3)); return g; }
+    if (tema.bici) { const g = new THREE.IcosahedronGeometry(0.17, 2), q = g.attributes.position, c = []; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), k = 1 + 0.09 * Math.sin(x * 31 + y * 17) * Math.cos(z * 23 - y * 11), b = 0.8 + 0.5 * (k - 1) / 0.09 * 0.3 + 0.25 * y / 0.17; q.setXYZ(i, x * k, y * k * 0.92, z * k); c.push(0.3 * b, 0.17 * b, 0.08 * b); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); return g; }   // bola de lama: marrom e meio torta
     if (tema.rua) { const g = new THREE.IcosahedronGeometry(0.17, 2), q = g.attributes.position, c = []; for (let i = 0; i < q.count; i++) { const y = q.getY(i) / 0.17; q.setXYZ(i, q.getX(i) * (1 - 0.12 * y), q.getY(i) * 1.12 + (y > 0.93 ? 0.03 : 0), q.getZ(i) * (1 - 0.12 * y)); const b = 0.75 + 0.35 * y; c.push(y > 0.93 ? 0.9 : 0.1 * b, y > 0.93 ? 0.9 : 0.42 * b, 1.1 * b); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); return g; }   // balão d'água, com o nó em cima
     const pos = [], cor = [], idx = [], N = 12, A = 8; for (let j = 0; j <= A; j++) for (let i = 0; i <= N; i++) { const a = i / N * TAU, b = j / A * Math.PI, r = 0.17 * (1 + 0.05 * Math.cos(a * 5) * Math.sin(b)), v = 0.8 + 0.3 * Math.cos(b); pos.push(Math.cos(a) * Math.sin(b) * r, Math.cos(b) * r * 0.86, Math.sin(a) * Math.sin(b) * r); cor.push(0.85 * v, 0.06 * v, 0.03 * v); if (i && j) { const n = N + 1, q = j * n + i; idx.push(q - n - 1, q - n, q, q - n - 1, q, q - 1); } }
     for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, k = pos.length / 3; pos.push(0, 0.15, 0, Math.cos(a - 0.3) * 0.07, 0.165, Math.sin(a - 0.3) * 0.07, Math.cos(a) * 0.16, 0.13, Math.sin(a) * 0.16, Math.cos(a + 0.3) * 0.07, 0.165, Math.sin(a + 0.3) * 0.07); for (let j = 0; j < 4; j++) cor.push(0.12, 0.36, 0.04); idx.push(k, k + 2, k + 1, k, k + 3, k + 2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
   }
-  const CACOS = 60, tomates = varios(bola(), 5, { recebe: false, material: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: tema.brilho || (tema.esqui ? '#5a7ba8' : '#7a1408'), fog: false }) }), cacos = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.16, 0), new THREE.MeshLambertMaterial(), CACOS), pedacos = []; cacos.frustumCulled = false; cacos.setColorAt(0, tinta.set('#fff')); ladeira.add(cacos); TODOS.push(tomates);
+  const CACOS = 60, tomates = varios(bola(), 5, { recebe: false, material: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: tema.brilho || (tema.esqui ? '#5a7ba8' : tema.bici ? '#2a1508' : '#7a1408'), fog: false }) }), cacos = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.16, 0), new THREE.MeshLambertMaterial(), CACOS), pedacos = []; cacos.frustumCulled = false; cacos.setColorAt(0, tinta.set('#fff')); ladeira.add(cacos); TODOS.push(tomates);
   let quebras = 0, levadas = 0;
   function quebrar(d, q) {
     const reto = !q.xs.length, n = reto ? 34 : 16 * q.xs.length, r = () => Math.random() - 0.5; if (q.z < d.dist) return;
@@ -324,6 +326,7 @@ export async function criarMundo(tela, qual = 'sitio') {
     },
     /** Para o teste: distância entre o short e o papelão, e o ponto mais baixo das pernas em relação a ele (de esqui, em relação ao chão). */
     assento() {
+      if (tema.bici) return medirBicicleta(menina, O, ladeira, THREE);                                      // na bicicleta o teste faz as contas: aqui só os ossos e os pontos
       const g = G.menina.attributes, meio = tema.esqui ? 0 : 0.055; let q = 9, pernas = 9; inv.copy(corpo.matrixWorld).invert();
       for (let i = 0; i < g.position.count; i++) { const y = menina.localToWorld(menina.getVertexPosition(i, p)).applyMatrix4(inv).y, osso = g.skinIndex.getX(i); if (osso === 0) q = Math.min(q, y); if (osso >= 10) pernas = Math.min(pernas, y); }
       const r = { folga: q - meio, pes: pernas - meio };

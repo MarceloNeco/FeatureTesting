@@ -31,7 +31,7 @@ function medir(mo, r) {
   const baixo = (osso) => Math.min(...de(osso).map((i) => P(i)[1])), tudo = todos.map((i) => P(i)[1]);
   // o corpo em trechos redondos (um pouco mais finos que ela), para ver o que atravessa o quê
   const cabeca = leva(O.cabeca, [0, 0.205, -0.04]), T = (nome, a, b, raio) => ({ nome, a, b, raio }), corpo = [T('bacia', onde('quadril'), onde('barriga'), 0.085), T('barriga', onde('barriga'), onde('peito'), 0.09), T('peito', onde('peito'), onde('cabeca'), 0.08), T('cabeça', cabeca, cabeca, 0.14)], membros = [];
-  for (const l of ['E', 'D']) { const q = onde('coxa' + l), j = onde('canela' + l); membros.push(T('coxa' + l, mais(q, menos(j, q), 0.5), j, 0.05), T('canela' + l, j, onde('pe' + l), 0.035), T('braço' + l, mais(onde('braco' + l), menos(onde('mao' + l), onde('braco' + l)), 0.5), onde('mao' + l), 0.035), T('antebraço' + l, onde('mao' + l), onde('luva' + l), 0.028)); }
+  for (const l of ['E', 'D']) { const q = onde('coxa' + l), j = onde('canela' + l); membros.push(T('coxa' + l, mais(q, menos(j, q), 0.5), j, 0.05), T('canela' + l, j, onde('pe' + l), 0.035), T('braço' + l, mais(onde('braco' + l), menos(onde('mao' + l), onde('braco' + l)), 0.5), onde('mao' + l), 0.035), T('antebraço' + l, onde('mao' + l), mais(onde('mao' + l), menos(onde('luva' + l), onde('mao' + l)), 0.75), 0.028)); }
   let atravessa = 0, onde_ = '';
   for (const i of de('quadro', 'garfo', 'rodaF', 'rodaT')) for (const c of [...corpo, ...membros]) { const f = c.raio - doPontoAoTrecho(P(i), c.a, c.b); if (f > atravessa) { atravessa = f; onde_ = 'a bicicleta entra ' + (f * 100).toFixed(1) + ' cm em ' + c.nome; } }
   // membro com tronco (menos onde um nasce do outro), braço com perna, e uma canela e um antebraço com o do outro lado
@@ -41,7 +41,8 @@ function medir(mo, r) {
   const sobe = eixo(O.quadro, 1), espinha = menos(onde('cabeca'), onde('quadril')), guidao = [onde('punhoE'), onde('punhoD')];
   return { rodas: [baixo('rodaF'), baixo('rodaT')], maos: [solto('luvaE', 'garfo'), solto('luvaD', 'garfo')], pes: [solto('peE', 'quadro'), solto('peD', 'quadro')], topo: Math.max(...tudo), atravessa, onde: onde_,
     selim: traz(O.quadro, onde('quadril'))[1] - (em('quadril')[1] - em('quadro')[1]),                      // quanto o quadril subiu do selim
-    tombaBici: Math.atan2(sobe[0], sobe[1]), tombaEla: Math.atan2(espinha[0], espinha[1]), deitada: Math.atan2(espinha[1], Math.hypot(espinha[0], espinha[2])), peitoNoGuidao: entreTrechos(onde('peito'), onde('cabeca'), ...guidao),
+    tombaBici: Math.atan2(sobe[0], sobe[1]), tombaEla: Math.atan2(sobe[0], sobe[1]) + Math.atan2(ponto(espinha, eixo(O.quadro, 0)), ponto(espinha, eixo(O.quadro, 1))),   // ela: o que a bicicleta deitou mais o que o tronco deitou em cima dela
+     deitada: Math.atan2(espinha[1], Math.hypot(espinha[0], espinha[2])), peitoNoGuidao: entreTrechos(onde('peito'), onde('cabeca'), ...guidao),
     roda: (n, pai) => traz(O[pai], mais(lugar(O[pai]), eixo(O[n], 1))) };                                  // para onde aponta um raio da roda, visto do quadro ou do garfo
 }
 

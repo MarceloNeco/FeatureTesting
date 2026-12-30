@@ -28,7 +28,7 @@ export const TEMAS = {
   },
   // bicicleta: da chapada até a praia (FICHA-CAMADA-11.md). bici: sentada na bicicleta. desenho: a coisa que se joga não é figurinha, é um desenho da página (classe .lama); coisa é só a marca do lugar dele no texto. Só aparece com ?bicicleta no endereço, até ficar pronta (ver o fim do arquivo)
   bicicleta: {
-    nome: 'a trilha', coisa: '\u25cf', desenho: 'lama', coisas: 'bola de lama', chao: 'grama', macio: 'agua', textura: 'chao.webp', rua: true, bici: true, pintada: true,
+    nome: 'a trilha', coisa: '\u25cf', desenho: 'lama', coisas: 'bola de lama', chao: 'grama', macio: 'agua', textura: 'chao.webp', bici: true, pintada: true,
     bruma: '#f0cfa2', neblina: 60, fundo: '#4f9be2', luz: ['#fff1dc', '#b8683c', 1.3], sol: ['#ffe2b0', 3.2],
     ceu: [[0.99, 0.88, 0.70], [0.55, 0.80, 0.96], [0.24, 0.58, 0.92], [0.12, 0.42, 0.84], [1, 0.94, 0.78]],
     pista: [[0.92, 0.78, 0.66], [1, 1, 1], [1.1, 1.04, 0.98]], pe: '#3a160a', sombra: 0.5, beira: [1.25, 1.0, 0.75],
