@@ -97,6 +97,9 @@ const BIBLIOTECAS = { antiga: '../../kids/libs/mediapipe/', nova: 'libs/mediapip
 const MODELOS = { leve: '../../kids/libs/mediapipe/pose_landmarker_lite.task', completo: 'libs/modelos/pose_landmarker_full.task' };
 const CONFIGS = [['antiga', 'leve', 'GPU'], ['nova', 'leve', 'GPU'], ['nova', 'leve', 'CPU'], ['nova', 'completo', 'GPU']];
 let fluxo = null, melhor = null, trava = null;
+const ordem = (txt) => { const o = $('ordem'); o.style.display = txt ? 'block' : 'none'; o.textContent = txt || ''; };
+const cheia = (sim) => $('vista').classList.toggle('cheia', sim);
+$('sairCheia').onclick = () => cheia(false);
 async function ligarCamera() {
   if (fluxo) return;
   fluxo = await nv.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } });
@@ -145,8 +148,9 @@ $('cam').onclick = async () => {
   $('cam').disabled = true; $('resCam').textContent = '';
   try { await ligarCamera(); } catch (e) { linha('resCam', 'ruim', '✗ Câmera não abriu: ' + e.message); REL.camera = { erro: e.message }; $('cam').disabled = false; return; }
   linha('resCam', 'ok', `✓ Câmera: ${REL.camera.largura}×${REL.camera.altura} a ${Math.round(REL.camera.quadros)} quadros por segundo; ${REL.camera.quantas} câmera(s) no aparelho`);
-  REL.leitura = [];
+  REL.leitura = []; cheia(true);
   for (const cfg of CONFIGS) {
+    ordem(`CORPO INTEIRO NA TELA · ${REL.leitura.length + 1} de ${CONFIGS.length}`);
     const nome = `Biblioteca ${cfg[0]}, modelo ${cfg[1]}, ${cfg[2] === 'GPU' ? 'placa de vídeo' : 'processador'}`;
     const l = linha('resCam', 'esp', nome + ': medindo…');
     const r = await medirLeitura(cfg, 10); REL.leitura.push(r);
@@ -154,10 +158,9 @@ $('cam').onclick = async () => {
     l.textContent = r.erro ? `✗ ${nome}: ${r.erro}` : `✓ ${nome}: ${r.custoMs.mediana} ms por leitura (95 % abaixo de ${r.custoMs.p95}), ${r.leiturasPorSegundo} leituras por segundo, corpo visto em ${r.comCorpoPct} % · carregou em ${r.carregouMs} ms`;
     if (!r.erro && (!melhor || r.custoMs.mediana < melhor.r.custoMs.mediana)) melhor = { cfg, r };
   }
-  desenhar(null); $('cam').disabled = false; $('longo').disabled = !melhor; $('rosto').disabled = false;
+  ordem(''); cheia(false); desenhar(null); $('cam').disabled = false; $('longo').disabled = !melhor; $('rosto').disabled = false;
 };
 // ---------- 3b. rosto e mãos, com a página pedindo cada gesto ----------
-const ordem = (txt) => { const o = $('ordem'); o.style.display = txt ? 'block' : 'none'; o.textContent = txt || ''; };
 async function ler(segundos, cadaQuadro) {
   const v = $('video'), custos = []; let ult = -1; const ini = performance.now();
   await new Promise((fim) => { const passo = () => { const ag = performance.now(); if (ag - ini > segundos * 1000) { fim(); return; } if (v.currentTime !== ult) { ult = v.currentTime; const c = cadaQuadro(v, ag); if (c !== null) custos.push(c); } requestAnimationFrame(passo); }; requestAnimationFrame(passo); });
@@ -201,7 +204,7 @@ async function testeMaos(M, arquivos) {
 $('rosto').onclick = async () => {
   $('rosto').disabled = true; $('resRosto').textContent = '';
   try {
-    await ligarCamera();
+    await ligarCamera(); cheia(true); ordem('Preparando… fique a 1 metro do celular');
     const M = await import(new URL(BIBLIOTECAS.nova + 'vision_bundle.mjs', location.href).href);
     const arquivos = await M.FilesetResolver.forVisionTasks(new URL(BIBLIOTECAS.nova + 'wasm', location.href).href);
     const l1 = linha('resRosto', 'esp', 'Rosto: siga os pedidos em amarelo…');
@@ -213,14 +216,15 @@ $('rosto').onclick = async () => {
       l2.className = 'linha ok'; l2.textContent = `✓ Mãos: gesto certo em ${md('perto')} % do tempo de perto e ${md('longe')} % de longe · ${p[0].custoMs} ms por leitura`;
     } catch (e) { REL.maos = { erro: String(e.message || e).slice(0, 200) }; l2.className = 'linha ruim'; l2.textContent = '✗ Mãos: ' + REL.maos.erro; }
   } catch (e) { linha('resRosto', 'ruim', '✗ ' + e.message); }
-  ordem(''); desenhar(null); $('rosto').disabled = false;
+  ordem(''); cheia(false); desenhar(null); $('rosto').disabled = false;
 };
 
 $('longo').onclick = async () => {
   $('longo').disabled = true; $('resLongo').textContent = '';
   const l = linha('resLongo', 'esp', 'Rodando 5 minutos na configuração mais rápida. Pode ficar parado ou se mexer; não saia desta tela.');
   let bat0 = null; try { const b = await nv.getBattery(); bat0 = b.level; } catch (e) { /* sem leitura de bateria */ }
-  const r = await medirLeitura(melhor.cfg, 300, 30000);
+  cheia(true); ordem('TESTE DE 5 MINUTOS · pode se mexer ou ficar parado');
+  const r = await medirLeitura(melhor.cfg, 300, 30000); ordem(''); cheia(false);
   let bat1 = null; try { const b = await nv.getBattery(); bat1 = b.level; } catch (e) { /* idem */ }
   r.bateriaPct = bat0 !== null ? [Math.round(bat0 * 100), Math.round(bat1 * 100)] : null; REL.longo = r;
   const f = r.fatias || []; l.className = 'linha ' + (r.erro ? 'ruim' : 'ok');
