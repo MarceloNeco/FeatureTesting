@@ -15,6 +15,11 @@ const VISAO = 110, LADEIRA = 13 * Math.PI / 180, NITIDEZ = [2, 1.5, 1, 0.75, 0.5
 const P = 48;                                                             // o relevo, a cerca e a grama se repetem a cada 48 m
 const TOUCEIRAS = 2600, FLORES = 220, LANCE = 2.4, CISCOS = 60;
 
+/* As curvas (FICHA-CAMADA-14.md). O fundo já girava GIRO para cada lado a cada VOLTA metros (camadas, lá embaixo); a pista entorta junto, só no desenho.
+   curvaEm devolve de -1 (toda para a esquerda) a 1 (toda para a direita); a descida começa reta. FORCA exagera a curva do chão para ela ser vista. */
+const GIRO = 7 * Math.PI / 180, VOLTA = 330, FORCA = 3.6, CURVA = FORCA * 0.5 * GIRO * TAU / VOLTA;
+export const curvaEm = (dist) => macio(dist / 60) * Math.cos(dist * TAU / VOLTA);
+
 const prontos = {};                                                       // cada cenário é baixado uma vez, quando escolhido; se falhar, a próxima partida tenta de novo
 function baixar(THREE, qual) {
   const AQUI = new URL(`./${qual}/`, import.meta.url).href;
@@ -64,7 +69,7 @@ export async function criarMundo(tela, qual = 'sitio') {
   }
   const altas = camada(nuvens.clone(), 148, 14, 36, 180, -9, 1.15), baixas = camada(nuvens, 146, 1.5, 19, 180, -8, 1.4), longe = camada(morros, 143, -22, 22, 130, -7), perto = camada(mata, 140, -22, 22, 130, -6); altas.material.opacity = 0.55; altas.material.map.needsUpdate = true;
   /** Quanto cada camada gira (em radianos) com a menina no lado x, a dist metros do começo, seg segundos depois. A ladeira faz curvas largas. */
-  function camadas(x, dist, seg = 0) { const curva = Math.sin(dist * TAU / 330) * 7 * GRAU; return { mata: x * 0.42 * GRAU + curva, morros: x * 0.2 * GRAU + curva * 0.72, nuvens: x * 0.07 * GRAU + curva * 0.5 + seg * 0.0035, altas: x * 0.03 * GRAU + curva * 0.42 + seg * 0.0016 }; }
+  function camadas(x, dist, seg = 0) { const curva = Math.sin(dist * TAU / VOLTA) * GIRO; return { mata: x * 0.42 * GRAU + curva, morros: x * 0.2 * GRAU + curva * 0.72, nuvens: x * 0.07 * GRAU + curva * 0.5 + seg * 0.0035, altas: x * 0.03 * GRAU + curva * 0.42 + seg * 0.0016 }; }
 
   const emPe = !!(tema.esqui || tema.rua);                                    // de esqui ou de skate ela vai em pé, sem papelão
   // ---------- chão ----------
@@ -181,7 +186,7 @@ export async function criarMundo(tela, qual = 'sitio') {
   const eu = criarMenina(false), { boneco, corpo, menina, papelao, O } = eu; let outro = null;
   /** O outro jogador. Muito atrás ele sai da tela, para não tapar a minha menina. */
   function desenharOutro(d, aj, dt) {
-    const r = d.rival, z = r ? d.dist - r.dist : 99, ve = z > -VISAO && z < 2.2; if (ve && !outro) outro = criarMenina(true); if (!outro) return;
+    const r = d.rival, z = r ? d.dist - r.dist : 99, ve = z > -VISAO && z < 2.2; if (ve && !outro) { outro = criarMenina(true); entortarTudo(); } if (!outro) return;
     outro.boneco.visible = ve; if (!ve) return; outro.animar(r, aj, 0, dt, !!tema.esqui); outro.boneco.position.z = z;
     poe(setas, r.x, r.y + 2.05 + 0.1 * Math.sin(d.t * 5) - 0.4 * !emPe, z, d.t * 2, 1 + Math.min(2.5, Math.max(0, -z) / 18));
   }
@@ -225,6 +230,36 @@ export async function criarMundo(tela, qual = 'sitio') {
     cacos.count = pedacos.length; pedacos.forEach((o, i) => { cacos.setMatrixAt(i, M.compose(o.p, Q.setFromEuler(giroC.set(o.g, o.g * 0.6, 0)), v2.setScalar(o.e * Math.min(1, o.vida * 3)))); cacos.setColorAt(i, tinta.set(o.cor)); }); cacos.instanceMatrix.needsUpdate = cacos.instanceColor.needsUpdate = true;
   }
 
+  // ---------- a curva: cada material pendurado na ladeira empurra os pontos para o lado, do lugar da menina para a frente (RN-148 e 149) ----------
+  const uCurva = { value: 0 }, uPerto = { value: 5 }, semJeito = [], tortos = new WeakSet(), EMPURRA = 'float alem = max(0.0, -mvPosition.z - uPerto); mvPosition.x += uCurva * alem * alem; gl_Position = projectionMatrix * mvPosition;'; let forcada = null, vezes = 0;
+  function entortar(m) {
+    if (tortos.has(m)) return; tortos.add(m);   // a marca fica fora do material: a cópia de um material leva o userData, mas não leva a curva
+    const antes = m.onBeforeCompile, tinha = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey') ? m.customProgramCacheKey : null, marca = 'torto|' + (tinha ? tinha.call(m) : antes ? antes.toString() : '');
+    m.onBeforeCompile = function (sh, r) {
+      if (antes) antes.call(this, sh, r); sh.uniforms.uCurva = uCurva; sh.uniforms.uPerto = uPerto; const v = sh.vertexShader;
+      let n = v.replace('#include <project_vertex>', '#include <project_vertex>\n' + EMPURRA); if (n === v) n = v.replace(/gl_Position\s*=\s*projectionMatrix\s*\*\s*(\w+)\s*;/, (t, a) => EMPURRA.split('mvPosition').join(a));   // material escrito à mão
+      if (n === v) { semJeito.push(m.type); return; } sh.vertexShader = 'uniform float uCurva; uniform float uPerto;\n' + n;
+    };
+    m.customProgramCacheKey = () => marca; m.needsUpdate = true;
+  }
+  const pecas = (f) => ladeira.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) f(m, o); });
+  const entortarTudo = () => pecas((m, o) => { entortar(m); o.frustumCulled = false; });   // a peça entortada pode estar na tela com o lugar reto fora dela
+  /** Para os testes: o que está pendurado na ladeira e não entorta. Olha o programa com que a peça é desenhada de verdade (não só a marca) e a aresta mais comprida na descida:
+      a curva só move os pontos, e a aresta entre dois pontos continua reta. RETA = quanto o meio de uma aresta pode ficar longe da curva (m). */
+  const RETA = 0.1, semCurva = () => {
+    const l = semJeito.slice(), I = new THREE.Matrix4(), M = new THREE.Matrix4(), volta = new THREE.Matrix4().copy(ladeira.matrixWorld).invert(), nome = (o, m) => o.type + ' ' + (o.geometry ? o.geometry.type : '') + ' ' + m.type;
+    pecas((m, o) => { const prog = renderer.properties.get(m).currentProgram; if (!tortos.has(m) || (prog && !prog.getUniforms().map.uCurva)) l.push('sem curva: ' + nome(o, m)); });
+    ladeira.traverse((o) => {
+      if (!o.isMesh || o.isSkinnedMesh || !o.geometry.attributes.position) return; const at = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : at.count; let pior = 0;
+      for (let i = 0, vezes = o.isInstancedMesh ? o.count : 1; i < vezes; i++) {
+        M.multiplyMatrices(volta, o.matrixWorld); if (o.isInstancedMesh) { o.getMatrixAt(i, I); M.multiply(I); } const e = M.elements;
+        for (let t = 0; t + 2 < n; t += 3) for (let k = 0; k < 3; k++) { const a = ix ? ix.getX(t + k) : t + k, b = ix ? ix.getX(t + (k + 1) % 3) : t + (k + 1) % 3; const za = Math.min(0, e[2] * at.getX(a) + e[6] * at.getY(a) + e[10] * at.getZ(a) + e[14]), zb = Math.min(0, e[2] * at.getX(b) + e[6] * at.getY(b) + e[10] * at.getZ(b) + e[14]); pior = Math.max(pior, Math.abs(za - zb)); }   // só o pedaço da menina para a frente: para trás nada entorta
+      }
+      if (CURVA * pior * pior / 4 > RETA) l.push('reta por ' + pior.toFixed(0) + ' m: ' + nome(o, [].concat(o.material)[0]));
+    });
+    return l;
+  };
+
   // ---------- cada quadro ----------
   let nivel = 1, ralo = false, aspecto = 0, camX = 0, camY = 0, atras = -Infinity, tempo = 0;
   const olho = new THREE.Vector3(), alvo = new THREE.Vector3();
@@ -233,6 +268,7 @@ export async function criarMundo(tela, qual = 'sitio') {
 
   function atualizar(d, aj, dir, dt) {
     if (largura !== aj.largura) terreno(aj.largura);
+    if (vezes++ % 90 === 0) entortarTudo(); uCurva.value = CURVA * (forcada === null ? curvaEm(d.dist) : forcada);   // peça nova (o outro jogador, por exemplo) entra na curva em até 90 quadros
     const L = aj.largura / 2, ex = aj.largura / 10; tempo += dt; uso.uDist.value = d.dist; uso.uLarg.value = aj.largura; uso.uTempo.value = tempo; chao.position.z = d.dist % P;
     for (const m of TODOS) { m.count = 0; m.userData.perto = 0; } atras = -Infinity;
     // beira da pista: cerca, árvores, moitas e pedras, sempre as mesmas em cada trecho
@@ -268,7 +304,8 @@ export async function criarMundo(tela, qual = 'sitio') {
     if (camera.aspect !== aspecto) { aspecto = camera.aspect; camera.fov = Math.max(aspecto > 1 ? 60 : 46, Math.min(78, 2 * Math.atan(Math.tan(22.5 * Math.PI / 180) / aspecto) * 180 / Math.PI)); camera.updateProjectionMatrix(); }
     camY += (d.y * 0.6 - camY) * (1 - Math.exp(-dt / (d.y * 0.6 < camY ? 0.03 : 0.12))); camX += (d.x * 0.92 - camX) * (1 - Math.exp(-dt / 0.11));   // desce depressa com ela: no pouso os pés não saem da tela
     ladeira.updateMatrixWorld(); const deitado = aspecto > 1 ? 1 : 0, dist = aj.camera * (0.76 + 0.1 * deitado);
-    camera.position.copy(ladeira.localToWorld(olho.set(camX, 0.95 + dist * 0.38 + camY, dist))); camera.lookAt(ladeira.localToWorld(alvo.set(camX * 0.94, 0.75 + 0.95 * deitado + camY, -aj.camera * 1.2))); 
+    camera.position.copy(ladeira.localToWorld(olho.set(camX, 0.95 + dist * 0.38 + camY, dist))); camera.lookAt(ladeira.localToWorld(alvo.set(camX * 0.94, 0.75 + 0.95 * deitado + camY, -aj.camera * 1.2))); camera.updateMatrixWorld(); uPerto.value = -p.set(camX, 0.8, 0).applyMatrix4(ladeira.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z;
+
     const gira = camadas(camX, d.dist, tempo), chegou = Math.min(1, d.dist / 1000); for (const [o, a] of [[ceu, gira.altas], [altas, gira.altas], [baixas, gira.nuvens], [longe, gira.morros], [perto, gira.mata]]) { o.position.copy(camera.position); o.rotation.y = a; }
     perto.scale.setScalar(1 + 0.16 * chegou); longe.scale.setScalar(1 + 0.05 * chegou); perto.position.y -= 3 * chegou;   // descendo, o vale chega mais perto
     sol.position.set(camX - 15, 14, -2); sol.target.position.set(camX, 0, -8);
@@ -276,7 +313,7 @@ export async function criarMundo(tela, qual = 'sitio') {
   }
   const p = new THREE.Vector3(), inv = new THREE.Matrix4();
   return {
-    atualizar, camadas, revoada: (k, em) => vida.revoada(k, em, largura), nitidez, get nivel() { return nivel; }, aCadaQuadro: c.aCadaQuadro, desenhos: () => renderer.info.render.calls, triangulos: () => renderer.info.render.triangles,
+    atualizar, camadas, curva: () => uCurva.value / CURVA, curvar: (f) => { forcada = f; }, semCurva, revoada: (k, em) => vida.revoada(k, em, largura), nitidez, get nivel() { return nivel; }, aCadaQuadro: c.aCadaQuadro, desenhos: () => renderer.info.render.calls, triangulos: () => renderer.info.render.triangles,
     enfeites: () => ({ pipas: vida.pipas(), rua: rua ? rua.conta() : null, sombra: sol.castShadow, grama: capim.instanceCount, filme: !!filme && filme.ligado, relevo: !!menina.material.normalMap, arvores: [...mangas.count ? [mangas] : [], ...jacas.count ? [jacas] : []].flatMap((m) => Array.from({ length: m.count }, (_, i) => { m.getMatrixAt(i, M); return [M.elements[12], M.elements[14]]; })) }),
     naTela() {
       const x = (v) => p.set(v, 0.8, 0).applyMatrix4(ladeira.matrixWorld).project(camera).x, topo = O.cabeca.localToWorld(p.set(0, tema.esqui ? 0.405 : 0.445, 0)).clone(); ladeira.worldToLocal(topo);
