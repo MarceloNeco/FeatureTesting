@@ -72,7 +72,7 @@ test('CA-38: placar e fim cabem no celular pequeno e deitado', async () => {
   }
 });
 test('CA-39: no fim com o corpo a câmera desliga e o recorde é o do corpo', async () => {
-  const p = await abrir({ permissions: ['camera'] }); await jogarComCorpo(p); await ate(p, () => Descida.J.d.dist > 1); await p.evaluate(() => Descida.L.trocarLeitor(LEITOR)); await acaba(p, 700); assert.equal(await p.evaluate(() => T.ligada()), false);
+  const p = await abrir({ permissions: ['camera'] }); await jogarComCorpo(p); await ate(p, () => Descida.J.d.dist > 1); await p.evaluate(() => Descida.L.trocarLeitor(LEITOR)); await ate(p, () => Descida.L.porSegundo() >= 2, null, 30000); await acaba(p, 700); assert.equal(await p.evaluate(() => T.ligada()), false);   // com a máquina cheia, a descida acabava antes da primeira leitura
   assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('descida3d-recorde'))), { corpo: 700 }); await p.click('#btFimNumeros'); const r = JSON.parse(await p.inputValue('#relTexto')); assert.equal(r.descida.pontos, 700); assert.ok(r.descida.leituras > 0); await p.context().close();
 });
 test('nenhum erro de página em todos os testes', () => assert.deepEqual(ERROS, []));

@@ -7,7 +7,7 @@ import { ladoTV, ladoCelular } from './tv.js';
 import { criarSala, decide } from './dupla.js';
 import { entrarEmDupla, duelar, receberLance } from './duelo.js';
 import { leituraLenta, usarModo, modoAtual, contagem, contar, ficarSoCom, leitoresAbertos, resumoLeitura, zerarLeituras } from './modos.js';
-import { criarMundo, preparar, abertos } from './cena.js';
+import { criarMundo, preparar, abertos, curvaEm } from './cena.js';
 import { tresD } from './motor.js';
 import { TEMAS } from './temas.js';
 import { MUSICAS } from './musicas.js';
@@ -430,4 +430,4 @@ function veredito(saiu) {
 $('btDuplaDeNovo').onclick = () => mostrarPronto();
 addEventListener('pagehide', () => { if (sala) pararTudo(); });
 if (/^[A-Z]{4}$/.test(doLink) && !NA_TV) $('btDupla').click();
-API = window.Descida = { J, L, aj, SEG_MEDIDA: 7, naTela: () => mundo.naTela(), leitoresAbertos, fileira: (i) => fileira(J.d, ajuste, i), desenhos: () => mundo.desenhos(), triangulos: () => mundo.triangulos(), enfeites: () => mundo.enfeites(), nitidez: (n) => mundo.nitidez(n), nivel: () => mundo.nivel, assento: () => mundo.assento(), camadas: (x, dist, seg) => mundo.camadas(x, dist, seg), abertos, desenho: () => ({ perdas, consertos, arrumando }), revoada: (k, em) => mundo.revoada(k, em), som, escuta, usarFonte, pinta: (dt) => mundo.atualizar(J.d, ajuste, J.dir, dt), dupla: () => sala };
+API = window.Descida = { J, L, aj, SEG_MEDIDA: 7, naTela: () => mundo.naTela(), leitoresAbertos, fileira: (i) => fileira(J.d, ajuste, i), desenhos: () => mundo.desenhos(), triangulos: () => mundo.triangulos(), enfeites: () => mundo.enfeites(), nitidez: (n) => mundo.nitidez(n), nivel: () => mundo.nivel, assento: () => mundo.assento(), camadas: (x, dist, seg) => mundo.camadas(x, dist, seg), curvaEm, curva: () => mundo.curva(), curvar: (f) => mundo.curvar(f), semCurva: () => mundo.semCurva(), abertos, desenho: () => ({ perdas, consertos, arrumando }), revoada: (k, em) => mundo.revoada(k, em), som, escuta, usarFonte, pinta: (dt) => mundo.atualizar(J.d, ajuste, J.dir, dt), dupla: () => sala };
