@@ -58,3 +58,16 @@ test('RN-130: a força acompanha o tamanho do passo (até 0,2 tronco nada, com 0
   const P = PESSOAS[1][1], tronco = 0.5 * P.altura / 1.7, forca = (troncos) => { const f = filma({ ...P, porSegundo: 20, ruido: 0.001, dur: 4, move: (t) => ({ z: P.z, x: troncos * tronco * lisa((t - 3) / 0.3) }) }); return maior(f, 3.3, 3.5, 'passo'); };
   assert.equal(forca(0.15), 0); const pouco = forca(0.35), meio = forca(0.45); assert.ok(pouco > 0.1 && pouco < 0.4, 'passo de 0,35 tronco: ' + pouco.toFixed(2)); assert.ok(meio > 0.35 && meio < 0.6, 'passo de 0,45 tronco: ' + meio.toFixed(2)); assert.ok(forca(0.75) > 0.9, 'passo de 0,75 tronco: ' + forca(0.75).toFixed(2));
 });
+
+// Achados da revisão independente da 0.11.4.
+test('RN-130: uma leitura perdida não derruba o passo que a pessoa está segurando, como não derruba a inclinação; sem leitura por mais tempo, o passo solta', () => {
+  const P = PESSOAS[1][1], passo = (some) => filma({ ...P, porSegundo: 11, dur: 6, some, move: (t) => ({ z: P.z, x: 0.4 * lisa((t - 3) / 0.4) }) });
+  const uma = passo((t) => Math.abs(t - 4) < 0.04), na = uma.find((q) => Math.abs(q.t - 4) < 0.04); assert.ok(na.dir >= 0.5, 'na leitura perdida a direção caiu para ' + na.dir.toFixed(2));
+  const longa = passo((t) => t > 3.95 && t < 4.75), fim = longa.filter((q) => q.t > 4.5 && q.t < 4.75); assert.ok(fim.length && fim.every((q) => q.dir === 0), 'sem ver a pessoa por mais de 0,4 s o passo continuou valendo');
+});
+
+test('CA-193: em aparelho lento (2 leituras por segundo) o centro acompanha no mesmo tempo', () => {
+  for (const [quem, P] of PESSOAS) for (const porSegundo of [2, 3]) {
+    const f = filma({ ...P, porSegundo, dur: 15, move: (t) => ({ z: P.z, x: 0.3 * lisa((t - 3) / 0.4) }) }); assert.equal(maior(f, 13.4, 15), 0, `${quem}, ${porSegundo} leituras/s: 10 s depois a direção ainda é ${maior(f, 13.4, 15).toFixed(2)}`);
+  }
+});
