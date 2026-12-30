@@ -5,7 +5,8 @@ import { MUSICAS } from './musicas.js';
 const KIDS = '../../kids/', GUARDA = 'descida3d-musica', ALTURA = -21;    // todas as músicas soam nesta altura (LUFS), abaixo dos efeitos
 
 // ---------- música ----------
-let tocador = null, fila = [], agora = null, quer = false, falhas = 0, aoTrocar = () => {}, desce = 0, ganho = null;
+let tocador = null, fila = [], agora = null, quer = false, falhas = 0, aoTrocar = () => {}, desce = 0, ganho = null, cena = null;
+const alheia = () => !!agora.nossa && agora.nossa !== cena;               // a música própria de outro cenário: nunca entra sozinha
 let muda = false; try { muda = localStorage.getItem(GUARDA) === 'desligada'; } catch (e) { /* vale até fechar */ }
 const altura = () => (agora ? Math.min(1, 10 ** ((ALTURA - agora.lufs) / 20)) : 0);
 function proxima() {
@@ -23,11 +24,11 @@ function abrirTocador() {
   if (tocador.volume !== 0.5 && Som) { const c = new Som(); ganho = c.createGain(); c.createMediaElementSource(tocador).connect(ganho).connect(c.destination); }
   tocador.addEventListener('playing', () => { if (falhas >= 0 && agora) aoTrocar(agora); falhas = 0; });
   tocador.addEventListener('ended', proxima);
-  tocador.addEventListener('error', () => { if (quer && ++falhas < 4) proxima(); });   // pula a que não abre; depois de quatro seguidas, desiste
+  tocador.addEventListener('error', () => { if (quer && ++falhas < 4) { proxima(); while (alheia()) proxima(); } });   // pula a que não abre; depois de quatro seguidas, desiste
 }
 export const musica = {
   /** Chamar dentro do toque da pessoa: é o que libera o som no celular. */
-  comecar(cenario) { clearInterval(desce); quer = true; if (muda) return; abrirTocador(); const sua = MUSICAS.find((x) => x.nossa === cenario); if (sua) { falhas = 0; fila = fila.filter((x) => x !== sua); por(sua); } else if (agora && !agora.nossa && !tocador.error) { volume(altura()); toca(); } else { falhas = 0; proxima(); while (agora.nossa) proxima(); } },   // cenário sem música própria: uma do catálogo, nunca a de outro cenário
+  comecar(cenario) { clearInterval(desce); quer = true; if (cenario) cena = cenario; if (muda) return; abrirTocador(); const sua = MUSICAS.find((x) => x.nossa === cenario); if (sua) { falhas = 0; fila = fila.filter((x) => x !== sua); por(sua); } else if (agora && !agora.nossa && !tocador.error) { volume(altura()); toca(); } else { falhas = 0; proxima(); while (alheia()) proxima(); } },   // cenário sem música própria: uma do catálogo, nunca a de outro cenário
   /** Some aos poucos e para. */
   parar() { quer = false; if (!tocador || tocador.paused) return; clearInterval(desce); const v = altura(); let n = 12; desce = setInterval(() => { if (--n > 0) volume(v * n / 12); else { clearInterval(desce); tocador.pause(); } }, 40); },
   outra() { if (tocador && !muda) { falhas = 0; proxima(); } },
