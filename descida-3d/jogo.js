@@ -60,6 +60,7 @@ const NA_TV = TV_MESMO || PEDIU_TV === 'sim' || (PEDIU_TV !== null && !CONHECIDO
 const TECLADO = !NA_TV && matchMedia('(hover: hover) and (pointer: fine)').matches, COM_A_MAO = TECLADO ? 'com o teclado' : 'com o dedo';
 let nivelBom = Math.min(4, +new URLSearchParams(location.search).get('nivel') || nitidezGuardada() || (NA_TV ? 3 : 1));                                                         // o que este aparelho aguentou na última partida
 let mundo = null, saiDoLaco = null, API = null, TV = null, cel = null, sala = null, naDupla = false;   // sala: a ligação com o outro jogador; naDupla: esta descida é a de dois
+const FORMA = () => (L.video.videoWidth || 3) / (L.video.videoHeight || 4);   // a forma da imagem da câmera, para medir o passo para o lado (RN-130)
 function mostrar(id) { for (const t of document.querySelectorAll('.tela')) t.classList.toggle('on', t.id === id); }
 
 /** Começa uma sessão: a anterior deixa de valer. Devolve a conferência que lança erro quando esta já foi cancelada. */
@@ -76,7 +77,7 @@ async function abrirMundo(modo, vale, partida) {
   mundo = m; perdas = consertos = 0; vigiar(nova, m); if (modo === 'corpo' && !TV && leituraLenta()) nivelBom = Math.max(nivelBom, 2); m.nitidez(nivelBom); J.semente = Math.floor(Math.random() * 1e9);
   Object.assign(J, { rodando: true, modo, d: criarDescida(aj, J.semente, partida), contagem: partida ? CONTAGEM : 0, dir: 0, dedo: 0, ponteiro: null, puloAte: 0, agachaAte: 0, joga: false, ajustando: false, medindo: false, tempo: 0, semValido: 0, quadrosJogo: 0, colar: 0, ultimaEstrela: -9, canto: 3, ant: 0, olhou: 0 });
   naDupla = !!sala && partida; ajuste = naDupla ? { ...PADRAO, camera: aj.camera } : aj; $('placarOutro').classList.toggle('on', naDupla); if (naDupla) novaDescida(0);
-  if (modo === 'corpo') usarFonte(TV ? TV.fonte : leitorDeCorpo(L.corpo, L.LIM)); zerarComandos(); $('btJoga').classList.toggle('on', partida);
+  if (modo === 'corpo') usarFonte(TV ? TV.fonte : leitorDeCorpo(L.corpo, L.LIM, FORMA)); zerarComandos(); $('btJoga').classList.toggle('on', partida);
   M.zerar(); zerarLeituras(); $('barra').classList.add('on'); document.body.classList.toggle('descendo', modo === 'dedo' && !naDupla); $('placa').classList.add('on'); $('btAjustes').hidden = naDupla; $('hud').classList.toggle('on', partida);
   saiDoLaco = mundo.aCadaQuadro(quadro);
 }
@@ -262,7 +263,7 @@ $('btCancelar').onclick = () => pararTudo();
 $('btRelInicio').onclick = $('btFimInicio').onclick = () => { musica.parar(); mostrar('inicio'); };
 $('btFimNumeros').onclick = relatorio;
 $('btCopiar').onclick = async () => { const t = $('relTexto'); try { await navigator.clipboard.writeText(t.value); } catch (e) { t.select(); document.execCommand('copy'); } $('btCopiar').textContent = '✔ Copiado'; setTimeout(() => { $('btCopiar').textContent = '📋 Copiar os números'; }, 2000); };
-usarFonte(leitorDeCorpo(L.corpo, L.LIM));                                  // de onde vêm os comandos; outro aparelho pode entrar aqui no lugar
+usarFonte(leitorDeCorpo(L.corpo, L.LIM, FORMA));                                  // de onde vêm os comandos; outro aparelho pode entrar aqui no lugar
 $('btJoga').onpointerdown = (ev) => { ev.preventDefault(); if (J.rodando && !J.ajustando) J.joga = true; };                                   // no encostar do dedo, sem esperar soltar
 const dedoEm = (ev) => { const m = innerWidth * 0.15; J.dedo = Math.max(-1, Math.min(1, ((ev.clientX - m) / (innerWidth - 2 * m)) * 2 - 1)); };
 // O primeiro dedo vira. Qualquer dedo que desliza depressa para cima pula; para baixo, agacha.
@@ -350,7 +351,7 @@ async function virarControle() {
   try {
     L.video.classList.remove('ver'); mostrar('posicao'); $('posTitulo').textContent = 'Carregando…'; $('posTexto').textContent = 'Permita o uso da câmera. Na primeira vez demora alguns segundos.'; mostrarCenarioTV();
     await L.abrirCamera(vale); await usarModo(jeito(), vale); await L.prepararCorpo(); vale();
-    const f = leitorDeCorpo(L.corpo, L.LIM); mostrar('controle'); L.video.classList.add('ver'); L.guia.classList.add('ver'); let ergueu = 0; const lido = () => (document.hidden || performance.now() / 1000 - L.corpo.t > 1.2 ? null : f()); cel.usar(lido);   // câmera parada ou celular guardado: a TV pausa em vez de repetir a última pose
+    const f = leitorDeCorpo(L.corpo, L.LIM, FORMA); mostrar('controle'); L.video.classList.add('ver'); L.guia.classList.add('ver'); let ergueu = 0; const lido = () => (document.hidden || performance.now() / 1000 - L.corpo.t > 1.2 ? null : f()); cel.usar(lido);   // câmera parada ou celular guardado: a TV pausa em vez de repetir a última pose
     while (true) { await new Promise((ok) => setTimeout(ok, 100)); vale(); const c = lido(), t = performance.now(); if (c && c.braco && t - ergueu > 500) { ergueu = t; cel.vai(); } L.desenharGuia('', L.corpo.valido ? '#7dffb0' : '#ffb300'); if (!L.cameraLigada()) { pararTudo('A câmera parou. Toque em Jogar na TV para ligar de novo.'); return; } escrever('controleAviso', avisoTV || cel.diz || (L.corpo.valido ? '' : 'Não te vejo bem: ' + L.corpo.motivo)); }
   } catch (e) { falhou(e, vale); }
 }

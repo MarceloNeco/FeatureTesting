@@ -53,13 +53,16 @@ function bracoNoAlto(l) {
   return [[11, 13, 15], [12, 14, 16]].some(([o, c, p]) => (certo(p) && l[o].y - l[p].y > 0.2 * T) || (certo(c) && l[o].y - l[c].y > 0.05 * T));
 }
 
-/** Do corpo lido (leitura.js) para a fonte. */
-export function leitorDeCorpo(corpo, LIM) {
-  const r = { ...VAZIA }; let tAnt = null, historia = [], solto = false; const regua = reguaDoCorpo(LIM); let lida = null;
+/** Do corpo lido (leitura.js) para a fonte. forma() = largura da imagem da câmera dividida pela altura.
+    Passo para o lado (FICHA-CAMADA-12.md, RN-130 a 133): o meio do quadril, medido em troncos a partir do meio da imagem (dividir pelo tronco tira o efeito de chegar perto ou ir
+    para longe), comparado com o lugar onde a pessoa vinha ficando. Esse lugar a acompanha devagar: quem deu um passo e ficou lá passa a ter o centro ali. */
+const PARADO = 0.2, PASSO = 0.7, CASA = 4, VOLTOU = 1;                      // troncos que ainda são balanço de quem está parado; troncos para a direção total; segundos para o lugar novo virar o centro; fora da câmera mais que isto, o centro recomeça
+export function leitorDeCorpo(corpo, LIM, forma) {
+  const r = { ...VAZIA, passo: 0 }; let tAnt = null, historia = [], solto = false, casa = null, Tp = 0, tPasso = 0; const regua = reguaDoCorpo(LIM); let lida = null;
   return () => {
     if (corpo.t !== lida) { lida = corpo.t; const c = regua(corpo); r.agachado = c.agachado; r.pulando = c.pulando; } r.vendo = corpo.valido; r.motivo = corpo.motivo; r.ultimoVisto = corpo.ultimoVisto * 1000;
     r.braco = bracoNoAlto(corpo.pontos);
-    if (!corpo.valido || !corpo.pontos) { r.dir = corpo.dir; tAnt = null; historia = []; return r; }
+    if (!corpo.valido || !corpo.pontos) { if (!(corpo.t - tPasso < LIM.segura)) r.passo = 0; r.dir = Math.max(-1, Math.min(1, corpo.dir + r.passo)); tAnt = null; historia = []; return r; }   // leitura perdida: o passo segura o mesmo tempo que a inclinação
     if (corpo.t === tAnt) return r;                                       // a mesma leitura de antes
     tAnt = corpo.t;
     // direção: quando o tronco está se mexendo de verdade (e não só tremendo), vale a leitura crua, mais um pouco do caminho que ele já está fazendo
@@ -68,6 +71,13 @@ export function leitorDeCorpo(corpo, LIM) {
     const cru = corpo.angCru - corpo.ang0; let a = corpo.ang - corpo.ang0;
     if (Math.abs(mudou) > MEXE) { a = cru + Math.max(-SALTO, Math.min(SALTO, vel * ANTECIPA)); if (a * cru <= 0) a = 0; }   // antecipar nunca troca de lado
     const m = Math.abs(a); r.dir = m <= LIM.folga ? 0 : Math.sign(a) * Math.min(1, (m - LIM.folga) / (LIM.cheio - LIM.folga));
+    // passo para o lado: soma com a inclinação, sem passar do total
+    const P = corpo.pontos, tronco = (P[23].y + P[24].y - P[11].y - P[12].y) / 2, dtp = Math.min(VOLTOU, corpo.t - tPasso), novo = casa === null || corpo.t - tPasso > VOLTOU; tPasso = corpo.t;   // o tempo de verdade entre as leituras: em aparelho lento o centro acompanha igual
+    if (tronco > 0.03) {
+      Tp = novo ? tronco : Tp + (tronco - Tp) * (1 - Math.exp(-dtp / 0.3)); const onde = (0.5 - (P[23].x + P[24].x) / 2) * (forma ? forma() : 0.75) / Tp;
+      casa = novo ? onde : casa + (onde - casa) * (1 - Math.exp(-dtp / CASA)); const u = onde - casa, mu = Math.abs(u);
+      r.passo = mu <= PARADO ? 0 : Math.sign(u) * Math.min(1, (mu - PARADO) / (PASSO - PARADO)); r.dir = Math.max(-1, Math.min(1, r.dir + r.passo));
+    } else r.passo = 0;
     // arremesso: um braço sobe bem acima da linha dos ombros com o outro embaixo; para valer de novo, os dois têm que descer.
     // A linha dos ombros inclina com a pessoa: de braços abertos feito avião, os dois continuam em cima dela. Punho mal visto: vale o cotovelo; sem nenhum, não se sabe.
     const l = corpo.pontos, E = l[11], D = l[12], T = Math.max(0.01, (l[23].y + l[24].y - E.y - D.y) / 2), larg = E.x - D.x, caida = Math.abs(larg) > 0.02 ? (E.y - D.y) / larg : 0;
