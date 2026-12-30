@@ -42,4 +42,10 @@ test('CA-181: o recorde da bicicleta não mexe nos outros três', async () => {
   const p = await bici(); await p.evaluate(() => { localStorage.setItem('descida3d-recorde', '{"dedo":50}'); localStorage.setItem('descida3d-recorde-neve', '{"dedo":60}'); localStorage.setItem('descida3d-recorde-skate', '{"dedo":70}'); }); await comeca(p); await p.evaluate(() => { Descida.J.d.pontos = 777; Descida.J.d.t = 59.9; }); await p.waitForSelector('#fim.on');
   assert.deepEqual(await p.evaluate(() => [localStorage.getItem('descida3d-recorde'), localStorage.getItem('descida3d-recorde-neve'), localStorage.getItem('descida3d-recorde-skate'), JSON.parse(localStorage.getItem('descida3d-recorde-bicicleta')).dedo >= 777]), ['{"dedo":50}', '{"dedo":60}', '{"dedo":70}', true]); await p.context().close();
 });
+test('RN-123: até ter música própria, a bicicleta abre com uma do catálogo, nunca com a de outro cenário, mesmo quando a do catálogo não chega', async () => {
+  const p = await abrir(); await p.click('#cenarios [data-cenario=neve]'); await comeca(p); assert.equal(await p.evaluate(() => Descida.som().musica), 'Avalanche'); await p.click('#sair'); await p.click('#cenarios [data-cenario=bicicleta]');
+  // aqui o acervo (kids) não responde: cada começo sorteia outra música, que falha e chama a seguinte. Em nenhuma das vezes pode cair na de outro cenário
+  for (let i = 0; i < 6; i++) { await comeca(p); await p.waitForTimeout(700); assert.ok(!['Avalanche', 'Ladeira Abaixo'].includes(await p.evaluate(() => Descida.som().musica)), 'tocou a música de outro cenário, na vez ' + i); await p.click('#sair'); }
+  await p.context().close();
+});
 test('nenhum erro de página na bicicleta', () => assert.deepEqual(ERROS, []));
