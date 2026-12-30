@@ -13,6 +13,9 @@ quebra [...] Nada violento"; "um pouco lento [...] demora um pouquinho [...] qua
 - **RN-36** O obstáculo se desmancha em pedaços e some; não bate mais, o aviso de pular ou agachar some, e vale 10 pontos vezes o multiplicador.
   A coisa jogada muda com o cenário.
 - **RN-37** A quantidade aparece grande, e um recado com palavra ensina o gesto no começo da descida.
+  Desde a 0.11.5 (dono, 30/12/2026, sobre "TOQUE NO 🎈: QUEBRA!": "essa mensagem ficou esquisita"): com o dedo, "TOQUE NO [coisa] PARA ATIRAR!"; no teclado,
+  "APERTE X PARA ATIRAR [coisa]!"; com o corpo continua "✋ LEVANTE O BRAÇO: [coisa]". O recado cabe inteiro na tela mais estreita (320 pontos) e não cobre
+  o botão de atirar. Teste: `teste/teclado.test.js`.
 - **RN-38** Direção cheia em 10°, igual à referência (`camtv-inclina`, 0.1.4). Substitui os 13° da RN-10. A leitura continua sendo cópia.
 - **RN-39** Com o corpo, o jogo antecipa a inclinação que está em andamento e o boneco vira mais depressa. Parado em pé, continua parado.
 - **RN-40** O jogo recebe tudo por uma função, `comandos()` (direção, pulo, agachamento, arremesso), e não olha a câmera. A origem pode ser trocada

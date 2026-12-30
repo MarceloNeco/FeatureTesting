@@ -139,7 +139,7 @@ function quadroDoJogo() {
   if (mundo.atualizar(J.d, ajuste, J.dir, dt)) efeitos.tocar('revoada');
   if (!parado && (J.canto -= dt) < 0) { J.canto = 4 + Math.random() * 6; efeitos.tocar('passaro', 0.5 + Math.random() * 0.5); }
   if (J.d.partida) placar();
-  if (!J.medindo) aviso(dois ? avisoDeDois(semPessoa) : semCelular ? 'O celular parou de responder. Veja se ele está com a tela acesa e com internet' : semPessoa ? 'Volte para a frente da câmera' : J.d.partida && J.d.municao === TIROS && J.d.t < 4 ? (J.modo === 'dedo' ? (TECLADO ? `APERTE X: ${tema.coisa} QUEBRA!` : `TOQUE NO ${tema.coisa}: QUEBRA!`) : `✋ LEVANTE O BRAÇO: ${tema.coisa}`) : '');
+  if (!J.medindo) aviso(dois ? avisoDeDois(semPessoa) : semCelular ? 'O celular parou de responder. Veja se ele está com a tela acesa e com internet' : semPessoa ? 'Volte para a frente da câmera' : J.d.partida && J.d.municao === TIROS && J.d.t < 4 ? (J.modo === 'dedo' ? (TECLADO ? `APERTE X PARA ATIRAR ${tema.coisa}!` : `TOQUE NO ${tema.coisa} PARA ATIRAR!`) : `✋ LEVANTE O BRAÇO: ${tema.coisa}`) : '');
   $('aviso').classList.toggle('alto', dois ? J.contagem <= 0 : !semPessoa && !semCelular && !J.medindo);
   if (ms - J.olhou > 1000) {                                                // uma vez por segundo: a placa e a nitidez
     J.olhou = ms;
