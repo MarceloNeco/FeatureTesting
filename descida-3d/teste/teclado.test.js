@@ -30,7 +30,7 @@ test('CA-167: no celular nada fala de teclado', async () => {
 test('RN-37: o recado do começo cabe inteiro na tela mais estreita e não cobre o botão de atirar', async () => {
   for (const viewport of [{ width: 320, height: 568 }, { width: 568, height: 320 }]) {
     const p = await abrir('?nivel=4', { viewport, hasTouch: true, isMobile: true }); await p.click('#btDedo'); await p.waitForFunction(() => Descida.J.rodando && !(Descida.J.contagem > 0) && document.getElementById('aviso').classList.contains('on'));
-    const a = await p.locator('#aviso').boundingBox(), j = await p.locator('#btJoga').boundingBox(); assert.match(await p.textContent('#aviso'), /PARA ATIRAR/); assert.ok(a.x >= 0 && a.x + a.width <= viewport.width, JSON.stringify(a)); assert.ok(!cruza(a, j), 'o recado cobre o botão'); await p.context().close();
+    const a = await p.locator('#aviso').boundingBox(), j = await p.locator('#btJoga').boundingBox(); assert.match(await p.textContent('#aviso'), /PARA ATIRAR/); assert.ok(a.x >= 0 && a.x + a.width <= viewport.width && a.y >= 0 && a.y + a.height <= viewport.height, JSON.stringify(a)); assert.ok(await p.evaluate(() => { const e = document.getElementById('aviso'); return e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1; }), 'o texto do recado foi cortado'); assert.ok(!cruza(a, j), 'o recado cobre o botão'); await p.context().close();
   }
 });
 test('CA-168: a tela das letras no computador tem saída; na TV de verdade, não', async () => {
