@@ -3,6 +3,14 @@
 **Situação: aprovada pelo dono em 30/12/2026.** Palavras dele: "esse joguinho, ele tem que ter curvas. Eu não vi nenhuma curva" e, à pergunta "As curvas
 podem ser só no desenho, com a menina seguindo a trilha sozinha?": "Esse curva só no desenho, tem que ter curvas em todos os cenários [...] vai em frente."
 
+**Feita na versão 0.12.0 (30/12/2026).** Bateria: 27 arquivos, 239 testes, nenhuma falha. Erros plantados: oito, um de cada vez, todos pegos. Uma revisão independente:
+"não pode publicar", 2 achados reproduzidos (1 médio: os cabos do teleférico da neve ficavam retos na curva; 1 baixo: a sombra do outro jogador não entortava e a
+lista não avisava), cada um com teste vermelho em commit próprio antes do conserto (CA-216 mais exigente e CA-220). No navegador de 2021 da TV (Chromium 79), com o
+3D novo e com o antigo: sítio, neve e skate descem inteiros com curva, sem erro, e a segunda descida abre. **Ninguém jogou num aparelho de verdade.**
+
+**Sem teste automático, ditos pela revisão:** a curva na tela deitada, com a menina na beira da pista ou no ar (só a tela em pé, no meio, tem teste; conferido à mão
+na deitada); o lado do fundo contra o lado da pista olhando a tela (o CA-215 compara os números); a curva nos motores antigos (só à mão, CA-219).
+
 **Para que serve:** a descida deixar de parecer uma reta sem fim. A pista entorta para um lado e para o outro, e quem joga continua fazendo o que já
 fazia: desviar, pular, agachar e atirar.
 
