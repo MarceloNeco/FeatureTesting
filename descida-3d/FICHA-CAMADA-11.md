@@ -34,6 +34,23 @@ A RN-121 e os CA-175 e CA-176 (curvas) já valem para os quatro cenários desde 
 - **Não feito nesta fatia:** capim das peças balançando, poças de lama e marca do pneu que a roda deixa (a marca do chão é pintada), sons próprios, os outros três lugares.
 - **Achado no caminho, consertado** (defeito antigo, valia para o skate): quando a música do catálogo não chegava, a seguinte da fila podia ser a própria de outro
   cenário. `alheia()` em `som.js` pula essa música; teste RN-123 em `teste/bicicleta.test.js` (seis começos seguidos com o acervo fora do ar).
+- **Outro achado no caminho, consertado:** o guidão não virava na curva: um comentário no meio da linha cortou a conta (`bicicleta.js`). Teste em
+  `teste/bicicleta-pose.test.js` e guarda em `teste/tv.test.js` (nenhum comentário de fim de linha termina em ponto e vírgula).
+
+### Fatia 1, revisão independente (31/Dez/2026): "não pode publicar", 3 achados reproduzidos (1 médio, 2 baixos), os três consertados com teste vermelho antes
+Testes em `teste/bicicleta-junto.test.js`.
+1. **Médio: a TV aberta sem o endereço de teste deixava de ouvir o celular que escolhia a bicicleta** (o tema era apagado em quem não tinha `?bicicleta`, e a TV joga fora
+   o recado de cenário que não conhece). Agora o tema existe em todo aparelho e o que é escondido é só a escolha: `escondido: true` no tema e `oferecidos()` no `temas.js`
+   (botões e cenário guardado). **A TV e quem entra na dupla acompanham quem escolheu, com ou sem o endereço de teste**: é assim que se testa a bicicleta na TV de verdade.
+2. **Baixo: no jogo de dois, quem entrava nunca ficava na bicicleta** (`dupla.js` tinha a lista de cenários escrita à mão; agora pergunta ao `temas.js`).
+3. **Baixo, antigo: a música própria de outro cenário entrava quando uma música terminava sozinha ou no botão "outra".** A regra agora mora em `proxima()` do `som.js`:
+   vale para a que termina, a que falha e a que a pessoa pede.
+
+Testes fracos que a revisão apontou e ficam anotados (nenhum é impossível de falhar): o de paredões soma os quatro trechos e roda no nível mais ralo; o CA-171 no ar só vê a
+roda a 25 cm dela; o limite de "nada atravessado" (2 cm) passa por 1 mm na agachada; o vão do cipó é medido até 4,4 m do meio (o corpo chega a 5); a face do monte só até
+1 m do meio; o CA-177 por quadro mede um jogador só (a revisão mediu a dupla à parte: 35 desenhos e 190 mil triângulos). Suspeitas não reproduzidas como defeito: a roda entra
+no chão por 1 ou 2 quadros ao sair e ao pousar do pulo (igual nos outros cenários); ao lado do monte, a 1,4 m do meio, a bicicleta passa por dentro do barranco (igual no sítio).
+
 
 **Para que serve:** descer de bicicleta por quatro lugares do Brasil numa descida só. Pedido do dono (30/Dez/2026): "mistura de ciclovia na beira da
 praia, estrada de terra na roça, chapada de terra vermelha, trilha na mata (com curvas e obstáculos)". Rumo do desenho, o mesmo do skate: "Eu quero que

@@ -9,7 +9,7 @@ import { entrarEmDupla, duelar, receberLance } from './duelo.js';
 import { leituraLenta, usarModo, modoAtual, contagem, contar, ficarSoCom, leitoresAbertos, resumoLeitura, zerarLeituras } from './modos.js';
 import { criarMundo, preparar, abertos, curvaEm } from './cena.js';
 import { tresD } from './motor.js';
-import { TEMAS } from './temas.js';
+import { TEMAS, oferecidos } from './temas.js';
 import { MUSICAS } from './musicas.js';
 import { musica, efeitos, estado as som, escuta } from './som.js';
 
@@ -42,7 +42,7 @@ $('btAjustes').onclick = () => { J.ajustando = true; mostrarAjustes(); $('ajuste
 $('btFecharAjustes').onclick = () => { J.ajustando = false; $('ajustes').classList.remove('on'); };
 
 // ---------- o cenário ----------
-if (TEMAS.bicicleta) for (const id of ['cenarios', 'cenariosTV']) { const b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.dataset.cenario = 'bicicleta'; b.textContent = '🚲 Bicicleta na trilha'; if (id === 'cenarios') b.setAttribute('aria-pressed', 'false'); $(id).appendChild(b); }   // só com ?bicicleta no endereço, até o cenário ficar pronto (temas.js)
+if (oferecidos().includes('bicicleta')) for (const id of ['cenarios', 'cenariosTV']) { const b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.dataset.cenario = 'bicicleta'; b.textContent = '🚲 Bicicleta na trilha'; if (id === 'cenarios') b.setAttribute('aria-pressed', 'false'); $(id).appendChild(b); }   // só com ?bicicleta no endereço, até o cenário ficar pronto (temas.js)
 let cenario = 'sitio', tema = TEMAS.sitio;
 function escolher(qual) {
   if (!Object.keys(TEMAS).includes(qual)) qual = 'sitio'; cenario = qual; tema = TEMAS[qual]; document.body.dataset.cenario = qual; $('coisa').textContent = (/^bola/.test(tema.coisas) ? 'uma ' : 'um ') + tema.coisas;
@@ -316,7 +316,7 @@ function botoesDeSom() { $('btMusica').textContent = musica.ligada() ? '🎵 Mú
 $('btMusica').onclick = () => { if (!musica.ligada(!musica.ligada())) letreiro.ate = 0; botoesDeSom(); }; $('btEfeitos').onclick = () => { efeitos.ligados(!efeitos.ligados()); botoesDeSom(); }; $('btOutra').onclick = () => musica.outra(); botoesDeSom();
 $('creditos').textContent = 'Músicas: ' + [...new Set(MUSICAS.map((m) => m.autor))].map((a) => { const s = MUSICAS.filter((m) => m.autor === a); return a + ' (' + (s[0].licenca === 'own work' ? 'nossas' : s[0].licenca) + '): ' + s.map((m) => m.nome).join(', '); }).join('. ') + '.';
 for (const b of document.querySelectorAll('#cenarios button')) b.onclick = () => { escolher(b.dataset.cenario); guardar(GUARDA_CENARIO, cenario); };
-escolher(ler(GUARDA_CENARIO));
+{ const g = ler(GUARDA_CENARIO); escolher(oferecidos().includes(g) ? g : 'sitio'); }   // o cenário guardado só vale se esta página o oferece
 
 // ---------- jogar na TV: esta página é a TV ----------
 let abrindo = false;
