@@ -163,6 +163,20 @@ test('RN-127 e CA-184: na mata a beira fecha dos dois lados, também nas faixas 
   console.log('peças da mata no pacote:', tem.join(', ') || 'nenhuma ainda (a mata usa as da chapada)'); await p.context().close();
 });
 
+test('revisão, RN-127: a mata não começa com uma parede lisa: a cortina só entra atrás das primeiras árvores; e a mata é cheia de árvore', async () => {
+  const p = await abrir({ viewport: { width: 960, height: 540 }, nivel: 2 }), r = await p.evaluate(() => { const F = T.fronteira(300), l = (e, q) => [-1, 1].map((k) => e.beira.filter((b) => b[0] === q && b[1] === 'floresta' && b[3] * k > 0).map((b) => b[2] - F)); const e = T.poe(14, F - 20); return { cortina: l(e, 'casa'), arvores: l(e, 'mangueira'), funda: T.poe(20, F + 260).beira.filter((b) => ['mangueira', 'jacaranda'].includes(b[0])).length }; });
+  for (const k of [0, 1]) { const lado = k ? 'direita' : 'esquerda', primeira = Math.min(...r.cortina[k]); assert.ok(r.cortina[k].length >= 5, `cortina na ${lado}: ${r.cortina[k].length}`); assert.ok(primeira >= 15, `a cortina da ${lado} começa a ${primeira.toFixed(1)} m da fronteira, sem nada na frente`); const na = r.arvores[k].filter((s) => s < primeira).length; assert.ok(na >= 4, `árvores na frente da cortina da ${lado}: ${na}`); }
+  console.log('árvores no fundo da mata:', r.funda); assert.ok(r.funda >= 70, 'árvores na tela, no fundo da mata: ' + r.funda); await p.context().close();
+});
+test('revisão, RN-127: na curva da mata as árvores do fundo somem na névoa, sem recortes claros com buracos escuros', async () => {
+  const p = await abrir({ viewport: { width: 960, height: 540 }, nivel: 1 }); await p.evaluate(async () => { Descida.J.d.semObstaculos = true; const F = T.fronteira(120); Descida.nitidez(1); Descida.curvar(-1); T.poe(20, F + 300); await T.quadros(3); });
+  const png = (await p.screenshot()).toString('base64'), saltos = await lousa.evaluate(async (png) => { const i = new Image(); i.src = 'data:image/png;base64,' + png; await i.decode(); const c = document.createElement('canvas'); c.width = 960; c.height = 540; const g = c.getContext('2d'); g.drawImage(i, 0, 0); const W = 115, d = g.getImageData(325, 140, W, 72).data, l = (k) => d[k * 4] * 0.3 + d[k * 4 + 1] * 0.6 + d[k * 4 + 2] * 0.1; let n = 0; for (let k = 0; k < W * 72 - 1; k++) if (k % W < W - 1 && Math.abs(l(k) - l(k + 1)) > 60) n++; return n; }, png);
+  console.log('pontos em que o claro vira escuro de repente:', saltos); assert.ok(saltos <= 120, 'recortes claros com buracos escuros no fundo da mata: ' + saltos); await p.context().close();
+});
+test('RN-126: a poeira, o respingo e os cacos são da cor do lugar onde ela está', () => {
+  const [A, B] = TEMAS.bicicleta.lugares, C = TEMAS.bicicleta; for (const k of ['ciscos', 'respingo']) assert.notDeepEqual(B[k], A[k] || C[k], k + ' da mata');
+  const cena = readFileSync(new URL('../cena.js', import.meta.url), 'utf8'); assert.equal((cena.match(/\btema\.(ciscos|respingo|cacos)\[/g) || []).length, 0, 'a cena usa a cor do cenário, e não a do lugar'); assert.ok((cena.match(/ondeEla\.(ciscos|respingo)\[/g) || []).length >= 4);
+});
 test('WebGL 1 (a TV de 2021 sem o 3D novo): a troca de lugar desenha, com o chão misturado e a curva', async () => {
   const p = await abrir({ nivel: 3, sem: ['webgl2'] }), F = await p.evaluate(() => { Descida.J.d.semObstaculos = true; return T.fronteira(400); });
   const um = await p.evaluate(() => { const gl = document.getElementById('mundo').getContext('webgl'); return !!gl && !(typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext); }); assert.ok(um, 'tinha de estar no WebGL 1');
