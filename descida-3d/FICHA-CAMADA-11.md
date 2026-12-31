@@ -76,6 +76,29 @@ Pedido do dono ao liberar a fatia: "Pode seguir para a fatia 2" e, logo depois, 
 
 Fora desta fatia: roça, praia, obstáculos da ciclovia, sons, poças e marca de pneu, a estreia. A bicicleta continua escondida.
 
+**Fatia 2, o que está feito (31/Dez/2026):**
+- **A troca** (`cena.js`, função `fronteiras`; lista `lugares` no tema `bicicleta`): a fronteira é marcada a 130 m dela, 20 m além do que a tela desenha, quando o tempo mais
+  130 m na velocidade de cruzeiro chega aos 15 s. Medido: sem batida ela cruza aos 15,2 s; com 48 batidas, aos 19,7 s. Fundo, névoa, luz e força da curva passam de 60 m antes
+  a 10 m depois; o chão se mistura em 8 m.
+- **A mata** (`estudio/floresta.mjs`): duas árvores, samambaia, barranco com musgo e raízes, pedras com cogumelos, tucano, cortina de mata que fecha os lados e o toco no
+  tamanho do cone da regra; chão e fundo próprios. 237 KB; a pasta inteira tem 1.440 KB.
+- **Para caber no limite de desenhos:** as peças da mata não fazem sombra de sol; a árvore fina, a pedra e o tucano só entram 128 m depois da fronteira.
+- **Fora do limite, sabido:** no jogo de dois, na qualidade mais alta, são até 43 desenhos por alguns quadros perto da fronteira (o CA-177 mede um jogador: até 38).
+- **Ficou da chapada:** céu, balão e pétalas; pedras, tronco, cipó e monte são os mesmos nos dois lugares.
+
+**Fatia 2, revisão independente (31/Dez/2026): "pode publicar", 3 achados, todos baixos.**
+1. Aparência: na curva da mata, as árvores do fundo viravam recortes claros com buracos escuros (a névoa era mais clara que o fundo pintado). Consertado: a névoa tem a cor
+   do fundo e começa mais longe. Teste na tela.
+2. Aparência: deitada, a mata começava com uma parede verde lisa de cada lado. Consertado: a cortina entra 18 m depois da fronteira, com árvores na frente. Teste.
+3. No jogo de dois, até 43 desenhos perto da fronteira (ver "Fora do limite, sabido"). Fica assim.
+
+O revisor conferiu também que a curva mais forte não engana a batida: passando 4 cm para dentro do limite bateu em 113 de 113 vezes, 4 cm para fora em nenhuma de 110,
+igual com curva para os dois lados e sem curva.
+
+**Testes fracos que a revisão apontou:** a quantidade de árvores e a cor da poeira ganharam teste. Ficam anotados, sem teste: o modo leve com lugares (a névoa mais curta), o
+limite de desenhos no jogo de dois e o CA-176 dentro da mata (conferido à mão). Erros plantados nesta fatia: 8 na construção e 4 nos consertos, todos pegos (a emenda dura do
+chão e a poeira só depois de o teste ganhar a medida certa). Não testado: celular, tablet e TV de verdade; criança jogando.
+
 **Para que serve:** descer de bicicleta por quatro lugares do Brasil numa descida só. Pedido do dono (30/Dez/2026): "mistura de ciclovia na beira da
 praia, estrada de terra na roça, chapada de terra vermelha, trilha na mata (com curvas e obstáculos)". Rumo do desenho, o mesmo do skate: "Eu quero que
 continue parecendo um desenho, não um filme. Mas ele tem que ser com o mínimo de detalhe decente."
