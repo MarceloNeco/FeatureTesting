@@ -17,10 +17,11 @@ const AJUDA = () => { window.T = {
   hora: (k = 0) => 15 * k + 14, qual: (L, k = 0) => L.fronteiras.find((f) => f.de === L.lista[k]),
   fronteira(de, k = 0) { T.poe(0, de); return T.qual(T.poe(T.hora(k), de).lugar, k).em; }
 }; };
-export async function abrir({ nivel = 4, cenario = 'bicicleta', viewport = { width: W, height: H }, sem = null, pedidos = null } = {}) {
+export async function abrir({ nivel = 4, cenario = 'bicicleta', viewport = { width: W, height: H }, sem = null, pedidos = null, semMarcos = false } = {}) {
   for (const c of B.contexts()) if (c !== lousa.context()) await c.close();   // o teste que falhou no meio deixou o jogo aberto, e ele come a máquina dos outros
   const c = await B.newContext({ viewport, deviceScaleFactor: 1 }), p = await c.newPage(); p.setDefaultTimeout(60000); p.on('pageerror', (e) => ERROS.push(String(e))); p.on('console', (m) => { if (/Shader Error/.test(m.text())) ERROS.push(m.text().slice(0, 300)); }); if (pedidos) p.on('request', (r) => pedidos.push(r.url()));
   if (sem) await p.addInitScript((quais) => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (q, ...o) { return quais.includes(q) ? null : g.call(this, q, ...o); }; }, sem);
+  if (semMarcos) await p.route('**/descida-3d/temas.js*', async (r) => { const resposta = await r.fetch(), antes = await resposta.text(), depois = antes.replace(/\bmarcos: \[\{/g, 'marcosDeFora: [{'); assert.notEqual(depois, antes, 'não achei os marcos para tirar'); await r.fulfill({ response: resposta, body: depois }); });
   await p.route('**/kids/**', (r) => r.abort()); await p.goto(`http://localhost:${S.address().port}/FeatureTesting/descida-3d/?bicicleta&nivel=${nivel}`); await p.click(`#cenarios [data-cenario=${cenario}]`); await p.click('#btDedo');
   await p.waitForFunction(() => Descida.J.rodando && !(Descida.J.contagem > 0) && Descida.J.d.dist > 1); await p.addStyleTag({ content: '#hud,#barra,#btJoga,#aviso,#placa,#dica,#teclas,#placarOutro{visibility:hidden!important}' }); await p.evaluate(AJUDA); await p.evaluate((n) => { T.para(); Descida.nitidez(n); }, nivel); return p;
 }
@@ -65,11 +66,11 @@ export async function quadroAQuadro(k) {
 
 // O chão, medido na tela: o mesmo ponto da tela, com a fronteira e sem ela (na mesma distância, as nuvens e o desenho do chão são os mesmos), dividido por um pedaço de chão ao lado da menina, que ainda é chapada.
 // MAISPERTO: uma tira de chão mais perto dela, onde um metro de chão ocupa várias linhas da tela: é ali que a emenda dura aparece (longe, um metro some dentro de uma linha).
-export const LONGE = [0.42, 0.462, 0.58, 0.474], MAISPERTO = [0.1, 0.5, 0.38, 0.504], AOLADO = [0.05, 0.66, 0.3, 0.74], ALTO = [0, 0.02, 1, 0.2], TELA = [0, 0, 1, 1];
+export const LONGE = [0.42, 0.462, 0.58, 0.474], MAISPERTO = [0.1, 0.5, 0.38, 0.504], AOLADO = [0.05, 0.66, 0.3, 0.74], ALTO = [0, 0.02, 1, 0.2], HORIZONTE = [0, 0.18, 1, 0.26], TELA = [0, 0, 1, 1];
 /** CA-174, na tela: o chão dos dois lugares se mistura sem emenda dura, e o fundo e a névoa não dão salto. */
 export async function chaoNaTela(k) {
   const [A, B] = dois(k);
-  const p = await abrir(); await p.evaluate(() => { Descida.J.d.semObstaculos = true; }); const F = await p.evaluate((k) => T.fronteira(400, k), k), q = [], q2 = [];
+  let p = await abrir(); await p.evaluate(() => { Descida.J.d.semObstaculos = true; }); const F = await p.evaluate((k) => T.fronteira(400, k), k), q = [], q2 = [];
   for (let falta = 44; falta >= 6; falta--) {
     await p.evaluate(async ([k, x]) => { T.poe(0, x); if (k) T.poe(15 * k + 1, x); await T.quadros(); }, [k, F - falta]); const sem = await cores(p, [LONGE, AOLADO, MAISPERTO]);
     await p.evaluate(async ([de, x, k]) => { T.fronteira(de, k); T.poe(T.hora(k), x); await T.quadros(); }, [400, F - falta, k]); const com = await cores(p, [LONGE, AOLADO, MAISPERTO]);
@@ -85,8 +86,13 @@ export async function chaoNaTela(k) {
   assert.ok(Math.abs(t2) >= 0.06, 'mais perto dela o chão do lugar novo também é outro: ' + t2.toFixed(3)); assert.ok(Math.max(...p2) <= 0.45, 'emenda dura perto dela: num metro o chão mudou ' + Math.round(100 * Math.max(...p2)) + ' % do que muda de um lugar para o outro'); assert.ok(p2.filter((v) => v >= 0.04).length >= 4, 'perto dela a mistura ocupa menos de 4 m: ' + p2.map((v) => v.toFixed(2)));
   // o fundo e a névoa: o alto da tela (céu, fundo e copas ao longe) e a tela inteira, de 2 em 2 m, desde antes de o ar começar a mudar até depois da fronteira.
   // O alto muda aos poucos (medido: no máximo 5 % da mudança inteira a cada 2 m); na tela inteira entram as árvores que passam perto, por isso o limite é mais largo.
-  const alto = [], tela = []; for (let falta = 70; falta >= -20; falta -= 2) { await p.evaluate(async ([k, x]) => { T.poe(T.hora(k), x); await T.quadros(); }, [k, F - falta]); const c = await cores(p, [ALTO, TELA]); alto.push(c[0]); tela.push(c[1]); }
-  for (const [nome, l, limite] of [['o alto da tela', alto, 0.1], ['a tela inteira', tela, 0.2]]) { const saltos = l.slice(1).map((c, k) => longe(c, l[k])), inteiro = longe(l[0], l[l.length - 1]), maior = Math.max(...saltos);
+  // A porteira da roça passa por cima da câmera e cobre o céu de verdade (não é salto do ar): esta medida é feita sem ela, que tem o teste dela (CA-187 e o quadro a quadro).
+  // Da roça para a praia o céu é o mesmo e o que muda é a faixa do horizonte (medido: 60 a 90 de diferença ali, de 2 a 12 acima): é ela que se olha.
+  if (LISTA[k + 1].marcos) { p = await abrir({ semMarcos: true }); await p.evaluate(() => { Descida.J.d.semObstaculos = true; }); assert.equal(await p.evaluate((k) => T.fronteira(400, k), k), F, 'a fronteira é a mesma sem a porteira'); }
+  // Os limites largos, com o motivo medido: na saída da mata as copas passam perto da câmera (até 11 % num passo; o ar sozinho dá 5); na entrada da praia o chão fica vermelho em 8 m,
+  // e 2 m dessa mistura são até 37 % do chão, que é quase toda a tela em pé. Um salto de verdade do fundo é pego aqui; o da névoa, que nestes lugares quase não se vê, é pego no quadro a quadro (erros plantados em 31/Dez/2026).
+  const CEU = k === 2 ? HORIZONTE : ALTO, alto = [], tela = []; for (let falta = 70; falta >= -20; falta -= 2) { await p.evaluate(async ([k, x]) => { T.poe(T.hora(k), x); await T.quadros(); }, [k, F - falta]); const c = await cores(p, [CEU, TELA]); alto.push(c[0]); tela.push(c[1]); }
+  for (const [nome, l, limite] of [[k === 2 ? 'o horizonte' : 'o alto da tela', alto, k === 1 ? 0.2 : 0.1], ['a tela inteira', tela, k === 2 ? 0.35 : 0.2]]) { const saltos = l.slice(1).map((c, k) => longe(c, l[k])), inteiro = longe(l[0], l[l.length - 1]), maior = Math.max(...saltos);
     assert.ok(inteiro >= 20, nome + ' no lugar novo tem de ser diferente para a medida valer: ' + inteiro.toFixed(1)); assert.ok(maior <= inteiro * limite, `o fundo ou a névoa deram salto (${nome}): ${maior.toFixed(1)} de ${inteiro.toFixed(1)} num passo de 2 m (${saltos.map((v) => v.toFixed(1))})`); }
   await p.context().close();
 }
