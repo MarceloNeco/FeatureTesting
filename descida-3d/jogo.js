@@ -9,7 +9,7 @@ import { entrarEmDupla, duelar, receberLance } from './duelo.js';
 import { leituraLenta, usarModo, modoAtual, contagem, contar, ficarSoCom, leitoresAbertos, resumoLeitura, zerarLeituras } from './modos.js';
 import { criarMundo, preparar, abertos, curvaEm } from './cena.js';
 import { tresD } from './motor.js';
-import { TEMAS } from './temas.js';
+import { TEMAS, oferecidos } from './temas.js';
 import { MUSICAS } from './musicas.js';
 import { musica, efeitos, estado as som, escuta } from './som.js';
 
@@ -42,9 +42,10 @@ $('btAjustes').onclick = () => { J.ajustando = true; mostrarAjustes(); $('ajuste
 $('btFecharAjustes').onclick = () => { J.ajustando = false; $('ajustes').classList.remove('on'); };
 
 // ---------- o cenário ----------
+if (oferecidos().includes('bicicleta')) for (const id of ['cenarios', 'cenariosTV']) { const b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.dataset.cenario = 'bicicleta'; b.textContent = '🚲 Bicicleta na trilha'; if (id === 'cenarios') b.setAttribute('aria-pressed', 'false'); $(id).appendChild(b); }   // só com ?bicicleta no endereço, até o cenário ficar pronto (temas.js)
 let cenario = 'sitio', tema = TEMAS.sitio;
 function escolher(qual) {
-  if (!Object.keys(TEMAS).includes(qual)) qual = 'sitio'; cenario = qual; tema = TEMAS[qual]; document.body.dataset.cenario = qual; $('coisa').textContent = (qual === 'neve' ? 'uma ' : 'um ') + tema.coisas;
+  if (!Object.keys(TEMAS).includes(qual)) qual = 'sitio'; cenario = qual; tema = TEMAS[qual]; document.body.dataset.cenario = qual; $('coisa').textContent = (/^bola/.test(tema.coisas) ? 'uma ' : 'um ') + tema.coisas;
   for (const b of document.querySelectorAll('#cenarios button')) b.setAttribute('aria-pressed', b.dataset.cenario === qual);
   mostrarRecordes(); preparar(qual).catch(() => { /* a partida tenta de novo e avisa */ });
 }
@@ -156,13 +157,18 @@ const letreiro = { nome: '', ate: 0 };
 musica.aoTrocar((m) => { const nome = '♪ ' + m.nome + ' · ' + m.autor; if (nome !== letreiro.nome) { letreiro.nome = nome; letreiro.ate = performance.now() + 6000; J.olhou = 0; } botoesDeSom(); });
 const escrever = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; }, milhar = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
 function placar() {
-  escrever('hudTempo', Math.ceil(Math.max(0, PARTIDA - J.d.t)) + 's'); escrever('hudPontos', milhar(J.d.pontos)); escrever('hudVezes', 'x' + multiplicador(J.d.sequencia)); escrever('btJoga', tema.coisa + ' ' + J.d.municao); $('btJoga').classList.toggle('vazio', !J.d.municao);
+  escrever('hudTempo', Math.ceil(Math.max(0, PARTIDA - J.d.t)) + 's'); escrever('hudPontos', milhar(J.d.pontos)); escrever('hudVezes', 'x' + multiplicador(J.d.sequencia)); comCoisa('btJoga', tema.coisa + ' ' + J.d.municao); $('btJoga').classList.toggle('vazio', !J.d.municao);
   const g = proximoGesto(J.d, ajuste), t = g && g.avisar ? (g.tipo === 'tronco' ? '⬆ PULE!' : '⬇ AGACHE!') : '';
   if (t && !$('dica').classList.contains('on')) efeitos.tocar(g.tipo === 'tronco' ? 'pule' : 'agache');
   if (t) escrever('dica', t); $('dica').classList.toggle('on', !!t);
   escrever('contagem', J.contagem > 0 ? String(Math.ceil(J.contagem)) : ''); $('contagem').classList.toggle('on', J.contagem > 0 && !(naDupla && sala && sala.faltam() === null));
 }
-function aviso(t) { if ($('aviso').textContent !== t) $('aviso').textContent = t; $('aviso').classList.toggle('on', !!t); }
+/** Escreve um texto que pode trazer a coisa que se joga. Onde ela é desenho nosso (tema.desenho: não há figurinha de lama em toda TV antiga), a marca vira o desenho. */
+function comCoisa(id, t) {
+  const e = $(id), partes = tema.desenho ? t.split(tema.coisa) : [t]; if (e.textContent === partes.join('') && e.getElementsByTagName('i').length === partes.length - 1) return;
+  e.textContent = partes[0]; for (let i = 1; i < partes.length; i++) { const d = document.createElement('i'); d.className = tema.desenho; e.appendChild(d); e.appendChild(document.createTextNode(partes[i])); }
+}
+function aviso(t) { comCoisa('aviso', t); $('aviso').classList.toggle('on', !!t); }
 
 // ---------- entrar, medir, sair ----------
 const NOME_MODO = { desenho: 'Só o desenho', junto: 'Leitura junto', junto15: 'Leitura junto, até 15/s', separada: 'Leitura separada', separadaCPU: 'Leitura separada, no processador' };
@@ -310,7 +316,7 @@ function botoesDeSom() { $('btMusica').textContent = musica.ligada() ? '🎵 Mú
 $('btMusica').onclick = () => { if (!musica.ligada(!musica.ligada())) letreiro.ate = 0; botoesDeSom(); }; $('btEfeitos').onclick = () => { efeitos.ligados(!efeitos.ligados()); botoesDeSom(); }; $('btOutra').onclick = () => musica.outra(); botoesDeSom();
 $('creditos').textContent = 'Músicas: ' + [...new Set(MUSICAS.map((m) => m.autor))].map((a) => { const s = MUSICAS.filter((m) => m.autor === a); return a + ' (' + (s[0].licenca === 'own work' ? 'nossas' : s[0].licenca) + '): ' + s.map((m) => m.nome).join(', '); }).join('. ') + '.';
 for (const b of document.querySelectorAll('#cenarios button')) b.onclick = () => { escolher(b.dataset.cenario); guardar(GUARDA_CENARIO, cenario); };
-escolher(ler(GUARDA_CENARIO));
+{ const g = ler(GUARDA_CENARIO); escolher(oferecidos().includes(g) ? g : 'sitio'); }   // o cenário guardado só vale se esta página o oferece
 
 // ---------- jogar na TV: esta página é a TV ----------
 let abrindo = false;

@@ -1,6 +1,6 @@
 /* Descida 3D: o jogo de dois, cada um no seu aparelho (FICHA-CAMADA-7.md). Aqui moram a sala, o relógio comum e o movimento do outro entre um recado e outro.
    Só números passam por aqui, pelo mesmo cano da TV (canal.js), e só depois do toque em "Jogar de dois". */
-import { abrirCanal, codigoNovo, apelido } from './canal.js';
+import { abrirCanal, codigoNovo, apelido } from './canal.js'; import { TEMAS } from './temas.js';
 const RITMO = 125, SUMIU = 5000, SALA = 30000, DEMORA = 5000, ACHA = 60000, ESPERA = 600000, LENTA = 300, LARGADA = 3600, G = 8 / 0.81;   // ms: entre dois "estou aqui"; o outro caiu, na descida e na sala; avisa que não achou; desiste de achar; sala esquecida fecha; rede lenta; até o "vai"
 const num = (v, a, b) => typeof v === 'number' && v >= a && v <= b, int = (v, a, b) => num(v, a, b) && Number.isInteger(v), bit = (v) => v === 0 || v === 1;
 const valeR = (m) => int(m.n, 0, 1e9) && num(m.h, 0, 1e13) && num(m.e, -1, 1e13) && num(m.d, 0, 1e7) && int(m.k, 0, 1e6) && int(m.q, 0, 1e6) && num(m.em, 0, 1e13) && int(m.g, 0, 1e9) && num(m.fd, -1, 1e5) && int(m.fp, -1, 1e7);
@@ -45,7 +45,7 @@ export function criarSala({ codigo, versao, cenario }, aoSaber) {
       if (dele !== null && dele !== m.de) { canal.mandar({ t: 'cheia', de, para: m.de }); return; }
       canal.mandar({ t: 'ola', de, para: m.de, v: versao, s: cenario }); if (dele === null && m.v === versao) ligar(m.de); return;
     }
-    if (!dono && fase === 'procura' && m.para === de) { if (m.t === 'cheia') { fechar(); aoSaber('cheia'); } else if (m.t === 'ola') { if (m.v !== versao) { fechar(); aoSaber('versao'); return; } S.cenario = m.s === 'neve' || m.s === 'skate' ? m.s : 'sitio'; ligar(m.de); } return; }
+    if (!dono && fase === 'procura' && m.para === de) { if (m.t === 'cheia') { fechar(); aoSaber('cheia'); } else if (m.t === 'ola') { if (m.v !== versao) { fechar(); aoSaber('versao'); return; } S.cenario = Object.prototype.hasOwnProperty.call(TEMAS, m.s) ? m.s : 'sitio'; ligar(m.de); } return; }
     if (m.de !== dele || fase !== 'ligado') return;
     if (m.t === 'tchau') { foi(); return; }
     if (m.t === 'r' && valeR(m)) {

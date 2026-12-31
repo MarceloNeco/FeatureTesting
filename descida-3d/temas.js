@@ -25,5 +25,17 @@ export const TEMAS = {
     pista: [[1.45, 1.38, 1.24], [1, 1, 1], [1.07, 1.07, 1.1]], pe: '#1c2030', sombra: 0.5, beira: [0.9, 1.0, 1.2],
     ciscos: ['#c9ccd4', '#9aa0ad', '#eef0f5'], respingo: ['#3fa9ff', '#d8f1ff'], cai: { cor: '#ffd23a', n: 50 },
     cacos: { cubo: ['#c98f2c', '#e9b84a', '#e2432f'], cone: ['#ff6a1c', '#ffffff', '#d94f10'], tronco: ['#e2432f', '#ffffff', '#c9c9c9'], galho: ['#ff4f86', '#3fb8e8', '#ffd23a'] }
+  },
+  // bicicleta: da chapada até a praia (FICHA-CAMADA-11.md). bici: sentada na bicicleta. desenho: a coisa que se joga não é figurinha, é um desenho da página (classe .lama); coisa é só a marca do lugar dele no texto. escondido: só é oferecida com ?bicicleta no endereço, até ficar pronta (ver oferecidos, no fim do arquivo)
+  bicicleta: {
+    nome: 'a trilha', coisa: '\u25cf', desenho: 'lama', coisas: 'bola de lama', chao: 'grama', macio: 'agua', textura: 'chao.webp', bici: true, pintada: true, escondido: true,
+    bruma: '#f0cfa2', neblina: 60, fundo: '#4f9be2', luz: ['#fff1dc', '#b8683c', 1.3], sol: ['#ffe2b0', 3.2],
+    ceu: [[0.99, 0.88, 0.70], [0.55, 0.80, 0.96], [0.24, 0.58, 0.92], [0.12, 0.42, 0.84], [1, 0.94, 0.78]],
+    pista: [[0.92, 0.78, 0.66], [1, 1, 1], [1.1, 1.04, 0.98]], pe: '#3a160a', sombra: 0.5, beira: [1.25, 1.0, 0.75],
+    ciscos: ['#c8552b', '#e08a4c', '#f2c58a'], respingo: ['#6b3a1e', '#a8683c'], cai: { cor: '#e7b04a', n: 40 },
+    cacos: { cubo: ['#b9643c', '#8f4526', '#e2a06c'], cone: ['#b5623a', '#8a4527', '#d98a58'], tronco: ['#8a5a36', '#5f8f3a', '#c89a63'], galho: ['#4f8f2a', '#6f4a2e', '#8fbf3c'] }
   }
 };
+/** Os cenários que esta página oferece para escolher. O que está em construção (escondido) só é oferecido com o nome dele no endereço (?bicicleta).
+    Todo aparelho sabe desenhar todos: a TV e quem entra no jogo de dois acompanham quem escolheu, com ou sem o endereço de teste. */
+export const oferecidos = () => Object.keys(TEMAS).filter((k) => !TEMAS[k].escondido || (typeof location !== 'undefined' && new RegExp('[?&]' + k + '\\b').test(location.search)));
