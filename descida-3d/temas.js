@@ -43,7 +43,7 @@ export const TEMAS = {
     lugares: [
       { nome: 'chapada', dura: 15, chao: 'chao.webp', perto: 'mata.webp', curva: 1, neblina: [60, 122] },
       { nome: 'floresta', sufixo: 'floresta', chao: 'chao-floresta.webp', perto: 'perto-floresta.webp', curva: 1.5, semSombra: true, longe: 0,
-        bruma: '#9dbb8e', neblina: [26, 98], luz: ['#dcf2c8', '#4a6a30', 1.12], sol: ['#f4f2c4', 2.3], pista: [[0.66, 0.92, 0.62], [1.06, 1.06, 0.96], [1.2, 1.14, 1]], pe: '#12200a',
+        bruma: '#4f7d58', neblina: [30, 110], luz: ['#dcf2c8', '#4a6a30', 1.12], sol: ['#f4f2c4', 2.3], pista: [[0.66, 0.92, 0.62], [1.06, 1.06, 0.96], [1.2, 1.14, 1]], pe: '#12200a',
         ciscos: ['#5a3c22', '#7a8f3a', '#c9a24a'], respingo: ['#3f2a16', '#6f8f3a'], cacos: { cone: ['#6b4a2c', '#4f7a2e', '#9a7a4a'] },
         mata: { arvores: 4, cheia: 0.8, cortina: 6.5, vao: 0.04, ate: 96 }, depois: ['jacaranda', 'pedra', 'vaca'] }
     ]

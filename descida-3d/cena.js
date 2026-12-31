@@ -26,8 +26,9 @@ export const curvaEm = (dist) => macio(dist / 60) * Math.cos(dist * TAU / VOLTA)
    menos ENTRE metros uma da outra (quem bate muito chega mais tarde, mas chega). A conta fica guardada com a descida e não com o cenário: o desenho refeito no meio da partida continua igual,
    e a descida nova (ou o tempo que volta mais de meio segundo) começa de novo no primeiro lugar. Se o tempo pula para depois da troca sem fronteira marcada, o lugar é o que o tempo diz (fronteira lá atrás).
    ATRAS: a fronteira que ficou a estes metros para trás saiu do chão desenhado. FAIXA: os metros em que os dois chãos se misturam. O ar (névoa, luz, fundo, força da curva) passa de um
-   lugar para o outro desde ANTES metros antes da fronteira até PASSOU metros depois. TARDE: as peças que o lugar deixa para depois só entram a estes metros da fronteira. */
-const ALEM = VISAO + 20, ENTRE = 150, ATRAS = 16, FAIXA = 8, ANTES = 60, PASSOU = 10, TARDE = VISAO + 18, JA = -1e9, trocas = new WeakMap();
+   lugar para o outro desde ANTES metros antes da fronteira até PASSOU metros depois. TARDE: as peças que o lugar deixa para depois só entram a estes metros da fronteira.
+   COBRE: a cortina de mata começa a estes metros da fronteira, com árvores na frente: o começo dela é uma parede lisa. */
+const ALEM = VISAO + 20, ENTRE = 150, ATRAS = 16, FAIXA = 8, ANTES = 60, PASSOU = 10, TARDE = VISAO + 18, COBRE = 18, JA = -1e9, trocas = new WeakMap();
 function fronteiras(lugares, d, aj) {
   let e = trocas.get(d), hora = 0; if (!e || d.t < e.t - 0.5) { e = { em: [], t: 0 }; trocas.set(d, e); } e.t = d.t;
   for (let k = 0; k < lugares.length - 1; k++) {
@@ -341,7 +342,7 @@ export async function criarMundo(tela, qual = 'sitio') {
     if (paredoes) for (let i = Math.floor((d.dist - 14) / 13); i * 13 - d.dist < (ralo ? 45 : VISAO); i++) for (const l of [-1, 1]) { if (sorteio(i, l + 50) < 0.3) continue; const s = i * 13 + sorteio(i, l + 51) * 4, x = l * (L + 10.5 + sorteio(i, l + 52) * 5); if (LUG) { aqui = lugarDe(s); if (LUG[aqui].mata) continue; } poe(doLugar(paredoes, s), x, altura(x, s, aj.largura) - 0.5, d.dist - s, l > 0 ? -Math.PI / 2 : Math.PI / 2, 0.9 + 0.4 * sorteio(i, l + 53), 0.75 + 0.6 * sorteio(i, l + 54), 1); }
     // a mata fechada (o lugar que diz "mata"): o fundo de mata dos dois lados, atrás das árvores, quase sem vão (RN-124 e RN-127)
     if (LUG && paredoes) for (let k = lugarDe(d.dist - 14); k <= lugarDe(d.dist + VISAO); k++) { const selva = LUG[k].mata; if (!selva) continue; aqui = k;
-      for (let i = Math.floor((d.dist - 14) / selva.cortina); i * selva.cortina - d.dist < Math.min(selva.ate, ralo ? 60 : VISAO); i++) for (const l of [-1, 1]) { const s = i * selva.cortina + sorteio(i, l + 61) * 0.8; if (lugarDe(s) !== k || sorteio(i, l + 60) < selva.vao) continue; const x = l * (L + 18 + sorteio(i, l + 62) * 3); poe(doLugar(paredoes, s), x, altura(x, s, aj.largura) - 0.6, d.dist - s, l > 0 ? -Math.PI / 2 : Math.PI / 2, 1 + 0.08 * sorteio(i, l + 63), 0.95 + 0.35 * sorteio(i, l + 64), 1); } }
+      for (let i = Math.floor((d.dist - 14) / selva.cortina); i * selva.cortina - d.dist < Math.min(selva.ate, ralo ? 60 : VISAO); i++) for (const l of [-1, 1]) { const s = i * selva.cortina + sorteio(i, l + 61) * 0.8; if (lugarDe(s) !== k || (k && s < em[k - 1] + COBRE) || sorteio(i, l + 60) < selva.vao) continue; const x = l * (L + 18 + sorteio(i, l + 62) * 3); poe(doLugar(paredoes, s), x, altura(x, s, aj.largura) - 0.6, d.dist - s, l > 0 ? -Math.PI / 2 : Math.PI / 2, 1 + 0.08 * sorteio(i, l + 63), 0.95 + 0.35 * sorteio(i, l + 64), 1); } }
     for (let i = Math.floor((d.dist - 6) / 5.5); i * 5.5 - d.dist < (ralo ? 45 : VISAO); i++) {
       const s = i * 5.5 + sorteio(i, 1) * 3, z = d.dist - s, longeDoCabo = (x) => (lift ? foraDoCabo(x, aj.largura) : x), l = sorteio(i, 2) < 0.5 ? -1 : 1, q = sorteio(i, 3), planta = (m0, x, e, sm) => { const m = doLugar(m0, s); if (!m) return; const y = altura(x, s, aj.largura); poe(m, x, y - 0.05, z, sorteio(i, 4) * TAU, e); if (sm) poe(pes, x + sm * 0.12, y + 0.06, z, 0, sm, 1, sm * 0.8); };
       if (LUG) aqui = lugarDe(s); const selva = LUG && LUG[aqui].mata;
