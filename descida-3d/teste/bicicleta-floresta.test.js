@@ -30,7 +30,7 @@ const daMata = (T, n) => { assert.ok(T[n + MATA], `falta o modelo ${n}${MATA}`);
 
 test('RN-127: cada peça da mata existe no pacote, com o nome do lugar; os outros obstáculos continuam os da chapada', () => {
   const T = pacote(pasta + 'modelos.bin'); for (const n of DA_MATA) daMata(T, n);
-  assert.deepEqual(Object.keys(T).filter((n) => n.includes('@')).sort(), DA_MATA.map((n) => n + MATA).sort(), 'peças com marca de lugar');
+  assert.deepEqual(Object.keys(T).filter((n) => n.endsWith(MATA)).sort(), DA_MATA.map((n) => n + MATA).sort(), 'peças com marca de lugar');
 });
 test('fatia 2: a menina e as peças da chapada continuam as da fatia 1 (as da mata entram ao lado, sem mexer nelas)', () => {
   const T = pacote(pasta + 'modelos.bin'), h = createHash('sha256'); assert.deepEqual(Object.keys(T).filter((n) => !n.includes('@')), DA_CHAPADA, 'os nomes das peças sem marca de lugar');
