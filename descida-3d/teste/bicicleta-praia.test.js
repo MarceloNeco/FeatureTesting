@@ -56,11 +56,12 @@ test('RN-129: os obstáculos são castelo de areia, guarda-sol fechado, coqueiro
   const meio = { cores: galho.cores.filter((_, i) => Math.abs(galho.pontos[i][0]) < 4.4) }; assert.ok(tons(meio) >= 5, 'as bandeirinhas são coloridas: ' + tons(meio));
   assert.ok(parte(rampa, areia) > 0.4 && parte(rampa, rosa) > 0.01, `monte de areia com setas cor-de-rosa: ${parte(rampa, areia).toFixed(2)} de areia, ${parte(rampa, rosa).toFixed(3)} de rosa`);
 });
-test('RN-129: a beira da ciclovia é uma faixa branca, um meio-fio baixo e a areia, e as pontas se encaixam', () => {
+// A faixa branca da ciclovia quem pinta é o chão do jogo, na beira exata da pista: a peça é só o barranco baixo de areia, sem faixa nem meio-fio.
+test('RN-129: a beira da ciclovia é um barranco baixo de areia clara, com capim, e as pontas se encaixam', () => {
   const T = abre(), m = daPraia(T, 'cerca'), c = caixa(m.pontos), ch = caixa(T.cerca.pontos);
-  for (const j of [0, 2]) for (const k of [0, 1]) perto(c[j][k], ch[j][k], 0.15, `beira da praia, ${k ? 'fim' : 'começo'} no eixo ${'xyz'[j]}`); perto(c[2][0], -1.2, 0.01, 'começo do lance'); perto(c[2][1], 1.2, 0.01, 'fim do lance'); entre(c[1][1], 0.15, 0.7, 'beira da praia, altura'); entre(c[1][0], -0.2, 0, 'o pé no chão');
-  const faixa = m.cores.filter((_, i) => m.pontos[i][0] > -0.49 && m.pontos[i][0] < -0.21 && m.pontos[i][1] < 0.15); assert.ok(faixa.length >= 4 && faixa.filter(branco).length / faixa.length > 0.7, 'a faixa do lado da pista é branca');
-  assert.ok(parte(m, areia) > 0.2 && parte(m, branco) > 0.1, `areia e faixa: ${parte(m, areia).toFixed(2)} de areia, ${parte(m, branco).toFixed(2)} de branco`);
+  entre(c[0][0], -0.75, -0.45, 'beira da praia, o lado da pista'); entre(c[0][1], 1.25, 1.55, 'beira da praia, o lado de fora'); perto(c[2][0], -1.2, 0.01, 'começo do lance'); perto(c[2][1], 1.2, 0.01, 'fim do lance'); perto(c[2][0], ch[2][0], 0.15, 'começo do lance, como o da chapada'); entre(c[1][1], 0.2, 0.8, 'beira da praia, altura'); entre(c[1][0], -0.2, 0, 'o pé no chão');
+  assert.ok(m.pontos.filter((p) => p[0] < -0.3).every((p) => p[1] < 0.08), 'do lado da pista a areia é rente ao chão (a faixa pintada no chão fica à vista)');
+  assert.ok(parte(m, areia) > 0.6 && parte(m, verde) > 0.03 && parte(m, branco) < 0.15, `areia e capim, sem faixa: ${parte(m, areia).toFixed(2)} de areia, ${parte(m, verde).toFixed(2)} de verde, ${parte(m, branco).toFixed(2)} de branco`);
   const ponta = (l) => m.pontos.filter((p) => p[2] * l > 1.19).map((p) => [p[0], p[1]]); assert.ok(ponta(1).length >= 4 && ponta(1).length === ponta(-1).length, 'as duas pontas têm os mesmos pontos');
   for (const l of [-1, 1]) for (const a of ponta(l)) assert.ok(ponta(-l).some((b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.02), `a ponta ${l} não encaixa na outra em x = ${a[0].toFixed(2)}, y = ${a[1].toFixed(2)}`);
 });
