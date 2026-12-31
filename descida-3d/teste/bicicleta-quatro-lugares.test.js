@@ -1,6 +1,6 @@
 // A roça e a praia, os dois últimos lugares da descida de bicicleta (FICHA-CAMADA-11.md, fatia 3): o que cada uma mostra na trilha (RN-128, RN-129; CA-170, CA-182, CA-187 a CA-189).
 // As peças e as imagens têm testes próprios: bicicleta-roca.test.js e bicicleta-praia.test.js.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { TEMAS } from '../temas.js'; import { ERROS, abrir, naLousa } from './lugares-ajuda.js';
+import { readFileSync } from 'node:fs'; import test from 'node:test'; import assert from 'node:assert/strict'; import { TEMAS } from '../temas.js'; import { ERROS, abrir, naLousa } from './lugares-ajuda.js';
 const DEITADA = { width: 960, height: 540 }, LUGARES = ['chapada', 'floresta', 'roca', 'praia'], OBSTACULOS = ['feno', 'cupim', 'tronco', 'galho', 'rampa'];
 /** Põe a descida bem dentro do lugar número k (0 a 3), a "dentro" metros da entrada dele, com a trilha reta; devolve o que a cena conta. */
 const dentroDe = (p, k, dentro, dt = 0) => p.evaluate(([k, dentro, dt]) => { Descida.curvar(0); const F = k ? T.fronteira(300, k - 1) : 300; const e = T.poe(k ? T.hora(k - 1) : 0, F + dentro, dt); return { ...e, F, dist: F + dentro }; }, [k, dentro, dt]);
@@ -42,6 +42,17 @@ test('CA-188: na praia a pista é vermelha, com a faixa branca nas duas beiras, 
       assert.ok(boas >= 2, `${sem ? 'WebGL 1, ' : ''}lado ${l}: vermelho, branco e areia nesta ordem em só ${boas} de 4 linhas: ${vi.join(' // ')}`); }
     if (!sem) for (const k of [0, 1, 2]) { await dentroDe(p, k, 60); await p.evaluate(() => T.quadros(4)); for (const l of [-1, 1]) { const c = await linha(p, 360, l); assert.ok(!c.some((x) => x[0] === 'branco' && x[1] >= 6), `faixa branca em ${LUGARES[k]}: ${JSON.stringify(c)}`); } }
     assert.deepEqual(await p.evaluate(() => { Descida.curvar(1); Descida.pinta(0); const r = Descida.semCurva(); Descida.curvar(null); return r; }), []); await p.context().close(); }
+});
+// Os dois pontos da revisão independente (31/Dez/2026).
+test('CA-188 na troca: a faixa branca só existe do lado da praia; chegando nela não há faixa na beira da estrada de terra, e depois de entrar há sempre', async () => {
+  const p = await abrir({ nivel: 4, viewport: DEITADA }); const F = await p.evaluate(() => { Descida.J.d.semObstaculos = true; Descida.curvar(0); return T.fronteira(700, 2); }), vi = [];
+  for (let falta = 40; falta >= -20; falta -= 4) { await p.evaluate(async (x) => { T.poe(T.hora(2), x); await T.quadros(); }, F - falta); let n = 0; for (const l of [-1, 1]) if ((await linha(p, 360, l)).some((x) => x[0] === 'branco' && x[1] >= 6)) n++; vi.push(n); } await p.context().close();
+  assert.deepEqual(vi.slice(0, 5), [0, 0, 0, 0, 0], 'faixa branca na estrada de terra: ' + vi); assert.deepEqual(vi.slice(-5), [2, 2, 2, 2, 2], 'falta a faixa branca na praia: ' + vi); assert.ok(vi.every((n, k) => !k || n >= vi[k - 1]), 'a faixa aparece e some: ' + vi);
+});
+test('RN-129: o fundo pintado da praia não tem outra pista: a única ciclovia é a do jogo', async () => {
+  const r = await naLousa(async (b) => { const i = new Image(); i.src = 'data:image/webp;base64,' + b; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); let maior = 0, onde = 0;
+    for (let y = Math.round(i.height * 0.72); y < i.height; y += 4) { const d = g.getImageData(0, y, i.width, 1).data; let n = 0; for (let x = 0; x < i.width; x++) { n = d[x * 4] > 1.8 * d[x * 4 + 1] && d[x * 4] > 1.8 * d[x * 4 + 2] ? n + 1 : 0; if (n > maior) { maior = n; onde = y; } } } return { maior, onde }; }, readFileSync(new URL('../bicicleta/perto-praia.webp', import.meta.url)).toString('base64'));
+  assert.ok(r.maior < 60, `um pedaço vermelho de ${r.maior} pontos de largura na areia do fundo (linha ${r.onde}): parece outra pista (toalha e guarda-sol têm até uns 50)`);
 });
 test('RN-129: na praia tudo é da praia: coqueiros, barracas e vários guarda-sóis abertos na tela, dos dois lados', async () => {
   const p = await abrir({ nivel: 2, viewport: DEITADA }); for (const x of [10, 50, 90, 130]) { const e = await dentroDe(p, 3, x), n = (q) => [-1, 1].map((l) => e.beira.filter((b) => b[0] === q && b[1] === 'praia' && b[3] * l > 0).length); for (const b of e.beira) if (b[1] === 'praia') assert.equal(b[4], 'praia', `a peça "${b[0]}" na praia`);
