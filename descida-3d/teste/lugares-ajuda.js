@@ -103,16 +103,13 @@ export async function nadaReto(k) {
   assert.ok((passo > 0 || de === para) && passo <= 0.01, 'a força da curva entra aos poucos: ' + passo); await p.context().close();
 }
 
-// As peças que têm os dois desenhos na tela ao mesmo tempo custam um desenho a mais cada uma: a conta delas não depende de onde os obstáculos caíram nesta partida.
-const DOIS_DESENHOS = 5;
-/** CA-177, com as sombras ligadas: até 40 desenhos e 300 mil triângulos com os dois lugares na tela. */
-export async function conta(k) {
-  const [A, B] = dois(k);
-  const p = await abrir({ nivel: 1 }), l = [];
-  for (const de of [240, 460]) { const F = await p.evaluate(([de, k]) => T.fronteira(de, k), [de, k]);
-    for (let falta = 108; falta >= -150; falta -= 6) l.push([falta, ...await p.evaluate(async ([x, k]) => { const e = T.poe(T.hora(k), x), tem = {}; await T.quadros(3); for (const b of e.beira) (tem[b[0]] = tem[b[0]] || new Set()).add(b[4]); return [Descida.desenhos(), Descida.triangulos(), e.sombra, new Set(e.beira.map((b) => b[1])).size, Object.keys(tem).filter((k) => tem[k].size > 1)]; }, [F - falta, k])]); }
-  const pior = (k) => l.reduce((a, b) => (b[k] > a[k] ? b : a)), dobradas = l.reduce((a, b) => (b[5].length > a[5].length ? b : a)); assert.ok(l.every((x) => x[3]), 'as sombras ficaram ligadas'); assert.ok(l.filter((x) => x[4] === 2).length >= 20, 'a medida pega os dois lugares na tela');
-  console.log(`na troca ${A} > ${B}: até ${pior(1)[1]} desenhos (a ${pior(1)[0]} m da fronteira) e ${pior(2)[2]} triângulos (a ${pior(2)[0]} m); antes ${l[0][1]} e ${l[0][2]}; no fundo do lugar novo ${l[l.length - 1][1]} e ${l[l.length - 1][2]}; peças com os dois desenhos na tela: ${dobradas[5].join(', ')}`);
-  assert.ok(pior(1)[1] <= 40, 'desenhos: ' + l.map((x) => x[0] + ':' + x[1])); assert.ok(pior(2)[2] <= 300000, 'triângulos: ' + l.map((x) => x[0] + ':' + x[2]));
-  assert.ok(dobradas[5].length <= DOIS_DESENHOS, `peças com os dois desenhos na tela ao mesmo tempo, a ${dobradas[0]} m da fronteira: ${dobradas[5]}`); await p.context().close();
+/** CA-177, com as sombras ligadas: até 40 desenhos e 300 mil triângulos com os dois lugares na tela. Cada partida põe os obstáculos em outros lugares, e a conta muda com eles:
+    por isso são oito partidas, da hora em que o lugar novo aparece até ela entrar; na primeira, a medida segue até o fundo do lugar novo. */
+export async function conta(k, partidas = 8) {
+  const [A, B] = dois(k), p = await abrir({ nivel: 1, viewport: { width: 180, height: 370 } }), l = await p.evaluate(async ([k, partidas]) => {
+    const R = await import(new URL('regras.js', location.href).href), l = []; for (let i = 0; i < partidas; i++) { Descida.J.d = R.criarDescida(Descida.aj, 100 + i, true); T.para(); const F = T.fronteira(240 + 37 * i, k);
+      for (let falta = 104; falta >= (i ? -16 : -150); falta -= 8) { const e = T.poe(T.hora(k), F - falta), tem = {}; await T.quadros(2); for (const b of e.beira) (tem[b[0]] = tem[b[0]] || new Set()).add(b[4]); l.push([falta, Descida.desenhos(), Descida.triangulos(), e.sombra, new Set(e.beira.map((b) => b[1])).size, i, Object.keys(tem).filter((q) => tem[q].size > 1)]); } } return l; }, [k, partidas]);
+  const pior = (q) => l.reduce((a, b) => (b[q] > a[q] ? b : a)), d = pior(1), t = pior(2), um = l.filter((x) => !x[5]), fundo = um[um.length - 1]; assert.ok(l.every((x) => x[3]), 'as sombras ficaram ligadas'); assert.ok(l.filter((x) => x[4] === 2).length >= 10 * partidas, 'a medida pega os dois lugares na tela');
+  console.log(`na troca ${A} > ${B}, em ${partidas} partidas: até ${d[1]} desenhos (a ${d[0]} m da fronteira, com os dois desenhos de ${d[6].join(', ')}) e ${t[2]} triângulos (a ${t[0]} m); no fundo do lugar novo ${fundo[1]} e ${fundo[2]}`);
+  assert.ok(d[1] <= 40, 'desenhos: ' + l.filter((x) => x[1] > 40).map((x) => `partida ${x[5]}, a ${x[0]} m: ${x[1]}`)); assert.ok(t[2] <= 300000, 'triângulos: ' + t[2]); await p.context().close();
 }

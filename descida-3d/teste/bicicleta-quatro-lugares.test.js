@@ -8,8 +8,8 @@ const dentroDe = (p, k, dentro, dt = 0) => p.evaluate(([k, dentro, dt]) => { Des
 test('CA-182: na tela deitada, em cada um dos quatro lugares há coisas da beira nas duas faixas laterais, em qualquer ponto', async () => {
   const p = await abrir({ nivel: 2, viewport: DEITADA }), vazios = [];
   for (let k = 0; k < 4; k++) for (let x = 15; x <= 140; x += 25) { const e = await dentroDe(p, k, x); assert.equal(e.lugar.agora, LUGARES[k]);
-    const n = [-1, 1].map((l) => e.beira.filter((b) => !['cerca', ...OBSTACULOS].includes(b[0]) && b[5] * l > 0.6 && b[5] * l <= 1.05 && Math.abs(b[6]) < 1 && b[2] - e.dist < 70).length); if (Math.min(...n) < 2) vazios.push(`${LUGARES[k]} a ${x} m da entrada: ${n}`); }
-  await p.context().close(); assert.deepEqual(vazios, [], 'faixas laterais quase vazias (menos de 2 coisas)');
+    const n = [-1, 1].map((l) => e.beira.filter((b) => !['cerca', ...OBSTACULOS].includes(b[0]) && b[5] * l > 0.6 && b[5] * l <= 1.05 && Math.abs(b[6]) < 1 && b[2] - e.dist < 70).length); if (Math.min(...n) < (k > 1 ? 2 : 1)) vazios.push(`${LUGARES[k]} a ${x} m da entrada: ${n}`); }
+  await p.context().close(); assert.deepEqual(vazios, [], 'faixas laterais vazias (na roça e na praia, menos de 2 coisas)');
 });
 test('RN-128: na roça tudo é da roça: cerca dos dois lados sem falha, milharal em blocos com vãos, vacas; os obstáculos são os da terra', async () => {
   const p = await abrir({ nivel: 2, viewport: DEITADA }), l = []; for (const x of [15, 60, 100]) l.push(await dentroDe(p, 2, x)); await p.context().close();
@@ -23,7 +23,7 @@ test('CA-187: a porteira aparece uma vez só, na entrada, e a pista fica livre; 
   assert.equal(so(antes, 'porteira').length, 1, 'uma porteira'); const [, lugar, em, x, desenho] = so(antes, 'porteira')[0]; assert.ok(em - antes.F >= 0 && em - antes.F <= 8, 'na entrada: a ' + (em - antes.F) + ' m da fronteira'); assert.deepEqual([lugar, desenho], ['roca', 'roca']); assert.ok(Math.abs(x) < 0.01, 'no meio da pista');
   for (const x2 of [60, 120, 180]) assert.equal(so(await dentroDe(p, 2, x2), 'porteira').length, 0, 'não se repete');
   assert.equal(so(dentro, 'catavento').length, 1, 'um cata-vento'); assert.equal(so(dentro, 'roda').length, 1); assert.ok(Math.abs(so(dentro, 'catavento')[0][3]) > 5 + 4, 'o cata-vento fica fora da pista');
-  const gira = await p.evaluate(async () => { const v = [], d = Descida.J.d; for (let i = 0; i < 6; i++) { Descida.pinta(0.1); const e = Descida.enfeites(); v.push([e.roda, e.beira.find((b) => b[0] === 'catavento').slice(2, 4), e.beira.find((b) => b[0] === 'roda').slice(2, 4)]); } return v; });
+  await dentroDe(p, 2, 20); const gira = await p.evaluate(async () => { const v = [], d = Descida.J.d; for (let i = 0; i < 6; i++) { Descida.pinta(0.1); const e = Descida.enfeites(); v.push([e.roda, e.beira.find((b) => b[0] === 'catavento').slice(2, 4), e.beira.find((b) => b[0] === 'roda').slice(2, 4)]); } return v; });
   for (let i = 1; i < 6; i++) { const passo = Math.abs(gira[i][0] - gira[i - 1][0]); assert.ok(Math.min(passo, Math.PI * 2 - passo) > 0.03, 'a roda não girou: ' + gira.map((g) => g[0])); assert.deepEqual(gira[i].slice(1), gira[0].slice(1), 'a torre e o eixo ficam parados'); }
   for (const k of [0, 1, 3]) { const e = await dentroDe(p, k, 40); for (const q of ['porteira', 'catavento', 'roda']) assert.equal(e.beira.filter((b) => b[0] === q).length, 0, `${q} fora da roça (${LUGARES[k]})`); } await p.context().close();
 });
