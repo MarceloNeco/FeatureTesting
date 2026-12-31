@@ -57,6 +57,48 @@ roda a 25 cm dela; o limite de "nada atravessado" (2 cm) passa por 1 mm na agach
 no chão por 1 ou 2 quadros ao sair e ao pousar do pulo (igual nos outros cenários); ao lado do monte, a 1,4 m do meio, a bicicleta passa por dentro do barranco (igual no sítio).
 
 
+### Fatia 2: os lugares trocam, e a trilha na mata (em construção, 31/Dez/2026)
+Pedido do dono ao liberar a fatia: "Pode seguir para a fatia 2" e, logo depois, "Cenários com curvas". As curvas já valem para todo cenário e todo lugar desde a 0.12.0
+(tudo o que fica pendurado na ladeira entorta); na mata, que no pedido original é a "trilha na mata (com curvas e obstáculos)", a trilha fica mais curva que nos outros lugares.
+
+| # | Regra |
+|---|---|
+| RN-125 | Enquanto a roça e a praia não existem, a descida de bicicleta tem dois lugares: a chapada no começo e a mata até o fim. A lista de lugares e quanto dura cada um ficam no tema (`temas.js`); o último da lista vai até o fim da partida. Os nomes no código: `chapada`, `floresta` (a mata; "mata.webp" já é o nome da camada de fundo de perto em todo cenário), `roca`, `praia` |
+| RN-126 | A troca: a fronteira entre dois lugares é marcada no chão quando ainda está além do que a tela desenha, de modo que a menina passe por ela na hora certa (15 s, com folga de 3 s numa descida sem batida), e dali em diante não sai do lugar. Cada coisa da beira e cada obstáculo é do lugar onde está. O chão dos dois lugares se mistura numa faixa de uns 8 m. O fundo de perto, a névoa e a luz passam de um lugar para o outro aos poucos, enquanto ela chega à fronteira. Quem bateu muito chega mais tarde, mas chega |
+| RN-127 | A mata: árvores dos dois lados, fechando a vista; samambaias, raízes e pedras com musgo na beira; tucano; chão de terra escura com folhas. O cone da regra, que na chapada é cupinzeiro, na mata é um toco de árvore com musgo, do mesmo tamanho. A trilha da mata faz curvas mais fechadas: a curva do desenho vale uma vez e meia a dos outros lugares, e essa força entra e sai aos poucos na fronteira |
+
+- **CA-173 (dois lugares)** Dada uma descida inteira sem batida, então ela começa na chapada, passa para a mata entre 12 e 18 s e termina na mata. Dada uma descida com muitas batidas, então ela também termina na mata.
+- **CA-174** Dada a troca, então, quadro a quadro, nenhuma coisa aparece, some ou muda de desenho a menos de 40 m da menina; o chão não tem buraco nem emenda dura (a mistura dos dois chãos ocupa pelo menos 4 m); e o fundo, a névoa e a luz não dão salto de um quadro para o outro.
+- **CA-183** Dada a mata, então a curva do desenho é uma vez e meia a da chapada no mesmo ponto da pista, passa de uma para a outra aos poucos, e nada fica reto (`Descida.semCurva()` vazio) na chapada, na travessia e na mata. As regras continuam as mesmas (CA-175 e CA-176).
+- **CA-184** Dada a tela deitada mais larga, na mata há coisas de beira nas duas faixas laterais da tela (o CA-182, para a mata).
+- **CA-185** Dado o toco da mata, então ele tem o tamanho do cone da regra; e as peças e imagens da mata cabem em 450 KB (a pasta, com dois lugares, abaixo de 1.650 KB).
+- **CA-177, na troca** Até 40 desenhos e 300 mil triângulos por quadro também com os dois lugares na tela.
+
+Fora desta fatia: roça, praia, obstáculos da ciclovia, sons, poças e marca de pneu, a estreia. A bicicleta continua escondida.
+
+**Fatia 2, o que está feito (31/Dez/2026):**
+- **A troca** (`cena.js`, função `fronteiras`; lista `lugares` no tema `bicicleta`): a fronteira é marcada a 130 m dela, 20 m além do que a tela desenha, quando o tempo mais
+  130 m na velocidade de cruzeiro chega aos 15 s. Medido: sem batida ela cruza aos 15,2 s; com 48 batidas, aos 19,7 s. Fundo, névoa, luz e força da curva passam de 60 m antes
+  a 10 m depois; o chão se mistura em 8 m.
+- **A mata** (`estudio/floresta.mjs`): duas árvores, samambaia, barranco com musgo e raízes, pedras com cogumelos, tucano, cortina de mata que fecha os lados e o toco no
+  tamanho do cone da regra; chão e fundo próprios. 237 KB; a pasta inteira tem 1.440 KB.
+- **Para caber no limite de desenhos:** as peças da mata não fazem sombra de sol; a árvore fina, a pedra e o tucano só entram 128 m depois da fronteira.
+- **Fora do limite, sabido:** no jogo de dois, na qualidade mais alta, são até 43 desenhos por alguns quadros perto da fronteira (o CA-177 mede um jogador: até 38).
+- **Ficou da chapada:** céu, balão e pétalas; pedras, tronco, cipó e monte são os mesmos nos dois lugares.
+
+**Fatia 2, revisão independente (31/Dez/2026): "pode publicar", 3 achados, todos baixos.**
+1. Aparência: na curva da mata, as árvores do fundo viravam recortes claros com buracos escuros (a névoa era mais clara que o fundo pintado). Consertado: a névoa tem a cor
+   do fundo e começa mais longe. Teste na tela.
+2. Aparência: deitada, a mata começava com uma parede verde lisa de cada lado. Consertado: a cortina entra 18 m depois da fronteira, com árvores na frente. Teste.
+3. No jogo de dois, até 43 desenhos perto da fronteira (ver "Fora do limite, sabido"). Fica assim.
+
+O revisor conferiu também que a curva mais forte não engana a batida: passando 4 cm para dentro do limite bateu em 113 de 113 vezes, 4 cm para fora em nenhuma de 110,
+igual com curva para os dois lados e sem curva.
+
+**Testes fracos que a revisão apontou:** a quantidade de árvores e a cor da poeira ganharam teste. Ficam anotados, sem teste: o modo leve com lugares (a névoa mais curta), o
+limite de desenhos no jogo de dois e o CA-176 dentro da mata (conferido à mão). Erros plantados nesta fatia: 8 na construção e 4 nos consertos, todos pegos (a emenda dura do
+chão e a poeira só depois de o teste ganhar a medida certa). Não testado: celular, tablet e TV de verdade; criança jogando.
+
 **Para que serve:** descer de bicicleta por quatro lugares do Brasil numa descida só. Pedido do dono (30/Dez/2026): "mistura de ciclovia na beira da
 praia, estrada de terra na roça, chapada de terra vermelha, trilha na mata (com curvas e obstáculos)". Rumo do desenho, o mesmo do skate: "Eu quero que
 continue parecendo um desenho, não um filme. Mas ele tem que ser com o mínimo de detalhe decente."
@@ -104,7 +146,7 @@ Dois jogos de desenho, com as mesmas medidas: um para a terra (chapada, mata e r
 - **CA-180** Dada a TV de 2021 (Chromium 79), com e sem WebGL 2, então o cenário abre e desenha, com a curva do desenho ou, se ela não couber ali, com a trilha reta. Sem teste automático (o Chromium 79 não entra na bateria): conferir à mão; o teste CA-91 confere a escrita dos arquivos.
 - **CA-181** Dado o fim da partida, então o recorde da bicicleta não mexe nos outros três.
 
-Os números 182 a 189 (critérios) e 124 a 129 (regras) ficam livres para o que a conversa com o dono acrescentar.
+Os números 186 a 189 (critérios) e 128 a 129 (regras) ficam livres para o que a conversa com o dono acrescentar (a fatia 2 usou até o CA-185 e a RN-127).
 
 ## Curvas
 Hoje a pista do jogo é reta. A regra (`regras.js`) só conhece duas medidas: o lado em que a menina está e quanto já desceu. O desenho (`cena.js`) já finge
