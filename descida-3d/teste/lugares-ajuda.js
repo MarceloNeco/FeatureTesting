@@ -18,6 +18,7 @@ const AJUDA = () => { window.T = {
   fronteira(de, k = 0) { T.poe(0, de); return T.qual(T.poe(T.hora(k), de).lugar, k).em; }
 }; };
 export async function abrir({ nivel = 4, cenario = 'bicicleta', viewport = { width: W, height: H }, sem = null, pedidos = null } = {}) {
+  for (const c of B.contexts()) if (c !== lousa.context()) await c.close();   // o teste que falhou no meio deixou o jogo aberto, e ele come a máquina dos outros
   const c = await B.newContext({ viewport, deviceScaleFactor: 1 }), p = await c.newPage(); p.setDefaultTimeout(60000); p.on('pageerror', (e) => ERROS.push(String(e))); p.on('console', (m) => { if (/Shader Error/.test(m.text())) ERROS.push(m.text().slice(0, 300)); }); if (pedidos) p.on('request', (r) => pedidos.push(r.url()));
   if (sem) await p.addInitScript((quais) => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (q, ...o) { return quais.includes(q) ? null : g.call(this, q, ...o); }; }, sem);
   await p.route('**/kids/**', (r) => r.abort()); await p.goto(`http://localhost:${S.address().port}/FeatureTesting/descida-3d/?bicicleta&nivel=${nivel}`); await p.click(`#cenarios [data-cenario=${cenario}]`); await p.click('#btDedo');
