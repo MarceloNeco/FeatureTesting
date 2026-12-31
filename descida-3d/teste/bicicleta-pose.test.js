@@ -113,4 +113,11 @@ test('CA-171: deitada na tela larga ela também aparece inteira, com as imagens 
   const mo = modelo(), p = await abrir({ width: 740, height: 360 }); for (const nome of ['reta', 'pulo', 'agachada']) { const r = await pose(p, POSES[nome]); sempre(nome + ' (tela deitada)', r, medir(mo, r)); }
   const l = await p.evaluate(() => Promise.all(['menina-cor.webp', 'menina-relevo.webp'].map(async (n) => { const i = new Image(); i.src = 'bicicleta/' + n; await i.decode(); return [i.naturalWidth, i.naturalHeight]; }))); assert.deepEqual(l, [[1024, 1024], [1024, 1024]]); await p.context().close();
 });
+test('RN-118: o guidão vira para dentro da curva, com a roda da frente e as mãos junto; na reta fica no meio', async () => {
+  const mo = modelo(), p = await abrir(), vira = async (o) => { const r = await pose(p, o), m = medir(mo, r), z = eixo(r.ossos.garfo, 2), f = [-ponto(z, eixo(r.ossos.quadro, 0)), -ponto(z, eixo(r.ossos.quadro, 2))]; return { m, r, giro: Math.atan2(f[0], -f[1]) }; };   // para que lado aponta a roda da frente, vista do quadro: positivo = para a direita dela
+  const reta = await vira({}), esq = await vira({ lado: -1 }), dir = await vira({ lado: 1 });
+  assert.ok(Math.abs(reta.giro) < 0.02, 'na reta o guidão está virado ' + reta.giro.toFixed(3));
+  assert.ok(esq.giro < -0.08 && esq.giro > -0.4, 'na curva para a esquerda a roda da frente aponta ' + esq.giro.toFixed(3)); assert.ok(dir.giro > 0.08 && dir.giro < 0.4, 'na curva para a direita a roda da frente aponta ' + dir.giro.toFixed(3));
+  sempre('curva para a esquerda, guidão virado', esq.r, esq.m); sempre('curva para a direita, guidão virado', dir.r, dir.m); await p.context().close();
+});
 test('nenhum erro de página na bicicleta', () => assert.deepEqual(ERROS, []));
