@@ -46,6 +46,11 @@ Testes em `teste/bicicleta-junto.test.js`.
 3. **Baixo, antigo: a música própria de outro cenário entrava quando uma música terminava sozinha ou no botão "outra".** A regra agora mora em `proxima()` do `som.js`:
    vale para a que termina, a que falha e a que a pessoa pede.
 
+**Conferência da fatia 1 (31/Dez/2026):** bateria completa depois dos consertos, 31 arquivos, 272 testes, nenhuma falha. Erros plantados, um de cada vez: 24 (8 na escolha,
+bola de lama, recorde, música e beira; 7 na pose; 4 no tamanho das peças; 5 nos consertos da revisão), todos pegos; um tinha sido plantado no lugar errado e foi trocado
+(o bambeio do guidão de quem leva lama não tem teste: é só desenho). Chromium 79 à mão, motor novo e antigo: a bicicleta roda a descida inteira pela TV e abre a segunda.
+Não testado: celular, tablet e TV de verdade; criança jogando; som ouvido.
+
 Testes fracos que a revisão apontou e ficam anotados (nenhum é impossível de falhar): o de paredões soma os quatro trechos e roda no nível mais ralo; o CA-171 no ar só vê a
 roda a 25 cm dela; o limite de "nada atravessado" (2 cm) passa por 1 mm na agachada; o vão do cipó é medido até 4,4 m do meio (o corpo chega a 5); a face do monte só até
 1 m do meio; o CA-177 por quadro mede um jogador só (a revisão mediu a dupla à parte: 35 desenhos e 190 mil triângulos). Suspeitas não reproduzidas como defeito: a roda entra
