@@ -66,7 +66,7 @@ test('RN-127: as árvores da mata (uma grossa, de raízes em tábua e copa larga
   const c = caixa(s.pontos); assert.ok(parte(s, verde) > 0.9, 'a samambaia é toda verde: ' + parte(s, verde).toFixed(2)); entre(c[1][1], 0.6, 1.6, 'samambaia, altura'); entre(Math.max(...s.pontos.map(raio)), 0.7, 1.5, 'samambaia, raio');
 });
 test('RN-127: a beira da mata ocupa o lugar do barranco da chapada, de terra escura com musgo, e as pontas se encaixam', () => {
-  const T = pacote(pasta + 'modelos.bin'), m = daMata(T, 'cerca'), c = caixa(m.pontos), ch = caixa(T.cerca.pontos), claro = (x) => { const t = x.cores.filter(terroso); return t.reduce((a, q) => a + q[0] + q[1] + q[2], 0) / t.length; };
+  const T = pacote(pasta + 'modelos.bin'), m = daMata(T, 'cerca'), c = caixa(m.pontos), ch = caixa(T.cerca.pontos), claro = (x) => { const t = x.cores.filter(terroso).map((q) => q[0] + q[1] + q[2]).sort((a, b) => a - b); return t[t.length >> 1]; };
   for (const j of [0, 2]) for (const k of [0, 1]) perto(c[j][k], ch[j][k], 0.15, `beira da mata, ${k ? 'fim' : 'começo'} no eixo ${'xyz'[j]}`); entre(c[1][1], 0.3, 0.8, 'beira da mata, altura'); entre(c[1][0], -0.2, 0, 'beira da mata, o pé no chão');
   const ponta = (l) => m.pontos.filter((p) => p[2] * l > 1.19).map((p) => [p[0], p[1]]); assert.ok(ponta(1).length >= 4 && ponta(1).length === ponta(-1).length, 'as duas pontas têm os mesmos pontos');
   for (const l of [-1, 1]) for (const a of ponta(l)) assert.ok(ponta(-l).some((b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.02), `a ponta ${l} não encaixa na outra em x = ${a[0].toFixed(2)}, y = ${a[1].toFixed(2)}`);
