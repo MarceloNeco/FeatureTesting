@@ -177,22 +177,22 @@ export async function criarMundo(tela, qual = 'sitio') {
   // ---------- os lugares da descida (só o cenário que tem; FICHA-CAMADA-11.md, RN-125 a RN-127) ----------
   // Cada lugar: o que ele diz em temas.js por cima do que o cenário diz. As peças "peça@sufixo" do pacote viram uma malha a mais, guardada na malha da peça do cenário (outras[lugar]).
   const PECAS = { cerca: cercas, casa: paredoes, mangueira: mangas, jacaranda: jacas, moita: moitas, pedra: pedras, vaca: vacas, cupim: cupins, feno: fenos, tronco: troncos, galho: galhos, rampa: rampas }, DA_BEIRA = [];
-  const uOutro = { value: mata }, uMistura = { value: 0 }, CHEIA = { mangueira: 112, jacaranda: 64, casa: 40, moita: 48 };
+  const uOutro = { value: mata }, uMistura = { value: 0 }, CHEIA = { mangueira: 112, jacaranda: 64, casa: 40, moita: 48, vaca: 24 };
   const LUG = !tema.lugares ? null : tema.lugares.map((l, k) => {
     const o = Object.assign({ depois: [], longe: 1 }, tema, l, { cacos: Object.assign({}, tema.cacos, l.cacos) }), [chaoDele, pertoDele] = baixado[baixado.length - 1][k], cor = (c) => new THREE.Color(c); if (!l.neblina) o.neblina = [tema.neblina, VISAO + 12];
     o.chaoT = chaoDele || grama; o.chaoT.wrapS = o.chaoT.wrapT = THREE.RepeatWrapping; o.chaoT.anisotropy = grama.anisotropy; o.pertoT = pertoDele || mata; o.pertoT.wrapS = THREE.RepeatWrapping; o.pertoT.repeat.x = -1; o.pertoT.offset.x = 1; renderer.initTexture(o.chaoT); renderer.initTexture(o.pertoT);   // as imagens já vão para a placa de vídeo: a troca não engasga
     o.cores = new THREE.Matrix3().fromArray([].concat(...o.pista)); o.ar = { bruma: cor(o.bruma), ceu: cor(o.luz[0]), solo: cor(o.luz[1]), sol: cor(o.sol[0]), pe: cor(o.pe) };
     for (const peca in PECAS) { const base = PECAS[peca], g = l.sufixo && G[peca + '@' + l.sufixo]; if (!base) continue; if (!k) { base.userData.peca = peca; base.userData.desenho = ''; base.userData.dono = new Uint8Array(base.instanceMatrix.count); DA_BEIRA.push(base); } if (!g) continue;
-      const m = varios(g, Math.max(base.instanceMatrix.count, l.mata ? CHEIA[peca] || 0 : 0), { sombra: base.castShadow && !l.semSombra, recebe: base.receiveShadow }); Object.assign(m.userData, { peca, desenho: l.sufixo, dono: new Uint8Array(m.instanceMatrix.count) }); (base.userData.outras = base.userData.outras || [])[k] = m; TODOS.push(m); DA_BEIRA.push(m); }
+      const m = varios(g, Math.max(base.instanceMatrix.count, l.mata || l.bichos ? CHEIA[peca] || 0 : 0), { sombra: base.castShadow && !l.semSombra, recebe: base.receiveShadow }); Object.assign(m.userData, { peca, desenho: l.sufixo, dono: new Uint8Array(m.instanceMatrix.count) }); (base.userData.outras = base.userData.outras || [])[k] = m; TODOS.push(m); DA_BEIRA.push(m); }
     return o;
   });
-  // o fundo de perto dos dois lugares na mesma camada: nenhum desenho a mais
-  if (LUG) perto.material.onBeforeCompile = (s) => { s.uniforms.uOutro = uOutro; s.uniforms.uMistura = uMistura; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uOutro; uniform float uMistura;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor = mix(diffuseColor, vec4(diffuse, opacity) * texture2D(uOutro, vMapUv), uMistura);'); };
+  // o fundo de perto dos dois lugares na mesma camada: nenhum desenho a mais. Cada cor entra na conta com o peso da transparência dela: onde a imagem é transparente, a cor guardada ali não vale nada
+  if (LUG) perto.material.onBeforeCompile = (s) => { s.uniforms.uOutro = uOutro; s.uniforms.uMistura = uMistura; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uOutro; uniform float uMistura;').replace('#include <map_fragment>', 'vec4 deCa = texture2D(map, vMapUv), deLa = texture2D(uOutro, vMapUv); float cheio = mix(deCa.a, deLa.a, uMistura); diffuseColor *= vec4(mix(deCa.rgb * deCa.a, deLa.rgb * deLa.a, uMistura) / max(cheio, .001), cheio);'); };
   // o que o lugar põe uma vez só (marcos, em temas.js): a porteira e o cata-vento da roça (RN-128). Fora do pacote, a peça não existe para o jogo
   const MARCOS = [], EIXO = new THREE.Vector3(0, 0, 1); if (LUG) LUG.forEach((o, k) => { for (const a of o.marcos || []) { const g = G[a.peca + '@' + o.sufixo]; if (!g) continue; const m = varios(g, 1, { sombra: false }); Object.assign(m.userData, { peca: a.peca, desenho: o.sufixo, dono: new Uint8Array(1) }); TODOS.push(m); DA_BEIRA.push(m); MARCOS.push(Object.assign({ m, k }, a)); } });
   /** A volta de um marco que fica ao lado da pista: ali não se planta árvore, nem casa, nem bicho. */
   const noMarco = (x, s) => MARCOS.some((a) => a.lado && a.lado * x > 0 && em.length >= a.k && Math.abs(s - em[a.k - 1] - a.em) < 7);
-  // CASAS: como a peça grande da beira (o paredão, o milharal, a barraca) se espalha, se o lugar não diz outra coisa. falta: a chance de um vão; fora: metros da beira da pista, mais até "largo"; tam e alto: [menor, quanto varia]; desce: metros para dentro do chão
+  // CASAS: como a peça grande da beira (o paredão, o milharal, a barraca) se espalha, se o lugar não diz outra coisa. falta: a chance de um vão; fora: metros da beira da pista, mais até "largo"; tam e alto: [menor, quanto varia]; desce: metros para dentro do chão; pula: um vão certo a cada tantas
   const CASAS = { falta: 0.3, fora: 10.5, largo: 5, tam: [0.9, 0.4], alto: [0.75, 0.6], desce: 0.5 };
   let em = [], par = -1, passadas = 0, mistura = 0, fator = 1, ondeEla = tema, ultima = 0;
   /** O lugar (o número dele) de quem está a s metros do começo. */
@@ -348,7 +348,7 @@ export async function criarMundo(tela, qual = 'sitio') {
     // beira da pista: cerca, árvores, moitas e pedras, sempre as mesmas em cada trecho
     for (let i = Math.floor((d.dist - 5) / LANCE); i * LANCE - d.dist < (ralo ? 30 : vivo ? 60 : 72); i++) for (const l of [-1, 1]) { const s = i * LANCE, x = l * (L + 1.55 + 0.05 * Math.sin(i * 2.1)); if (LUG) aqui = lugarDe(s); poe(doLugar(cercas, s), x, altura(x, s, aj.largura) - 0.03, d.dist - s, l > 0 ? 0 : Math.PI, 1, 0.94 + 0.1 * sorteio(i, l + 3)); }
     if (paredoes) for (let i = Math.floor((d.dist - 14) / 13); i * 13 - d.dist < (ralo ? 45 : VISAO); i++) for (const l of [-1, 1]) {
-      const s = i * 13 + sorteio(i, l + 51) * 4; if (LUG) { aqui = lugarDe(s); if (LUG[aqui].mata) continue; } const jeito = (LUG && LUG[aqui].casas) || CASAS; if (sorteio(i, l + 50) < jeito.falta) continue;
+      const s = i * 13 + sorteio(i, l + 51) * 4; if (LUG) { aqui = lugarDe(s); if (LUG[aqui].mata) continue; } const jeito = (LUG && LUG[aqui].casas) || CASAS; if (sorteio(i, l + 50) < jeito.falta || (jeito.pula && (i + (l > 0 ? 1 : 0)) % jeito.pula === 0)) continue;
       const x = l * (L + jeito.fora + sorteio(i, l + 52) * jeito.largo); if (noMarco(x, s)) continue; poe(doLugar(paredoes, s), x, altura(x, s, aj.largura) - jeito.desce, d.dist - s, l > 0 ? -Math.PI / 2 : Math.PI / 2, jeito.tam[0] + jeito.tam[1] * sorteio(i, l + 53), jeito.alto[0] + jeito.alto[1] * sorteio(i, l + 54), 1); }
     // a mata fechada (o lugar que diz "mata"): o fundo de mata dos dois lados, atrás das árvores, quase sem vão (RN-124 e RN-127)
     if (LUG && paredoes) for (let k = lugarDe(d.dist - 14); k <= lugarDe(d.dist + VISAO); k++) { const selva = LUG[k].mata; if (!selva) continue; aqui = k;
@@ -367,7 +367,7 @@ export async function criarMundo(tela, qual = 'sitio') {
       if (q < 0.5) planta(pinho, longeDoCabo(l * (L + 5.6 + sorteio(i, 5) * 9)), 0.8 + sorteio(i, 6) * 0.45, 5.6); else if (q < 0.68) planta(vivo ? pinho : jacas, longeDoCabo(l * (L + 5.4 + sorteio(i, 5) * 6)), (vivo ? 0.55 : 0.85) + sorteio(i, 6) * 0.35, 4.6);
       if (vivo && !ralo) for (let k = 0; k < 4; k++) if (sorteio(i, 20 + k) < 0.78) planta(pinho, longeDoCabo((k < 2 ? -1 : 1) * (L + 6.5 + sorteio(i, 24 + k) * 17)), 0.7 + sorteio(i, 28 + k) * 0.7, 0);   // a mata fechada dos dois lados
       planta(moitas, -l * (L + 2.7 + sorteio(i, 7) * 5), 0.7 + sorteio(i, 8) * 0.7, 2.3); if (sorteio(i, 9) < 0.35) planta(pedras, l * (L + 2.4 + sorteio(i, 10) * 3), 0.6 + sorteio(i, 11) * 0.8, 1.3);
-      if (i % 5 === 2 || i % 11 === 4) planta(vacas, -l * (L + 5 + sorteio(i, 12) * 5), 0.95 + sorteio(i, 13) * 0.15, 2.6);
+      const cadaTantos = LUG && LUG[aqui].bichos; if (cadaTantos ? i % cadaTantos === 0 : i % 5 === 2 || i % 11 === 4) planta(vacas, (cadaTantos && i % (2 * cadaTantos) ? 1 : -1) * (cadaTantos ? 1 : l) * (L + 5 + sorteio(i, 12) * 5), 0.95 + sorteio(i, 13) * 0.15, 2.6);
       if (tema.bici) { planta(moitas, l * (L + 2.3 + sorteio(i, 14) * 3.5), 0.6 + sorteio(i, 15) * 0.6, 1.8); if (sorteio(i, 16) < 0.3) planta(pedras, -l * (L + 3.2 + sorteio(i, 17) * 4), 0.7 + sorteio(i, 18) * 0.5, 1.3); }   // a chapada é mais cheia de perto: capim dourado e mandacaru dos dois lados
     }
     // os marcos do lugar: a porteira na entrada (cresce com a pista), o cata-vento e a roda dele, que gira sozinha

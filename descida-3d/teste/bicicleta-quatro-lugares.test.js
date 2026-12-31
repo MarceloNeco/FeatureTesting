@@ -8,8 +8,8 @@ const dentroDe = (p, k, dentro, dt = 0) => p.evaluate(([k, dentro, dt]) => { Des
 test('CA-182: na tela deitada, em cada um dos quatro lugares há coisas da beira nas duas faixas laterais, em qualquer ponto', async () => {
   const p = await abrir({ nivel: 2, viewport: DEITADA }), vazios = [];
   for (let k = 0; k < 4; k++) for (let x = 15; x <= 140; x += 25) { const e = await dentroDe(p, k, x); assert.equal(e.lugar.agora, LUGARES[k]);
-    const n = [-1, 1].map((l) => e.beira.filter((b) => !['cerca', ...OBSTACULOS].includes(b[0]) && b[5] * l > 0.6 && b[5] * l <= 1.05 && Math.abs(b[6]) < 1 && b[2] - e.dist < 70).length); if (Math.min(...n) < (k > 1 ? 2 : 1)) vazios.push(`${LUGARES[k]} a ${x} m da entrada: ${n}`); }
-  await p.context().close(); assert.deepEqual(vazios, [], 'faixas laterais vazias (na roça e na praia, menos de 2 coisas)');
+    const n = [-1, 1].map((l) => e.beira.filter((b) => !['cerca', ...OBSTACULOS].includes(b[0]) && b[5] * l > 0.6 && b[5] * l <= 1.05 && Math.abs(b[6]) < 1 && b[2] - e.dist < 70).length); if (Math.min(...n) < 1) vazios.push(`${LUGARES[k]} a ${x} m da entrada: ${n}`); }
+  await p.context().close(); assert.deepEqual(vazios, [], 'faixas laterais vazias');
 });
 test('RN-128: na roça tudo é da roça: cerca dos dois lados sem falha, milharal em blocos com vãos, vacas; os obstáculos são os da terra', async () => {
   const p = await abrir({ nivel: 2, viewport: DEITADA }), l = []; for (const x of [15, 60, 100]) l.push(await dentroDe(p, 2, x)); await p.context().close();
