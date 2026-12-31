@@ -83,6 +83,10 @@ test('CA-94: o cenário é o do celular, e o controle remoto começa e sai', asy
   const C = correio(), t = await tv(C), c = await celular(C, await codigoDe(t)); await c.click('#controle [data-cenario=neve]'); await t.waitForFunction(() => document.body.dataset.cenario === 'neve');
   await t.keyboard.press('Enter'); await t.waitForFunction(() => Descida.J.rodando); await t.keyboard.press('Escape'); await t.waitForSelector('#sala.on'); await t.waitForTimeout(700); assert.equal(await t.evaluate(() => Descida.J.rodando), false, 'não recomeça sozinha'); await t.context().close(); await c.context().close();
 });
+test('guarda: nenhum comentário no fim de uma linha engole código (comentário que termina em ponto e vírgula)', () => {
+  // defeito achado na bicicleta: "...; // explicação Qg.setFromAxisAngle(eixo, vira);" e o guidão nunca virava. O comentário vai na linha de cima.
+  for (const f of readdirSync(new URL('../', import.meta.url)).filter((x) => x.endsWith('.js'))) readFileSync(new URL('../' + f, import.meta.url), 'utf8').split('\n').forEach((l, i) => { const k = l.search(/\s\/\/ /); if (k >= 0 && !/^\s*\/\//.test(l)) assert.doesNotMatch(l.slice(k), /;\s*$/, `${f}, linha ${i + 1}`); });
+});
 test('CA-91: nada no caminho da TV é novo demais para o Chromium 79, e o motor convertido é o de hoje', () => {
   const ler = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
   for (const f of readdirSync(new URL('../', import.meta.url)).filter((x) => x.endsWith('.js'))) assert.doesNotMatch(ler(f), /\?\.[a-zA-Z([]|\?\?|hasOwn\(|\.at\(|replaceAll|structuredClone|\|\|=|&&=/, f);

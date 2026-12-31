@@ -29,7 +29,8 @@ export function poseDeBicicleta(O, ossos, THREE) {
     const u = d && d.jogouEm !== undefined ? (t - d.jogouEm) / 0.42 : -1, joga = u >= 0 && u < 1 ? macio(u / 0.16) * (1 - macio((u - 0.7) / 0.3)) : 0, mao = d && d.jogouLado < 0 ? -1 : 1, arma = macio(u / 0.25), solta = macio((u - 0.25) / 0.3);
     // as rodas giram com o chão que passou; o guidão vira para dentro da curva, e bambeia quando ela está tonta ou levou a bola de lama
     const volta = -((d && d.dist || 0) / RAIO % TAU); O.rodaF.rotation.x = volta; O.rodaT.rotation.x = volta;
-    const vira = Math.max(-0.32, Math.min(0.32, -cv * 0.24 + Math.sin(t * 17) * 0.2 * w + sacode * 0.26)) * (1 - 0.6 * bx);   // agachada, os braços estão dobrados em cima do guidão: vira menos Qg.setFromAxisAngle(eixoG, vira);
+    // agachada, os braços estão dobrados em cima do guidão: vira menos
+    const vira = Math.max(-0.32, Math.min(0.32, -cv * 0.24 + Math.sin(t * 17) * 0.2 * w + sacode * 0.26)) * (1 - 0.6 * bx); Qg.setFromAxisAngle(eixoG, vira);
     // o quadril: no selim; no pulo sobe e vai para cima dos pedais; agachada sai um pouco do selim e vai para a frente, para o tronco deitar
     Pq.copy(em.quadril); Pq.y += 0.08 * ar + 0.023 * bx + anda * (1 - ar) * 0.004 * Math.sin(t * 31); Pq.z -= 0.08 * ar + 0.07 * bx; O.quadril.position.copy(Pq).sub(em.quadro);
     const pulsa = 0.02 * Math.sin(t * 7) * anda * (1 - bx), deita = 0.22 * ar + 0.85 * bx;
