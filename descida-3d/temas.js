@@ -33,7 +33,20 @@ export const TEMAS = {
     ceu: [[0.99, 0.88, 0.70], [0.55, 0.80, 0.96], [0.24, 0.58, 0.92], [0.12, 0.42, 0.84], [1, 0.94, 0.78]],
     pista: [[0.92, 0.78, 0.66], [1, 1, 1], [1.1, 1.04, 0.98]], pe: '#3a160a', sombra: 0.5, beira: [1.25, 1.0, 0.75],
     ciscos: ['#c8552b', '#e08a4c', '#f2c58a'], respingo: ['#6b3a1e', '#a8683c'], cai: { cor: '#e7b04a', n: 40 },
-    cacos: { cubo: ['#b9643c', '#8f4526', '#e2a06c'], cone: ['#b5623a', '#8a4527', '#d98a58'], tronco: ['#8a5a36', '#5f8f3a', '#c89a63'], galho: ['#4f8f2a', '#6f4a2e', '#8fbf3c'] }
+    cacos: { cubo: ['#b9643c', '#8f4526', '#e2a06c'], cone: ['#b5623a', '#8a4527', '#d98a58'], tronco: ['#8a5a36', '#5f8f3a', '#c89a63'], galho: ['#4f8f2a', '#6f4a2e', '#8fbf3c'] },
+    /* Os lugares por onde a descida passa, na ordem (FICHA-CAMADA-11.md, RN-125 a RN-127). Lugar novo = uma linha aqui, as duas imagens dele e, se tiver, as peças "peça@sufixo" no pacote.
+       dura: segundos no lugar (o último vai até o fim). chao e perto: as imagens do chão e do fundo de perto. curva: quanto a curva do desenho é maior que a da pista.
+       O que o lugar não diz (bruma, luz, sol, pista, pe, ciscos, respingo, cacos) é o do cenário, aí em cima. neblina: [onde começa, onde fecha], em metros. longe: quanto do fundo de longe aparece (0 a 1).
+       sufixo: as peças do lugar no pacote ("mangueira@floresta"); a peça que o pacote não traz é a do cenário. semSombra: só a menina faz sombra de sol (debaixo das copas).
+       mata: a beira fechada dos dois lados. arvores: quantas a mais a cada 5,5 m (cheia: a chance de cada uma); cortina: de quantos em quantos metros vai o fundo de mata; vao: a chance de faltar um;
+       ate: até onde se desenha (m). depois: as peças que só entram um trecho depois da fronteira (assim os dois desenhos da mesma peça nunca estão juntos na tela, CA-177). */
+    lugares: [
+      { nome: 'chapada', dura: 15, chao: 'chao.webp', perto: 'mata.webp', curva: 1, neblina: [60, 122] },
+      { nome: 'floresta', sufixo: 'floresta', chao: 'chao-floresta.webp', perto: 'perto-floresta.webp', curva: 1.5, semSombra: true, longe: 0,
+        bruma: '#9dbb8e', neblina: [26, 98], luz: ['#dcf2c8', '#4a6a30', 1.12], sol: ['#f4f2c4', 2.3], pista: [[0.66, 0.92, 0.62], [1.06, 1.06, 0.96], [1.2, 1.14, 1]], pe: '#12200a',
+        ciscos: ['#5a3c22', '#7a8f3a', '#c9a24a'], respingo: ['#3f2a16', '#6f8f3a'], cacos: { cone: ['#6b4a2c', '#4f7a2e', '#9a7a4a'] },
+        mata: { arvores: 4, cheia: 0.8, cortina: 6.5, vao: 0.04, ate: 96 }, depois: ['jacaranda', 'pedra', 'vaca'] }
+    ]
   }
 };
 /** Os cenários que esta página oferece para escolher. O que está em construção (escondido) só é oferecido com o nome dele no endereço (?bicicleta).

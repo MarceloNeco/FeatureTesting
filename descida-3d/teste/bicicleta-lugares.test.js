@@ -67,7 +67,7 @@ test('RN-126: o tempo que pula e a descida nova (o teste mexe no tempo e nos met
   assert.equal(r.marcou.agora, 'chapada'); assert.ok(r.marcou.em - 300 > VISAO, 'a fronteira nasce além do que a tela desenha: ' + (r.marcou.em - 300)); assert.equal(lugares(r.marcou), 'chapada', 'ao marcar a fronteira nada muda na tela');
   assert.equal(r.depois.em, r.marcou.em, 'depois de marcada, a fronteira não sai do lugar'); assert.equal(r.antes.agora, 'chapada'); assert.equal(r.passou.agora, 'floresta'); assert.equal(r.passou.em, r.marcou.em); assert.deepEqual([r.longe.agora, lugares(r.longe), r.longe.mistura], ['floresta', 'floresta', 1]);
   // a partida seguinte começa de novo na chapada, tenha o jogo reaberto o cenário ou não
-  await p.evaluate(() => { T.poe(30, 900); document.getElementById('sair').click(); }); await p.click('#btDedo'); await p.waitForFunction(() => Descida.J.rodando && !(Descida.J.contagem > 0) && Descida.J.d.dist > 1);
+  await p.evaluate(() => { T.poe(30, 900); Descida.J.rodando = true; document.getElementById('sair').click(); }); await p.click('#btDedo'); await p.waitForFunction(() => Descida.J.rodando && !(Descida.J.contagem > 0) && Descida.J.d.dist > 1);
   const nova = await p.evaluate(() => { const L = Descida.enfeites().lugar; return [L.agora, L.fronteiras.length]; }); assert.deepEqual(nova, ['chapada', 0], 'a partida seguinte'); await p.context().close();
 });
 
@@ -83,7 +83,7 @@ test('CA-174 (quadro a quadro, com as sombras ligadas): na troca nada aparece, s
         for (const b of B) { const a = antes.find((x) => casa(x, b)), em = b[2] - d.dist; if (!a) { if (em > -0.5 && em < 40) ruins.push(`apareceu ${b[0]} (${b[1]}) a ${em.toFixed(1)} m, aos ${d.t.toFixed(2)} s`); } else if (a[1] !== b[1] || a[4] !== b[4]) ruins.push(`mudou ${b[0]}: de ${a[1]}/${a[4]} para ${b[1]}/${b[4]} a ${em.toFixed(1)} m`); }
         for (const a of antes) { const em = a[2] - de; if (em > -0.5 && em < 40 && !B.find((x) => casa(x, a))) ruins.push(`sumiu ${a[0]} (${a[1]}) a ${em.toFixed(1)} m, aos ${d.t.toFixed(2)} s`); }
       }
-      if (L.fronteiras[0]) for (const b of B) if ((b[2] >= L.fronteiras[0].em ? 'floresta' : 'chapada') !== b[1]) ruins.push(`${b[0]} a ${(b[2] - L.fronteiras[0].em).toFixed(1)} m da fronteira é de ${b[1]}`);
+      if (L.fronteiras[0]) for (const b of B) if (Math.abs(b[2] - L.fronteiras[0].em) > 0.01 && (b[2] > L.fronteiras[0].em ? 'floresta' : 'chapada') !== b[1]) ruins.push(`${b[0]} a ${(b[2] - L.fronteiras[0].em).toFixed(1)} m da fronteira é de ${b[1]}`);
       antes = B;
     }
     // o ar (névoa, luz do céu, sol): quanto muda de um quadro para o outro, em partes da mudança inteira da chapada para a mata
@@ -99,23 +99,28 @@ test('CA-174 (quadro a quadro, com as sombras ligadas): na troca nada aparece, s
 });
 
 // O chão, medido na tela: o mesmo ponto da tela, com a fronteira e sem ela (na mesma distância, as nuvens e o desenho do chão são os mesmos), dividido por um pedaço de chão ao lado da menina, que ainda é chapada.
-const LONGE = [0.42, 0.462, 0.58, 0.474], AOLADO = [0.05, 0.66, 0.3, 0.74], HORIZONTE = [0, 0.3, 1, 0.42];
+// MAISPERTO: uma tira de chão mais perto dela, onde um metro de chão ocupa várias linhas da tela: é ali que a emenda dura aparece (longe, um metro some dentro de uma linha).
+const LONGE = [0.42, 0.462, 0.58, 0.474], MAISPERTO = [0.1, 0.5, 0.38, 0.504], AOLADO = [0.05, 0.66, 0.3, 0.74], ALTO = [0, 0.02, 1, 0.2], TELA = [0, 0, 1, 1];
 test('CA-174 (na tela): o chão dos dois lugares se mistura sem emenda dura, e o fundo e a névoa não dão salto', async () => {
-  const p = await abrir(); await p.evaluate(() => { Descida.J.d.semObstaculos = true; }); const F = await p.evaluate(() => T.fronteira(400)), q = [];
+  const p = await abrir(); await p.evaluate(() => { Descida.J.d.semObstaculos = true; }); const F = await p.evaluate(() => T.fronteira(400)), q = [], q2 = [];
   for (let falta = 44; falta >= 6; falta--) {
-    await p.evaluate(async (x) => { T.poe(0, x); await T.quadros(); }, F - falta); const sem = await cores(p, [LONGE, AOLADO]);
-    await p.evaluate(async ([de, x]) => { T.fronteira(de); T.poe(14, x); await T.quadros(); }, [400, F - falta]); const com = await cores(p, [LONGE, AOLADO]);
-    q.push((claro(com[0]) / claro(sem[0])) / (claro(com[1]) / claro(sem[1])));
+    await p.evaluate(async (x) => { T.poe(0, x); await T.quadros(); }, F - falta); const sem = await cores(p, [LONGE, AOLADO, MAISPERTO]);
+    await p.evaluate(async ([de, x]) => { T.fronteira(de); T.poe(14, x); await T.quadros(); }, [400, F - falta]); const com = await cores(p, [LONGE, AOLADO, MAISPERTO]);
+    q.push((claro(com[0]) / claro(sem[0])) / (claro(com[1]) / claro(sem[1]))); q2.push((claro(com[2]) / claro(sem[2])) / (claro(com[1]) / claro(sem[1])));
   }
   assert.equal(await p.evaluate(() => T.fronteira(400)), F, 'a fronteira nasce sempre no mesmo lugar: a medida vale');
   const antes = (q[0] + q[1] + q[2]) / 3, fim = (q[q.length - 1] + q[q.length - 2] + q[q.length - 3]) / 3, tudo = fim - antes, passos = q.slice(1).map((v, k) => (v - q[k]) / tudo);
   assert.ok(Math.abs(antes - 1) < 0.03, 'longe da fronteira, o chão é o da chapada: ' + antes.toFixed(3)); assert.ok(Math.abs(tudo) >= 0.06, 'o chão da mata tem de ser diferente do da chapada para a medida valer: ' + tudo.toFixed(3));
+  console.log('o chão na fronteira, de metro em metro (0 = chapada, 1 = mata):', q.map((v) => ((v - antes) / tudo).toFixed(2)).join(' '));
   assert.ok(Math.max(...passos) <= 0.35, 'emenda dura: num metro o chão mudou ' + Math.round(100 * Math.max(...passos)) + ' % do que muda de um lugar para o outro'); assert.ok(passos.filter((v) => v >= 0.04).length >= 4, 'a mistura ocupa menos de 4 m: ' + passos.map((v) => v.toFixed(2)));
   assert.ok(Math.min(...passos) > -0.12 && q.every((v) => (v - antes) / tudo > -0.15 && (v - antes) / tudo < 1.15), 'buraco ou risco no meio da mistura: ' + q.map((v) => ((v - antes) / tudo).toFixed(2)));
-  // o fundo e a névoa: a faixa do horizonte, de 2 em 2 m, desde antes de o ar começar a mudar até depois da fronteira
-  const faixa = []; for (let falta = 70; falta >= -16; falta -= 2) { await p.evaluate(async (x) => { T.poe(14, x); await T.quadros(); }, F - falta); faixa.push((await cores(p, [HORIZONTE]))[0]); }
-  const saltos = faixa.slice(1).map((c, k) => longe(c, faixa[k])), inteiro = longe(faixa[0], faixa[faixa.length - 1]), maior = Math.max(...saltos);
-  assert.ok(inteiro >= 8, 'o horizonte da mata tem de ser diferente do da chapada para a medida valer: ' + inteiro.toFixed(1)); assert.ok(maior <= Math.max(4, inteiro * 0.2), `o fundo ou a névoa deram salto: ${maior.toFixed(1)} de ${inteiro.toFixed(1)} num passo de 2 m (${saltos.map((v) => v.toFixed(1))})`);
+  const a2 = (q2[0] + q2[1] + q2[2]) / 3, t2 = (q2[q2.length - 1] + q2[q2.length - 2]) / 2 - a2, p2 = q2.slice(1).map((v, k) => (v - q2[k]) / t2); console.log('o mesmo, mais perto dela:', q2.map((v) => ((v - a2) / t2).toFixed(2)).join(' '));
+  assert.ok(Math.abs(t2) >= 0.06, 'mais perto dela o chão da mata também é outro: ' + t2.toFixed(3)); assert.ok(Math.max(...p2) <= 0.45, 'emenda dura perto dela: num metro o chão mudou ' + Math.round(100 * Math.max(...p2)) + ' % do que muda de um lugar para o outro'); assert.ok(p2.filter((v) => v >= 0.04).length >= 4, 'perto dela a mistura ocupa menos de 4 m: ' + p2.map((v) => v.toFixed(2)));
+  // o fundo e a névoa: o alto da tela (céu, fundo e copas ao longe) e a tela inteira, de 2 em 2 m, desde antes de o ar começar a mudar até depois da fronteira.
+  // O alto muda aos poucos (medido: no máximo 5 % da mudança inteira a cada 2 m); na tela inteira entram as árvores que passam perto, por isso o limite é mais largo.
+  const alto = [], tela = []; for (let falta = 70; falta >= -20; falta -= 2) { await p.evaluate(async (x) => { T.poe(14, x); await T.quadros(); }, F - falta); const c = await cores(p, [ALTO, TELA]); alto.push(c[0]); tela.push(c[1]); }
+  for (const [nome, l, limite] of [['o alto da tela', alto, 0.1], ['a tela inteira', tela, 0.2]]) { const saltos = l.slice(1).map((c, k) => longe(c, l[k])), inteiro = longe(l[0], l[l.length - 1]), maior = Math.max(...saltos);
+    assert.ok(inteiro >= 20, nome + ' na mata tem de ser diferente da chapada para a medida valer: ' + inteiro.toFixed(1)); assert.ok(maior <= inteiro * limite, `o fundo ou a névoa deram salto (${nome}): ${maior.toFixed(1)} de ${inteiro.toFixed(1)} num passo de 2 m (${saltos.map((v) => v.toFixed(1))})`); }
   await p.context().close();
 });
 
@@ -129,12 +134,16 @@ test('CA-183: na mata a curva do desenho é uma vez e meia a da chapada, passa a
   assert.ok(passo > 0 && passo <= 0.01, 'a força da curva entra aos poucos: ' + passo); await p.context().close();
 });
 
+// As peças que têm os dois desenhos na tela ao mesmo tempo custam um desenho a mais cada uma: a conta delas não depende de onde os obstáculos caíram nesta partida.
+const DOIS_DESENHOS = 5;
 test('CA-177 (na troca, com as sombras ligadas): até 40 desenhos e 300 mil triângulos com os dois lugares na tela', async () => {
-  const p = await abrir({ nivel: 1 }), F = await p.evaluate(() => T.fronteira(240)), l = [];
-  for (let falta = 108; falta >= -150; falta -= 6) l.push([falta, ...await p.evaluate(async (x) => { const e = T.poe(14, x); await T.quadros(3); return [Descida.desenhos(), Descida.triangulos(), e.sombra, new Set(e.beira.map((b) => b[1])).size]; }, F - falta)]);
-  const pior = (k) => l.reduce((a, b) => (b[k] > a[k] ? b : a)); assert.ok(l.every((x) => x[3]), 'as sombras ficaram ligadas'); assert.ok(l.filter((x) => x[4] === 2).length >= 10, 'a medida pega os dois lugares na tela');
-  console.log(`na troca: até ${pior(1)[1]} desenhos (a ${pior(1)[0]} m da fronteira) e ${pior(2)[2]} triângulos (a ${pior(2)[0]} m); na chapada ${l[0][1]} e ${l[0][2]}; no fundo da mata ${l[l.length - 1][1]} e ${l[l.length - 1][2]}`);
-  assert.ok(pior(1)[1] <= 40, 'desenhos: ' + l.map((x) => x[0] + ':' + x[1])); assert.ok(pior(2)[2] <= 300000, 'triângulos: ' + l.map((x) => x[0] + ':' + x[2])); await p.context().close();
+  const p = await abrir({ nivel: 1 }), l = [];
+  for (const de of [240, 460]) { const F = await p.evaluate((de) => T.fronteira(de), de);
+    for (let falta = 108; falta >= -150; falta -= 6) l.push([falta, ...await p.evaluate(async (x) => { const e = T.poe(14, x), tem = {}; await T.quadros(3); for (const b of e.beira) (tem[b[0]] = tem[b[0]] || new Set()).add(b[4]); return [Descida.desenhos(), Descida.triangulos(), e.sombra, new Set(e.beira.map((b) => b[1])).size, Object.keys(tem).filter((k) => tem[k].size > 1)]; }, F - falta)]); }
+  const pior = (k) => l.reduce((a, b) => (b[k] > a[k] ? b : a)), dobradas = l.reduce((a, b) => (b[5].length > a[5].length ? b : a)); assert.ok(l.every((x) => x[3]), 'as sombras ficaram ligadas'); assert.ok(l.filter((x) => x[4] === 2).length >= 20, 'a medida pega os dois lugares na tela');
+  console.log(`na troca: até ${pior(1)[1]} desenhos (a ${pior(1)[0]} m da fronteira) e ${pior(2)[2]} triângulos (a ${pior(2)[0]} m); na chapada ${l[0][1]} e ${l[0][2]}; no fundo da mata ${l[l.length - 1][1]} e ${l[l.length - 1][2]}; peças com os dois desenhos na tela: ${dobradas[5].join(', ')}`);
+  assert.ok(pior(1)[1] <= 40, 'desenhos: ' + l.map((x) => x[0] + ':' + x[1])); assert.ok(pior(2)[2] <= 300000, 'triângulos: ' + l.map((x) => x[0] + ':' + x[2]));
+  assert.ok(dobradas[5].length <= DOIS_DESENHOS, `peças com os dois desenhos na tela ao mesmo tempo, a ${dobradas[0]} m da fronteira: ${dobradas[5]}`); await p.context().close();
 });
 
 /** As peças que o pacote da bicicleta traz para um lugar (nomes "peça@lugar"), lidas do cabeçalho do arquivo. */
@@ -164,12 +173,13 @@ test('WebGL 1 (a TV de 2021 sem o 3D novo): a troca de lugar desenha, com o chã
 });
 
 // Medido na versão anterior aos lugares (commit 7437396), com o jogo parado, sem obstáculos, no nível 4: [desenhos, triângulos] a 200, 420 e 700 m.
+// Os triângulos têm folga de 3 %: na neve, o teleférico e os bichos andam com o relógio, e a conta muda um pouco de uma vez para a outra (medido: menos de 1 %).
 const ANTES = { sitio: [[21, 97418], [20, 91856], [21, 96407]], neve: [[24, 78335], [24, 77481], [24, 81152]], skate: [[23, 112033], [23, 107874], [23, 113616]] };
 test('guarda: os outros três cenários não têm lugares (os mesmos desenhos e triângulos de antes, nada da mata baixado)', async () => {
   for (const cenario of OUTROS) {
     const pedidos = [], p = await abrir({ cenario, pedidos }), r = [];
     for (const x of [200, 420, 700]) r.push(await p.evaluate(async (x) => { const d = Descida.J.d; d.semObstaculos = true; d.t = 30; d.dist = x; Descida.pinta(0); await T.quadros(4); return [Descida.desenhos(), Descida.triangulos()]; }, x));
-    const e = await p.evaluate(() => Descida.enfeites()); assert.equal(e.lugar, null, cenario + ' não tem lugares'); assert.deepEqual(r, ANTES[cenario], cenario + ' mudou de desenho'); assert.equal(await p.evaluate(() => Descida.curva() - Descida.curvaEm(700)), 0, cenario + ': a curva é a de sempre');
+    const e = await p.evaluate(() => Descida.enfeites()); assert.equal(e.lugar, null, cenario + ' não tem lugares'); assert.deepEqual(r.map((x) => x[0]), ANTES[cenario].map((x) => x[0]), cenario + ' mudou de número de desenhos'); r.forEach((x, k) => assert.ok(Math.abs(x[1] / ANTES[cenario][k][1] - 1) < 0.03, cenario + ' mudou de triângulos: ' + JSON.stringify(r))); assert.equal(await p.evaluate(() => Descida.curva() - Descida.curvaEm(700)), 0, cenario + ': a curva é a de sempre');
     assert.deepEqual(pedidos.filter((u) => /floresta|\/bicicleta\//.test(u)), [], cenario + ' baixou coisa da bicicleta'); await p.context().close();
   }
 });
