@@ -99,7 +99,7 @@ igual com curva para os dois lados e sem curva.
 limite de desenhos no jogo de dois e o CA-176 dentro da mata (conferido à mão). Erros plantados nesta fatia: 8 na construção e 4 nos consertos, todos pegos (a emenda dura do
 chão e a poeira só depois de o teste ganhar a medida certa). Não testado: celular, tablet e TV de verdade; criança jogando.
 
-### Fatia 3: a roça e a praia (em construção desde 31/Dez/2026, conta Brazino)
+### Fatia 3: a roça e a praia (construída em 31/Dez/2026, conta Brazino; versão 0.12.3, no ramo `claude/slide-fatia-3`, esperando o "pode" para publicar)
 O cenário, a imagem e o peso já estão aprovados (alto desta ficha). O dono autorizou assumir a frente e construir em ramo separado; **juntar na `main` e publicar espera o "pode" dele.**
 O traço é o da imagem aprovada (`estudio/bicicleta-proposta.webp`): o meio dela mostra a roça (milharal, cerca de madeira, vacas brancas, cata-vento, estrada de terra) e o fundo mostra a
 praia (coqueiros, guarda-sóis coloridos, barcos a vela, farol vermelho e branco, bandeirinhas). Nada é inventado do zero: as formas saem de `trilha.py`, `sitio.mjs`, `rua.mjs` e `terra.mjs`.
@@ -122,6 +122,24 @@ praia (coqueiros, guarda-sóis coloridos, barcos a vela, farol vermelho e branco
 
 Nomes das peças no pacote: os de sempre com a marca do lugar (`cerca@roca`, `mangueira@praia`...). Peças novas, só da roça: `porteira@roca`, `catavento@roca` (a torre) e `roda@roca` (o que gira).
 Fora desta fatia: sons, poças, marca do pneu, folhas caindo, a estreia (fatia 4). A bicicleta continua escondida.
+
+**Fatia 3, como ficou:**
+- **O que um lugar aceita agora em `temas.js`:** `marcos` (o que aparece uma vez só: a porteira, o cata-vento e a roda), `casas` (como a peça grande da beira se espalha), `bichos` (de quantos em
+  quantos pedaços vai a vaca ou o guarda-sol), `faixa` (a faixa branca pintada no chão). Peças em `estudio/roca.mjs` e `estudio/praia.mjs`; imagens em `paisagem-roca.py` e `paisagem-praia.py`.
+- **Peso:** a pasta `bicicleta/` tem uns 1.880 KB (teto 2.150).
+- **Hora das trocas:** sem batida, 15,1, 30,4 e 45,1 s. Em 1.200 partidas simuladas de quem bate muito (até 21 batidas) a praia chegou sempre, no pior caso aos 53 s.
+- **Desenhos por quadro, um jogador:** no máximo 39 nas três trocas, em 8 partidas por troca (o CA-177 mede direto; a estimativa antiga de "até 5 peças em dobro" saiu, porque reprovava trocas de 39).
+- **Consertado na construção:** na troca de fundo apareciam retângulos claros no céu (a mistura usava a cor escondida onde a imagem é transparente): 74 % dos pontos fora do caminho, agora 0 %.
+
+**Fatia 3, revisão independente (31/Dez/2026): "pode publicar", 2 achados (1 médio, 1 baixo) e 1 teste fraco.**
+1. No jogo de dois, até 43 desenhos por alguns quadros perto da fronteira da mata para a roça (41 na da praia). É o mesmo número já sabido da fatia 2. Fica assim, sem teste.
+2. O fundo pintado da praia tinha uma ciclovia própria, solta na areia, que parecia uma segunda pista. Consertado: saiu do fundo. Teste na imagem.
+3. Nenhum teste via a faixa branca do lado errado na troca. Ganhou teste, que pega o erro plantado.
+
+**Sabido:** no jogo de dois, cada aparelho marca as fronteiras pela descida dele; depois de batidas, os dois podem ver lugares diferentes na mesma distância (vem da RN-117, a troca é pelo tempo).
+O fundo pintado da roça tem um cata-vento dele, atrás do cata-vento de verdade. Em pé, a viga da porteira cobre os pontos por um instante.
+**Erros plantados:** 11 (8 na construção, 2 na medida da troca, 1 no conserto). Dois passaram na primeira vez (a faixa branca, confundida com areia clara; a névoa na tela): o teste da faixa foi apertado, e a
+névoa é pega pelo teste quadro a quadro. **Navegador antigo da TV (Chromium 79), à mão:** a descida inteira pelos quatro lugares, com e sem WebGL 2, e o "jogar de novo". **Não testado:** celular, tablet e TV de verdade; criança jogando.
 
 **Para que serve:** descer de bicicleta por quatro lugares do Brasil numa descida só. Pedido do dono (30/Dez/2026): "mistura de ciclovia na beira da
 praia, estrada de terra na roça, chapada de terra vermelha, trilha na mata (com curvas e obstáculos)". Rumo do desenho, o mesmo do skate: "Eu quero que

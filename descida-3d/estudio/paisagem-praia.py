@@ -2,7 +2,7 @@
 Rodar da pasta descida-3d:   python3 estudio/paisagem-praia.py chao|perto [largura] [amostras] [saída.png, só para rascunho]
 É o irmão do paisagem-bicicleta.py: mesmo tamanho, mesma fotografia e mesma emenda (130 x 44 graus, horizonte no meio). As ferramentas e a fotografia são lidas de lá, do
 ladeira.py e do trilha.py, sem mexer neles e sem rodar a cena deles.
-perto: a areia com coqueiros e guarda-sóis dos dois lados, a ciclovia vermelha que desce pelo meio, o mar turquesa com a espuma, os veleiros, o farol na pedra e os morros verdes.
+perto: a areia com coqueiros e guarda-sóis dos dois lados, o mar turquesa com a espuma, os veleiros, o farol na pedra e os morros verdes.
 O chão é quase branco, de grão fino: o jogo multiplica a imagem pelo vermelho da ciclovia e pela cor da areia."""
 import sys, os, math, random, ast
 import numpy as np
@@ -55,11 +55,8 @@ for k in range(26):                                                          # r
     a, d, t = -65 + k * 5 + rng.uniform(-2, 2), rng.uniform(COSTA + 16, COSTA + 90), rng.uniform(1.5, 4)
     for L, x, y, g in em(a, d, -.1): ob('onda', [(-t, -.25, 0), (t, -.25, 0), (t * .7, .25, 0), (-t * .7, .25, 0)], [(0, 1, 2, 3)], mat('#e8fbff', .6, .0), L)
 
-# a ciclovia vermelha com as duas faixas brancas, que desce pelo meio até a beira
-def meio(r): return 5 * math.sin(r / 21) * min(1, r / 60)
-def fita(x0, x1, z, cor, r0=8, r1=COSTA - 9):
-    rs = np.linspace(r0, r1, 60); v = [(meio(r) + x, r, Z0 + z) for r in rs for x in (x0, x1)]; ob('ciclovia', v, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(rs) - 1)], mat(cor, .85, .04))
-fita(-4.2, 4.2, .12, '#e0472e'); fita(-4.2, -3.4, .16, '#fff6e6'); fita(3.4, 4.2, .16, '#fff6e6')
+# a ciclovia não entra aqui: a do jogo faz a curva por conta própria, e uma pintada ficava solta na areia, como uma segunda pista (revisão da fatia 3)
+def meio(r): return 5 * math.sin(r / 21) * min(1, r / 60)                    # por onde a areia fica livre, para a pista do jogo passar
 
 # os coqueiros: fecham os dois lados, sem tapar o meio
 for n, (a, d, alt, pende) in enumerate(((-13.5, 72, 11.5, 1.4), (13, 80, 12, -1.6), (-19, 56, 10.5, -1.0), (19.5, 60, 11, 1.2), (-26, 76, 12, 1.0), (27, 92, 11, -.8), (-33, 48, 10, 1.3), (34, 50, 10.5, -1.4), (-43, 66, 11.5, -1.1), (44, 70, 11, 1.0), (-52, 52, 10, .9), (53, 58, 10.5, -.9), (-60, 84, 11, 1.2), (61, 80, 11.5, -1.2), (-9.5, 101, 9, .9), (9, 104, 8.5, -.8))):
