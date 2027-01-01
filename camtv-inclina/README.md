@@ -21,6 +21,8 @@ Se os pés não aparecem, o jogo funciona só inclinando (sem as faixas de pular
 |---|---|
 | `index.html` | As telas. Barra qualquer conexão para fora do site (inclusive as métricas da biblioteca de visão). |
 | `jogo.js` | Câmera, leitura do corpo, os gestos, o jogo, a medição guiada e o relatório. Os limites ficam em `LIM`, no topo. |
+| `braco.js` | O braço para cima. Fica fora do `jogo.js` porque o Slide copia a leitura de lá. |
+| `teste/` | `node --test camtv-inclina/teste/*.test.js` (precisa do Playwright; uns 15 segundos). |
 
 Usa a biblioteca e os modelos que já estão em `../camtv-fase0/libs/` e o modelo leve do `kids`. Nada vem da internet.
 
@@ -34,6 +36,7 @@ têm só números. O recorde do dia fica só neste aparelho e não tem nome.
 - Uma medição num celular Android (28/Dez/2026): inclinação boa; pulo e agachamento ainda sem confirmação.
 - Só português (página de teste).
 - Uma pessoa por vez. Quem passa atrás pode confundir.
+- Versão 0.2.1 (01/Jan/2027): o braço para cima conta uma vez por subida, mesmo quando o leitor perde o punho por um instante, e não dispara com a pessoa inclinando de braços abertos. Conferido com corpo inventado; ainda não medido num celular.
 - Versão 0.2.0 (28/Dez/2026): gesto novo "braço para cima" (no jogo, quebra a pedra à frente; na medição, 5 vezes); altura do quadril medida em pixels (a régua mudando criava subida ou descida falsa); alvos com 5 s; pulo, agachamento e braço terminam assim que a contagem fecha.
 - Versão 0.1.4 (28/Dez/2026): limite do agachamento de 0,35 para 0,28 (quarta medição: 1 de 3, com descida máxima de 0,39).
 - Versão 0.1.3 (28/Dez/2026): na medição, a inclinação confortável é medida sem a bolinha (ela fazia a pessoa parar na ponta) e os alvos ganharam palavra grande (ESQUERDA, DIREITA, CENTRO).
