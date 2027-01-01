@@ -41,7 +41,7 @@
   // carga dupla (o arquivo incluído duas vezes na mesma página): fica o primeiro, sem erro
   if (global.MotorAudio && global.MotorAudio.versao) return;
 
-  var VERSION = '0.9.0';
+  var VERSION = '0.9.1';
   var RATE = 16000;            // o porteiro só aceita WAV 16 kHz, mono, 16 bits (F0-6)
   var FRAME = 480;             // 30 ms a 16 kHz: o tamanho da janela que mede o volume
   var FRAME_MS = 30;
@@ -177,6 +177,10 @@
       pt: ['O ditado palavra por palavra não está disponível agora.', 'Segui no frase a frase: o texto aparece a cada frase.'],
       en: ['Word-by-word dictation is not available right now.', 'Switched to sentence by sentence: text appears after each sentence.'],
       es: ['El dictado palabra por palabra no está disponible ahora.', 'Seguí en frase a frase: el texto aparece tras cada frase.'] },
+    'ao-vivo-cota': {
+      pt: ['A cota grátis de hoje do ditado palavra por palavra acabou.', 'Segui no frase a frase: o texto aparece a cada frase.'],
+      en: ['Today\'s free word-by-word dictation quota has run out.', 'Switched to sentence by sentence: text appears after each sentence.'],
+      es: ['La cuota gratis de hoy del dictado palabra por palabra se acabó.', 'Seguí en frase a frase: el texto aparece tras cada frase.'] },
     'reserva-aparelho': {
       pt: ['A cota de hoje do ao vivo acabou ou ele caiu.', 'Seguindo pelo seu computador: o texto aparece a cada frase.'],
       en: ['Today\'s live quota ran out or it dropped.', 'Continuing on your computer: text appears after each sentence.'],
@@ -1117,6 +1121,8 @@
   // pode mudar; o que vira "final" entra no texto confirmado, que só cresce.
   var LIVE_CODES = { entrar: 'entrar', equipe: 'equipe', aguardando: 'sem-plano', plano: 'plano', desligado: 'plano', tipo: 'plano',
     limite: 'limite', ritmo: 'ritmo', banco: 'ocupado', pedido: 'formato', 'sem-chave': 'sem-chave' };
+  // F10: por que a central recusou o ao vivo. true = vale tentar de novo; cota do dia e chave não melhoram em 1 s
+  var REFUSALS = { cota: false, chave: false, ocupado: true, limite: true, servico: true, rede: true, demora: true };
   function liveUrl() {
     var u = String(config.porteiro.url).replace(/^http/, 'ws');
     return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'acao=ao-vivo';
@@ -1149,6 +1155,7 @@
     var readyAt = 0, dropAt = 0, reopens = 0, reopening = false, reopenTimer = null, closeAfterReplay = false;
     // F9-4: em 18 e 20/Dez/2026 a central recusou metade das aberturas, ao acaso; uma segunda tentativa costuma abrir
     var firstRetries = 0, retrying = false, retryTimer = null;
+    var refusal = null;   // F10: motivo da última recusa (só os conhecidos)
 
     var handle = {
       estado: 'preparando', aoVivo: true,
@@ -1222,7 +1229,8 @@
         // F4-5: este app usa frase a frase (decidido no porteiro): troca sem aviso nenhum
         if (m.erro === 'so-frases') quietFallback = true;
         fatal = makeError(m.erro === 'ao-vivo-indisponivel' || m.erro === 'chave-plataforma' ? 'ao-vivo-indisponivel' : (LIVE_CODES[m.erro] || 'ao-vivo-indisponivel'), idioma);
-        log('ao-vivo-erro', { codigo: fatal.codigo });
+        refusal = fatal.codigo === 'ao-vivo-indisponivel' && Object.prototype.hasOwnProperty.call(REFUSALS, m.motivo) ? m.motivo : null;
+        log('ao-vivo-erro', refusal ? { codigo: fatal.codigo, motivo: refusal } : { codigo: fatal.codigo });
       } else if (m.tipo === 'fim') {
         endReason = m.motivo || 'ok';
         if (endReason === 'tempo') flags.muitoLongo = true;
@@ -1238,8 +1246,10 @@
       if (reopening) { reopenFailed(); return; }
       // F9-4: recusado na abertura (sem erro dito pela central): mais uma tentativa depois de 1 s, com o áudio guardado
       if (!ready && !retrying && t.liveFirstRetryMs > 0 && firstRetries < 1 && !cancelled && (!finished || stopping) && !quietFallback &&
-          (!fatal || fatal.codigo === 'ao-vivo-indisponivel')) {
-        firstRetries++; retrying = true; fatal = null; endReason = null;   // a recusa dita pela central não pode valer para a conexão nova
+          (!fatal || fatal.codigo === 'ao-vivo-indisponivel') && !(refusal && !REFUSALS[refusal])) {
+        firstRetries++; retrying = true; fatal = null; endReason = null; refusal = null;   // a recusa dita pela central não pode valer para a conexão nova
+        // F10-6: já parou (a recusa veio depois do OK): o prazo era da conexão recusada; a nova recebe o áudio e aí fecha
+        if (finished) { clearTimeout(endTimer); closeAfterReplay = true; }
         log('ao-vivo-tentar-de-novo', { ms: now() - t0 });
         retryTimer = setTimeout(function () {
           retryTimer = null;
@@ -1258,7 +1268,7 @@
         return;
       }
       if (retrying) { onRetryFailed(); return; }
-      if (!ready && !finished && !opts.semReserva && (reserve || !fatal || fatal.codigo === 'ao-vivo-indisponivel')) { fallBack(); return; }
+      if (!ready && (!finished || (stopping && !delivered)) && !opts.semReserva && (reserve || !fatal || fatal.codigo === 'ao-vivo-indisponivel')) { fallBack(); return; }
       if (ready && canReopen()) { reopen(); return; }
       if (ready && reserveMidway()) { fallBack(true); return; }
       if (!endReason && !fatal && !cancelled) fatal = makeError(ready ? 'ao-vivo-caiu' : 'ao-vivo-indisponivel', idioma);
@@ -1408,9 +1418,18 @@
         setTimeout(endCapture, wait + 300);
       });
     }
+    // F10-5: o código do aviso não muda (os apps já o conhecem); a causa vai junto e a cota tem texto próprio
+    function fallBackNotice() {
+      if (reserve) return makeError('reserva-aparelho', idioma);
+      var n = makeError(refusal === 'cota' ? 'ao-vivo-cota' : 'ao-vivo-reserva', idioma);
+      n.codigo = 'ao-vivo-reserva';
+      if (refusal) n.causa = refusal;
+      return n;
+    }
     function fallBack(midway) {
       log('ao-vivo-reserva', { aparelho: !!reserve, meio: !!midway });
       fatal = null;
+      clearTimeout(endTimer);   // F10-6: o prazo do ao vivo não pode entregar vazio enquanto as frases estão a caminho
       var prefix = midway ? joinText(confirmed, provisional) : '';
       var queue = reserve ? new LocalQueue(idioma, reserve, prefix) : new Queue(idioma, true), cutter = new Cutter(t, function (p) { queue.add(p); }, function (r) {
         if (++frameCount % 2 === 0) { try { onVolume(levelOf(r)); } catch (e) { /* idem */ } }
@@ -1422,7 +1441,7 @@
       var all = recordedLen ? concat(recorded, recordedLen) : null;
       if (all) cutter.push(midway ? all.subarray(Math.max(0, heardUpTo - RATE / 2)) : all);
       if (prefix) notifyPrefix(queue);
-      if (!quietFallback) { try { onState(handle.estado, makeError(reserve ? 'reserva-aparelho' : 'ao-vivo-reserva', idioma)); } catch (e) { /* idem */ } }
+      if (!quietFallback) { try { onState(handle.estado, fallBackNotice()); } catch (e) { /* idem */ } }
       if (finished) endCapture(true);
     }
     // caiu no meio (cota acabou durante a fala, serviço caiu): o que já veio fica, o resto vai pelo aparelho.
@@ -1449,7 +1468,7 @@
           r.pausado = flags.pausado; r.muitoLongo = flags.muitoLongo; r.segundosGravados = +(recordedLen / RATE).toFixed(2);
           r.aoVivo = false; r.reserva = true; r.caminho = reserve ? 'aparelho' : 'frases';
           if (r.erro) setState('erro', r.erro);
-          else setState(flags.pausado ? 'pausado' : 'pronto', quietFallback ? null : makeError(reserve ? 'reserva-aparelho' : 'ao-vivo-reserva', idioma));
+          else setState(flags.pausado ? 'pausado' : 'pronto', quietFallback ? null : fallBackNotice());
           log('final', { modo: 'reserva', pedacos: r.pedacos.length, codigo: r.erro ? r.erro.codigo : null });
           try { onFinal(r.texto, r); } catch (e) { /* idem */ }
           if (resolveStop) resolveStop(r);
