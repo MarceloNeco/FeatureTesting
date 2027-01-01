@@ -30,7 +30,7 @@ const daMata = (T, n) => { assert.ok(T[n + MATA], `falta o modelo ${n}${MATA}`);
 
 test('RN-127: cada peça da mata existe no pacote, com o nome do lugar; os outros obstáculos continuam os da chapada', () => {
   const T = pacote(pasta + 'modelos.bin'); for (const n of DA_MATA) daMata(T, n);
-  assert.deepEqual(Object.keys(T).filter((n) => n.includes('@')).sort(), DA_MATA.map((n) => n + MATA).sort(), 'peças com marca de lugar');
+  assert.deepEqual(Object.keys(T).filter((n) => n.endsWith(MATA)).sort(), DA_MATA.map((n) => n + MATA).sort(), 'peças com marca de lugar');
 });
 test('fatia 2: a menina e as peças da chapada continuam as da fatia 1 (as da mata entram ao lado, sem mexer nelas)', () => {
   const T = pacote(pasta + 'modelos.bin'), h = createHash('sha256'); assert.deepEqual(Object.keys(T).filter((n) => !n.includes('@')), DA_CHAPADA, 'os nomes das peças sem marca de lugar');
@@ -43,11 +43,11 @@ test('CA-185: o toco da mata tem o tamanho do cone da regra', () => {
   // o que se vê é o que bate: do joelho ao peito o toco é grosso (não uma vareta com capim em volta) e não passa do cone
   const corpo = toco.pontos.filter((p) => p[1] > 0.25 && p[1] < 0.85).map(raio); assert.ok(corpo.length > 20, 'toco, pontos no corpo: ' + corpo.length); entre(Math.max(...corpo), 0.2, RAIO.cone + 0.06, 'toco, raio do corpo');
 });
-test('CA-185 (peso): as peças e as imagens da mata cabem em 450 KB, cada uma no seu teto, e a pasta com dois lugares fica abaixo de 1.650 KB', () => {
+test('CA-185 (peso): as peças e as imagens da mata cabem em 450 KB, cada uma no seu teto, e a pasta com os quatro lugares fica abaixo de 2.150 KB (CA-186)', () => {
   const T = pacote(pasta + 'modelos.bin'), pecas = DA_MATA.reduce((a, n) => a + daMata(T, n).peso, 0) / 1024; assert.ok(pecas <= 170, 'peças da mata: ' + pecas.toFixed(0) + ' KB, o teto é 170');
   for (const [nome, teto] of [['perto-floresta', 140], ['chao-floresta', 25]]) assert.ok(kb(nome + '.webp') > 3 && kb(nome + '.webp') <= teto, `${nome}.webp: ${kb(nome + '.webp').toFixed(0)} KB, o teto é ${teto}`);
   const mata = pecas + kb('perto-floresta.webp') + kb('chao-floresta.webp'), tudo = readdirSync(pasta).reduce((a, n) => a + kb(n), 0);
-  assert.ok(mata <= 450, 'a mata: ' + mata.toFixed(0) + ' KB'); assert.ok(tudo < 1650, 'a pasta: ' + tudo.toFixed(0) + ' KB'); console.log(`a mata pesa ${mata.toFixed(0)} KB (peças ${pecas.toFixed(0)}) e a pasta ${tudo.toFixed(0)} KB`);
+  assert.ok(mata <= 450, 'a mata: ' + mata.toFixed(0) + ' KB'); assert.ok(tudo < 2150, 'a pasta: ' + tudo.toFixed(0) + ' KB'); console.log(`a mata pesa ${mata.toFixed(0)} KB (peças ${pecas.toFixed(0)}) e a pasta ${tudo.toFixed(0)} KB`);
 });
 test('fatia 2: as imagens da mata são próprias, do tamanho das da chapada (o chão se repete igual e o fundo de perto tem transparência)', () => {
   assert.deepEqual(medida(pasta + 'chao-floresta.webp').slice(0, 2), medida(pasta + 'chao.webp').slice(0, 2), 'chão da mata, largura e altura'); assert.deepEqual(medida(pasta + 'perto-floresta.webp'), medida(pasta + 'mata.webp'), 'fundo de perto da mata: largura, altura e transparência');

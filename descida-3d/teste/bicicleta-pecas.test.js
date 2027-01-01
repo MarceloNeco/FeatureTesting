@@ -35,7 +35,7 @@ test('fatia 1: as peças da chapada são desenhos próprios, não as da ladeira 
 });
 // O teto de 2.400 KB do CA-177 é para os quatro lugares; à chapada (com os obstáculos da terra e a capa, que servem a todos) cabe esta parte.
 test('CA-177 (peso, a parte da fatia 1): as peças e as imagens da chapada cabem na sua parte dos 2.400 KB', () => {
-  const T = pacote(pasta + 'modelos.bin'), pecas = Object.keys(T).filter((n) => n !== 'menina').reduce((a, n) => a + T[n].peso, 0); assert.ok(pecas < 350 * 1024, 'peças: ' + Math.round(pecas / 1024) + ' KB');
+  const T = pacote(pasta + 'modelos.bin'), pecas = Object.keys(T).filter((n) => n !== 'menina' && !n.includes('@')).reduce((a, n) => a + T[n].peso, 0); assert.ok(pecas < 350 * 1024, 'peças: ' + Math.round(pecas / 1024) + ' KB');
   for (const [nome, teto] of [['mata', 150], ['morros', 40], ['nuvens', 45], ['chao', 30], ['capa', 60]]) { const kb = statSync(pasta + nome + '.webp').size / 1024; assert.ok(kb > 3 && kb <= teto, `${nome}.webp: ${kb.toFixed(0)} KB, o teto é ${teto}`); }
 });
 
