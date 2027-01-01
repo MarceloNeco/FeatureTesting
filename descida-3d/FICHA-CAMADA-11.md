@@ -99,6 +99,48 @@ igual com curva para os dois lados e sem curva.
 limite de desenhos no jogo de dois e o CA-176 dentro da mata (conferido à mão). Erros plantados nesta fatia: 8 na construção e 4 nos consertos, todos pegos (a emenda dura do
 chão e a poeira só depois de o teste ganhar a medida certa). Não testado: celular, tablet e TV de verdade; criança jogando.
 
+### Fatia 3: a roça e a praia (construída em 31/Dez/2026, conta Brazino; versão 0.12.3, no ramo `claude/slide-fatia-3`, esperando o "pode" para publicar)
+O cenário, a imagem e o peso já estão aprovados (alto desta ficha). O dono autorizou assumir a frente e construir em ramo separado; **juntar na `main` e publicar espera o "pode" dele.**
+O traço é o da imagem aprovada (`estudio/bicicleta-proposta.webp`): o meio dela mostra a roça (milharal, cerca de madeira, vacas brancas, cata-vento, estrada de terra) e o fundo mostra a
+praia (coqueiros, guarda-sóis coloridos, barcos a vela, farol vermelho e branco, bandeirinhas). Nada é inventado do zero: as formas saem de `trilha.py`, `sitio.mjs`, `rua.mjs` e `terra.mjs`.
+
+| # | Regra |
+|---|---|
+| RN-125 (muda) | A descida tem os quatro lugares: `chapada`, `floresta`, `roca` e `praia`, 15 s cada um dos três primeiros; a praia vai até o fim da partida |
+| RN-126 (vale igual) | As três fronteiras seguem a mesma regra da primeira: marcadas longe da vista, não andam, chão misturado em uns 8 m, ar que passa aos poucos |
+| RN-128 | A roça: vista aberta, de dia claro. Estrada de terra batida clara com capim nas beiras; cerca de madeira dos dois lados; uma porteira aberta logo na entrada, com os moirões fora da pista; milharal em blocos, com vãos por onde se vê o pasto; vacas brancas malhadas; mangueiras de copa redonda; e um cata-vento de ferro cuja roda gira sozinha. Os obstáculos são os da terra; o cone continua o cupinzeiro da chapada. A curva do desenho é 1,2 vez a da chapada |
+| RN-129 | A praia: a pista é uma ciclovia vermelha com faixa branca nas duas beiras, e fora dela é areia clara; coqueiros, moitas de restinga, guarda-sóis abertos com cadeira, barraca de coco; ao fundo o mar, os barcos a vela e o farol. A faixa branca é pintada no próprio chão, colada na beira da pista. A curva do desenho é 1,2 vez a da chapada. Os cinco obstáculos são os da ciclovia (tabela "Obstáculos"), nos tamanhos da regra |
+
+- **CA-173 (inteiro)** Dada uma descida sem batida, então ela passa por chapada, mata, roça e praia, nesta ordem, cruza cada fronteira a no máximo 3 s da hora (15, 30 e 45 s) e termina na praia. Dada uma descida com muitas batidas, então a ordem é a mesma e ela também termina na praia.
+- **CA-174, CA-177 e CA-183 nas três trocas** O que valia na troca da chapada para a mata vale nas outras duas: nada aparece, some ou muda de desenho a menos de 40 m; chão sem buraco nem emenda dura; ar sem salto; nada reto; até 40 desenhos e 300 mil triângulos por quadro.
+- **CA-170 (ciclovia)** Castelo de areia, guarda-sol fechado, tronco de coqueiro, bandeirinhas e monte de areia têm o tamanho da regra, e na praia nenhum obstáculo da terra é desenhado (nem o contrário).
+- **CA-182 (os quatro lugares)** Na tela deitada mais larga, em cada lugar há coisas de beira nas duas faixas laterais.
+- **CA-186** As peças da roça cabem em 170 KB e as da praia também; o fundo de cada uma em 140 KB e o chão em 25 KB; a pasta inteira, abaixo de 2.150 KB (o teto aprovado é 2.400).
+- **CA-187** Na roça, a roda do cata-vento gira com o tempo, o resto dele fica parado, e a porteira aparece uma vez só, na entrada, sem nada dela dentro da pista.
+- **CA-188** Na praia, a pista é vermelha e o lado de fora é areia (medido na tela), com a faixa branca nas duas beiras.
+- **CA-189** Os outros três cenários e os dois primeiros lugares da bicicleta continuam iguais: mesmos desenhos, mesmas peças, nada a mais baixado fora da bicicleta.
+
+Nomes das peças no pacote: os de sempre com a marca do lugar (`cerca@roca`, `mangueira@praia`...). Peças novas, só da roça: `porteira@roca`, `catavento@roca` (a torre) e `roda@roca` (o que gira).
+Fora desta fatia: sons, poças, marca do pneu, folhas caindo, a estreia (fatia 4). A bicicleta continua escondida.
+
+**Fatia 3, como ficou:**
+- **O que um lugar aceita agora em `temas.js`:** `marcos` (o que aparece uma vez só: a porteira, o cata-vento e a roda), `casas` (como a peça grande da beira se espalha), `bichos` (de quantos em
+  quantos pedaços vai a vaca ou o guarda-sol), `faixa` (a faixa branca pintada no chão). Peças em `estudio/roca.mjs` e `estudio/praia.mjs`; imagens em `paisagem-roca.py` e `paisagem-praia.py`.
+- **Peso:** a pasta `bicicleta/` tem uns 1.880 KB (teto 2.150).
+- **Hora das trocas:** sem batida, 15,1, 30,4 e 45,1 s. Em 1.200 partidas simuladas de quem bate muito (até 21 batidas) a praia chegou sempre, no pior caso aos 53 s.
+- **Desenhos por quadro, um jogador:** no máximo 39 nas três trocas, em 8 partidas por troca (o CA-177 mede direto; a estimativa antiga de "até 5 peças em dobro" saiu, porque reprovava trocas de 39).
+- **Consertado na construção:** na troca de fundo apareciam retângulos claros no céu (a mistura usava a cor escondida onde a imagem é transparente): 74 % dos pontos fora do caminho, agora 0 %.
+
+**Fatia 3, revisão independente (31/Dez/2026): "pode publicar", 2 achados (1 médio, 1 baixo) e 1 teste fraco.**
+1. No jogo de dois, até 43 desenhos por alguns quadros perto da fronteira da mata para a roça (41 na da praia). É o mesmo número já sabido da fatia 2. Fica assim, sem teste.
+2. O fundo pintado da praia tinha uma ciclovia própria, solta na areia, que parecia uma segunda pista. Consertado: saiu do fundo. Teste na imagem.
+3. Nenhum teste via a faixa branca do lado errado na troca. Ganhou teste, que pega o erro plantado.
+
+**Sabido:** no jogo de dois, cada aparelho marca as fronteiras pela descida dele; depois de batidas, os dois podem ver lugares diferentes na mesma distância (vem da RN-117, a troca é pelo tempo).
+O fundo pintado da roça tem um cata-vento dele, atrás do cata-vento de verdade. Em pé, a viga da porteira cobre os pontos por um instante.
+**Erros plantados:** 11 (8 na construção, 2 na medida da troca, 1 no conserto). Dois passaram na primeira vez (a faixa branca, confundida com areia clara; a névoa na tela): o teste da faixa foi apertado, e a
+névoa é pega pelo teste quadro a quadro. **Navegador antigo da TV (Chromium 79), à mão:** a descida inteira pelos quatro lugares, com e sem WebGL 2, e o "jogar de novo". **Não testado:** celular, tablet e TV de verdade; criança jogando.
+
 **Para que serve:** descer de bicicleta por quatro lugares do Brasil numa descida só. Pedido do dono (30/Dez/2026): "mistura de ciclovia na beira da
 praia, estrada de terra na roça, chapada de terra vermelha, trilha na mata (com curvas e obstáculos)". Rumo do desenho, o mesmo do skate: "Eu quero que
 continue parecendo um desenho, não um filme. Mas ele tem que ser com o mínimo de detalhe decente."
@@ -146,7 +188,7 @@ Dois jogos de desenho, com as mesmas medidas: um para a terra (chapada, mata e r
 - **CA-180** Dada a TV de 2021 (Chromium 79), com e sem WebGL 2, então o cenário abre e desenha, com a curva do desenho ou, se ela não couber ali, com a trilha reta. Sem teste automático (o Chromium 79 não entra na bateria): conferir à mão; o teste CA-91 confere a escrita dos arquivos.
 - **CA-181** Dado o fim da partida, então o recorde da bicicleta não mexe nos outros três.
 
-Os números 186 a 189 (critérios) e 128 a 129 (regras) ficam livres para o que a conversa com o dono acrescentar (a fatia 2 usou até o CA-185 e a RN-127).
+Os números 186 a 189 (critérios) e 128 a 129 (regras) foram usados pela fatia 3.
 
 ## Curvas
 Hoje a pista do jogo é reta. A regra (`regras.js`) só conhece duas medidas: o lado em que a menina está e quanto já desceu. O desenho (`cena.js`) já finge
