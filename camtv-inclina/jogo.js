@@ -2,7 +2,9 @@
    Página de teste. Limites de gesto tirados das medições do motor-camtv (rodadas 4 e 5).
    A imagem da câmera não é gravada nem enviada; os relatórios têm só números. */
 
-const VERSAO = '0.2.0';
+import { criarBraco } from './braco.js';
+
+const VERSAO = '0.2.1';
 const $ = (id) => document.getElementById(id);
 const nv = navigator;
 
@@ -184,6 +186,10 @@ async function prepararCorpo() {
 }
 
 // ---------- o jogo ----------
+// Braço para cima: conta aqui, e não em ler(), porque o trecho de cima é copiado letra por letra pelo Slide (um teste de lá compara).
+let braco = null, bracos = 0, bracoNoAlto = false;
+function zerarBraco() { braco = criarBraco(LIM); bracos = 0; bracoNoAlto = false; }
+function lerBraco() { const a = braco(corpo.valido ? corpo.pontos : null); if (a && !bracoNoAlto) bracos++; bracoNoAlto = a; }
 const J = { modo: 'corpo', rodando: false, t0: 0, dura: 45, pontos: 0, x: 0, itens: [], prox: 0, proxBarra: 0, pisca: 0, aviso: '', avisoAte: 0, dedo: { x: 0, pulo: 0, agacho: 0 }, pegou: 0, bateu: 0, barrasOk: 0, barrasErro: 0, pausado: false, semValido: 0, quadros: 0 };
 function comandos(t) {
   if (J.modo === 'corpo') return { x: corpo.dir, pulo: corpo.pulando, agacho: corpo.agachado, barras: corpo.pes };
@@ -191,7 +197,7 @@ function comandos(t) {
 }
 function comecarJogo(modo) {
   Object.assign(J, { modo, rodando: true, t0: performance.now() / 1000, pontos: 0, x: 0, itens: [], prox: 0.8, proxBarra: 7, pisca: 0, aviso: modo === 'corpo' ? 'Incline! Braço pra cima quebra pedra' : 'Incline para os lados!', avisoAte: 3.5, pegou: 0, bateu: 0, quebrou: 0, bracoAnt: false, barrasOk: 0, barrasErro: 0, pausado: false, semValido: 0, quadros: 0, tAnt: 0 });
-  eventos.pulo = 0; eventos.agacho = 0;
+  eventos.pulo = 0; eventos.agacho = 0; zerarBraco(); aoLer = modo === 'corpo' ? lerBraco : null;
   mostrar(''); palco.classList.add('on'); $('sair').classList.add('on'); $('botoesToque').classList.toggle('on', modo === 'dedo');
   apito(523, 0.12); setTimeout(() => apito(784, 0.2), 140);
   requestAnimationFrame(quadro);
@@ -218,11 +224,11 @@ function quadro() {
       J.itens.push({ tipo, x: 0, y: -0.06 }); J.aviso = tipo === 'pule' ? '⬆ PULE!' : '⬇ ABAIXE!'; J.avisoAte = t + 1.6; apito(tipo === 'pule' ? 880 : 330, 0.2, 'square', 0.08);
       J.proxBarra = t + 7 + Math.random() * 3;
     }
-    if (J.modo === 'corpo' && corpo.braco && !J.bracoAnt) {
+    if (J.modo === 'corpo' && bracoNoAlto && !J.bracoAnt) {
       const alvo = J.itens.filter((it) => it.tipo === 'pedra' && !it.feito && it.y < 0.84 && it.y > 0.1 && Math.abs(it.x - J.x) < 0.45).sort((a, b) => b.y - a.y)[0];
       if (alvo) { alvo.feito = true; J.pontos += 5; J.quebrou++; apito(300, 0.15, 'square', 0.1); } else apito(200, 0.08, 'square', 0.05);
     }
-    J.bracoAnt = corpo.braco;
+    J.bracoAnt = bracoNoAlto;
     for (const it of J.itens) {
       const antes = it.y; it.y += vel * dt;
       if (antes < 0.84 && it.y >= 0.84 && !it.feito) {
@@ -301,12 +307,12 @@ const p95 = (v) => { if (!v.length) return null; const o = [...v].sort((a, b) =>
 const med = (v) => { if (!v.length) return null; const o = [...v].sort((a, b) => a - b); return o[Math.floor(o.length / 2)]; };
 const r1 = (n) => (n == null ? null : Math.round(n * 10) / 10);
 async function medir() {
-  medindo = true; gravando = []; eventos.pulo = 0; eventos.agacho = 0;
+  medindo = true; gravando = []; eventos.pulo = 0; eventos.agacho = 0; zerarBraco();
   mostrar(''); palco.classList.add('on'); $('sair').classList.add('on');
   let titulo = '', sub = '', alvo = null, fim = 0, semBolinha = false;
   const amostras = [];
   let lidas = 0;
-  aoLer = (t) => { lidas++; if (corpo.valido) amostras.push({ t, a: corpo.angCru - corpo.ang0, s: corpo.ang - corpo.ang0, d: corpo.dir, h: corpo.subida }); };
+  aoLer = (t) => { lidas++; lerBraco(); if (corpo.valido) amostras.push({ t, a: corpo.angCru - corpo.ang0, s: corpo.ang - corpo.ang0, d: corpo.dir, h: corpo.subida }); };
   const desenha = () => {
     if (!medindo) return;
     const cv = palco, x = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
@@ -356,7 +362,7 @@ async function medir() {
   const r2 = (n) => Math.round(n * 100) / 100;
   eventos.pulo = 0; e = await etapa('Pule 5 vezes', corpo.pes ? 'no seu ritmo' : 'não vejo seus pés: pode falhar', 12, null, () => eventos.pulo >= 5); REL.pulo = { pedidos: 5, contados: eventos.pulo, viaOsPes: corpo.pes, subidaMaxima: r2(Math.max(0, ...e.dados.map((d) => d.h))), vistoPct: e.validoPct };
   eventos.agacho = 0; e = await etapa('Agache 3 vezes', 'bem fundo, devagar', 12, null, () => eventos.agacho >= 3); REL.agacho = { pedidos: 3, contados: eventos.agacho, descidaMaxima: r2(Math.max(0, ...e.dados.map((d) => -d.h))), vistoPct: e.validoPct };
-  eventos.braco = 0; e = await etapa('Levante um braço 5 vezes', 'bem acima da cabeça, e abaixe', 12, null, () => eventos.braco >= 5); REL.braco = { pedidos: 5, contados: eventos.braco, vistoPct: e.validoPct };
+  bracos = 0; e = await etapa('Levante um braço 5 vezes', 'bem acima da cabeça, e abaixe', 12, null, () => bracos >= 5); REL.braco = { pedidos: 5, contados: bracos, vistoPct: e.validoPct };
   medindo = false; aoLer = null; palco.classList.remove('on'); $('sair').classList.remove('on');
   apito(1047, 0.3);
   mostrarRelatorio();
