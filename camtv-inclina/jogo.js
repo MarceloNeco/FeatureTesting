@@ -4,7 +4,7 @@
 
 import { criarBraco } from './braco.js';
 
-const VERSAO = '0.2.1';
+const VERSAO = '0.2.2';
 const $ = (id) => document.getElementById(id);
 const nv = navigator;
 
@@ -186,6 +186,10 @@ async function prepararCorpo() {
 }
 
 // ---------- o jogo ----------
+// Na TV o quadro tem no máximo 1280 x 720 pixels: medido na TV LG em 02/01/2027, ela faz 40 quadros por segundo em 1920 x 1080 e 60 em 1280 x 720.
+// No celular nada muda (tela vezes a proporção de pixel, até 2).
+const NA_TV = /Web0S|webOS|SmartTV|Tizen/i.test(nv.userAgent);
+const proporcao = () => { const d = Math.min(2, devicePixelRatio || 1); return NA_TV ? Math.min(d, Math.sqrt(1280 * 720 / (innerWidth * innerHeight))) : d; };
 // Braço para cima: conta aqui, e não em ler(), porque o trecho de cima é copiado letra por letra pelo Slide (um teste de lá compara).
 let braco = null, bracos = 0, bracoNoAlto = false;
 function zerarBraco() { braco = criarBraco(LIM); bracos = 0; bracoNoAlto = false; }
@@ -252,7 +256,7 @@ function quadro() {
   requestAnimationFrame(quadro);
 }
 function desenhar(t, c) {
-  const cv = palco, x = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
+  const cv = palco, x = cv.getContext('2d'), dpr = proporcao();
   if (cv.width !== Math.round(innerWidth * dpr)) { cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr); }
   const W = cv.width, H = cv.height, u = Math.min(W, H) / 100;
   const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#162a6b'); g.addColorStop(1, '#0b1026'); x.fillStyle = g; x.fillRect(0, 0, W, H);
@@ -315,7 +319,7 @@ async function medir() {
   aoLer = (t) => { lidas++; lerBraco(); if (corpo.valido) amostras.push({ t, a: corpo.angCru - corpo.ang0, s: corpo.ang - corpo.ang0, d: corpo.dir, h: corpo.subida }); };
   const desenha = () => {
     if (!medindo) return;
-    const cv = palco, x = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
+    const cv = palco, x = cv.getContext('2d'), dpr = proporcao();
     if (cv.width !== Math.round(innerWidth * dpr)) { cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr); }
     const W = cv.width, H = cv.height, u = Math.min(W, H) / 100, resta = Math.max(0, fim - performance.now() / 1000);
     x.fillStyle = '#0b1026'; x.fillRect(0, 0, W, H); x.textAlign = 'center'; x.textBaseline = 'middle';

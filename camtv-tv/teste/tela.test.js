@@ -4,7 +4,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const RAIZ = new URL('../../', import.meta.url), TIPO = { html: 'text/html', js: 'text/javascript' };
-const CANAL_FALSO = `(function (r) { r.CamTVCanal = { VERSAO_KIT: 'falso', codigoNovo: function () { return 'TEST'; }, resumo: function () { return null; },
+const CANAL_FALSO = `(function (r) { r.CamTVCanal = { VERSAO_KIT: 'falso', codigoNovo: function () { if (!r.__sorteia) return 'TEST'; var c = ''; for (var i = 0; i < 4; i++) c += 'ABCDEFGHJKLMNPRSTUVWXYZ'.charAt(Math.floor(Math.random() * 23)); return c; }, resumo: function () { return null; },
   abrir: function (c, rec, mud) { var b = new BroadcastChannel('camtv-' + c); b.onmessage = function (e) { rec(e.data); }; setTimeout(function () { if (mud) mud('pronto', 1); }, 0);
     return { mandar: function (o) { b.postMessage(o); }, fechar: function () { b.close(); }, estado: function () { return { pronto: true, abriuEmMs: 1 }; } }; } }; })(this);`;
 const aberto = async (fazer, tela = { width: 1920, height: 1080 }) => {
@@ -66,6 +66,11 @@ test('CA-7: sem o código no endereço, quem manda digita as 4 letras e o botão
   await de.fill('#codigoDigitado', 'test'); await de.click('#btEntrar'); assert.match(await de.innerText('#estado'), /Ligando com a TV TEST/);
   const tv = await nova('/camtv-tv/video.html'); await tv.waitForFunction(() => window.CamTVVideo.rodadas.length >= 1, null, { timeout: 20000 });
 }, { width: 390, height: 844 }));
+
+test('CA-8: abrir a página da TV de novo mantém o mesmo código, para o celular que já entrou não ficar em outra sala', { timeout: 30000 }, () => aberto(async (nova) => {
+  const tv = await nova('/camtv-tv/video.html', () => { window.__sorteia = true; });
+  const antes = (await tv.innerText('#codigo')).trim(); assert.match(antes, /^[A-Z]{4}$/); await tv.reload(); assert.equal((await tv.innerText('#codigo')).trim(), antes);
+}));
 
 test('CA-5: o lado da TV não usa o que o navegador de 2019 não entende', async () => {
   for (const f of ['index.html', 'engasga.html', 'engasga.js', 'video.html', 'video.js']) { const t = await readFile(new URL('camtv-tv/' + f, RAIZ), 'utf8');
