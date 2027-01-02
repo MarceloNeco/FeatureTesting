@@ -1,6 +1,6 @@
 # Slide, camada 11: bicicleta, da chapada até a praia (quarto cenário)
 
-**Situação: aprovada pelo dono em 30/Dez/2026.** A imagem: "se essa for a imagem, tá aprovada" (`estudio/bicicleta-proposta.webp`). As curvas: "Esse curva só no
+**Situação: aprovada pelo dono em 30/Dez/2026; as quatro fatias construídas; a quarta (a estreia, 0.13.0) espera o "pode" para publicar.** A imagem: "se essa for a imagem, tá aprovada" (`estudio/bicicleta-proposta.webp`). As curvas: "Esse curva só no
 desenho, tem que ter curvas em todos os cenários" (feitas na 0.12.0, ficha 14). O peso (saída A, teto de 2.400 KB): "Pode sim" (à pergunta "Posso construir o cenário
 da bicicleta com esse teto de 2.400 KB?"). **Em construção, em fatias (abaixo); nada aparece para quem joga até a última.**
 
@@ -13,7 +13,7 @@ sem isso): quem joga continua vendo três cenários.
 | 1. A menina na bicicleta, na chapada | escolha escondida, a menina e a bicicleta com as poses, os obstáculos da terra, a bola de lama e o botão com o desenho dela, chão, beira e fundo da chapada, recorde próprio | RN-116 (escondida), RN-118, RN-119 (terra), RN-120, parte da RN-122; CA-170 (terra), CA-171, CA-172, CA-178, CA-179, CA-181, e o CA-177 só nos desenhos e triângulos |
 | 2. Os lugares trocam: a mata | a troca de lugar pelo tempo, vinda de longe, e a trilha na mata | RN-117, RN-122 (mata); CA-173 (dois lugares), CA-174 |
 | 3. Roça e praia | os dois lugares que faltam, os obstáculos da ciclovia, a beira até as bordas na tela deitada | RN-119 (ciclovia), RN-122, RN-124; CA-170 (ciclovia), CA-173 inteiro, CA-182, CA-177 inteiro (peso) |
-| 4. Sons e estreia | sons de pneu e lama, conferência na TV de 2021, a escolha aparece para todos, card da estante | RN-116 inteira, RN-123; CA-180 |
+| 4. Sons, poças, marca do pneu e estreia | sons de pneu e lama, poças e marca do pneu, folhas na mata, conferência na TV de 2021, a escolha aparece para todos, card da estante | RN-130 a RN-135 (fecham a RN-116 e a RN-123); CA-190 a CA-199, CA-180 |
 
 A RN-121 e os CA-175 e CA-176 (curvas) já valem para os quatro cenários desde a 0.12.0 (ficha 14).
 
@@ -164,6 +164,17 @@ A última fatia. Até aqui a bicicleta só aparecia com `?bicicleta` no endereç
 - **CA-198** Dada a mata, então o que cai tem a cor de folha da lista; na chapada, a do cenário; no meio da troca, uma cor entre as duas. **Não pode:** trocar de cor de repente.
 - **CA-199** Dada a descida inteira, então continuam valendo os 40 desenhos por quadro (os testes do CA-177 medem com as poças e a marca), e no último nível de nitidez elas não são desenhadas. **Não pode:** passar de 40 com um jogador.
 - **CA-180** (já escrito acima) é conferido à mão nesta fatia: Chromium 79, com e sem WebGL 2, a descida pelos quatro lugares com as poças e a marca.
+
+**Fatia 4, como ficou (01/Jan/2027):**
+- **Estreia:** o botão da bicicleta está na página (`index.html`, nos dois grupos); `escondido` saiu do tema. O mecanismo de esconder um cenário em construção continua em `temas.js` (`oferecidos`), para o próximo. Os botões dos cenários passaram de uma linha de três para duas linhas de dois, em todos os cenários.
+- **Sons:** `terra.wav` (laço de 2 s, do tamanho dos outros laços) e `lama.mp3`, feitos por `estudio/sons.py` (`python3 estudio/sons.py terra lama` refaz só os dois; sem nome, refaz todos, iguais byte a byte). A pasta `sons/` foi de 672 para 763 KB. O som do chão sai de `mundo.chao()` (o lugar onde ela está diz o dele em `som`). **Ninguém ouviu os sons:** foram conferidos por medida (altura igual à do `asfalto` e à da `agua`, sem estouro, emenda sem estalo).
+- **Poças e marca:** `trilha.js`, uma malha só. A poça de número j sai de `pocaDe` (a distância e as fileiras da descida): uma a cada 11 m, empurrada para depois da fileira quando cai perto de uma. A marca guarda os últimos 9 m por onde a roda de trás passou. Cores em `poca` e `marca`, no cenário e em cada lugar. `d.semPocas = true` tira as duas (só para os testes compararem a tela).
+- **Folhas:** `cai` no lugar da mata; `vida.cai(cor)` troca a cor junto com o ar.
+- **Desenhos por quadro:** um a mais (a malha das poças e da marca). Nas trocas, com um jogador, o máximo medido continua dentro dos 40 (os testes do CA-177 medem).
+- **Na tela deitada de celular**, o grupo dos cenários ganhou meio ponto de margem embaixo (`margin-bottom:4.5px`): com as duas linhas, o último botão da tela ficava 0,4 ponto para fora no fim da rolagem (teste antigo "cabe no celular pequeno e deitado").
+- **TV de 2021 (CA-180), à mão, em Chromium 79, com e sem WebGL 2:** a descida inteira pelos quatro lugares e a segunda descida, sem erro de página. Ali a TV roda no nível mais leve, em que poças e marca não são desenhadas (RN-135).
+- **Testes de antes que mudaram, com o motivo:** `bicicleta.test.js` (saiu "até a estreia só existe com o endereço") e `bicicleta-junto.test.js` (dois testes da revisão da fatia 1 diziam que, sem o endereço, a bicicleta não era oferecida: agora é); `vida.test.js` (peso da pasta de sons: 900 KB, eram 700).
+- **Não testado:** celular, tablet e TV de verdade; criança jogando; som ouvido.
 
 **O card da estante** (repositório `kids`): a frase da semana do card "Slide" passa a contar a bicicleta. Ficha e teste lá (`docs/specs/descida-3d-card.md`).
 
