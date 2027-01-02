@@ -141,6 +141,34 @@ O fundo pintado da roça tem um cata-vento dele, atrás do cata-vento de verdade
 **Erros plantados:** 11 (8 na construção, 2 na medida da troca, 1 no conserto). Dois passaram na primeira vez (a faixa branca, confundida com areia clara; a névoa na tela): o teste da faixa foi apertado, e a
 névoa é pega pelo teste quadro a quadro. **Navegador antigo da TV (Chromium 79), à mão:** a descida inteira pelos quatro lugares, com e sem WebGL 2, e o "jogar de novo". **Não testado:** celular, tablet e TV de verdade; criança jogando.
 
+### Fatia 4: sons, poças, marca do pneu e a estreia (01/Jan/2027; o dono: "Pode")
+A última fatia. Até aqui a bicicleta só aparecia com `?bicicleta` no endereço; agora é a quarta escolha de todo mundo. Versão 0.13.0.
+
+| # | Regra |
+|---|---|
+| RN-130 | **Estreia.** A bicicleta é a quarta escolha para todos, na tela inicial e no "Jogar na TV", sem nada no endereço (`?bicicleta` continua abrindo igual, para o endereço antigo não quebrar). Os quatro botões ficam em duas linhas de dois, inteiros e sem nome cortado, do celular mais estreito (320 pontos) à TV. Quem guardou a bicicleta volta nela |
+| RN-131 | **Sons (fecha a RN-123).** Rodando no chão: o laço `terra` (pneu na terra) na chapada, na mata e na roça, e o `asfalto`, que já existe, na ciclovia da praia (o lugar diz o seu em `som`, na lista de `temas.js`; a troca é quando ela entra no lugar). No ar, o vento de sempre. `lama` (lama espirrando): quando a bola acerta, quando ela leva ou esbarra, e mais baixo quando a roda passa numa poça. Tronco e cipó continuam com `madeira`. Tudo feito em código por `estudio/sons.py`, sem gravação e sem crédito; os sons que já existiam não mudam em nada. A pasta `sons/` pode pesar até 900 KB (eram 700) |
+| RN-132 | **Poças.** Há poças no chão da pista nos quatro lugares, só desenho: a regra do jogo não sabe delas. O lugar de cada uma sai da distância (a mesma conta em todo aparelho: a TV mostra as mesmas do celular), de uma a cada 9 a 30 m, dentro da pista, nunca a menos de 2,5 m de uma fileira de obstáculos. A cor é a do lugar (`poca`, na lista; na praia é água clara). Quando a roda passa por cima, no chão, espirra (respingos com as cores de `respingo` do lugar) e toca `lama` baixo; pulando por cima, nada |
+| RN-133 | **Marca do pneu.** A roda de trás deixa uma marca escura e fina no chão, por onde ela passou, que some aos poucos em cerca de 9 m. No ar não marca. Os outros cenários ficam como são (a neve com as duas marcas do esqui; sítio e skate sem marca) |
+| RN-134 | **Folhas na mata.** O que cai do céu muda de cor com o lugar: dourado na chapada, folha verde na mata (`cai`, na lista). A troca é aos poucos, junto com o ar |
+| RN-135 | **Desempenho.** Poças e marca são um desenho só, a mais. O limite de 40 desenhos por quadro com um jogador continua valendo, também nas trocas. No aparelho mais lento (nitidez no último nível) as poças e a marca não são desenhadas |
+
+- **CA-190** Dado o jogo aberto sem nada no endereço, então a bicicleta é a quarta escolha nas duas telas, com o nome "🚲 Bicicleta na trilha"; escolhida, troca a capa, a coisa e o recorde, e fica guardada. **Não pode:** depender de `?bicicleta`; quebrar com `?bicicleta`.
+- **CA-191** Dadas as telas de 320 x 568, 360 x 740, 740 x 360 e 1280 x 720, então os quatro botões dos cenários estão inteiros dentro da tela, em duas linhas de dois, sem um por cima do outro, cada um com pelo menos 40 pontos de altura e o nome inteiro numa linha só; e os botões de jogar continuam aparecendo ou rolando, como antes. **Não pode:** nome cortado ou quebrado em duas linhas; botão fora da tela.
+- **CA-192** Dado o "Jogar na TV" e o "Jogar de dois" sem nada no endereço, quando o celular escolhe a bicicleta, então o outro aparelho desenha a bicicleta. **Não pode:** a TV ou o segundo aparelho ficar em outro cenário.
+- **CA-193** Dada a pasta `sons/`, então existem `terra` (laço, que emenda com ele mesmo sem estalo) e `lama`, a pasta pesa até 900 KB e cada arquivo que já existia é o mesmo, byte por byte. **Não pode:** mudar um som dos outros cenários.
+- **CA-194** Dada a descida de bicicleta, então no chão toca `terra` na chapada, na mata e na roça e `asfalto` na praia, no ar toca `vento`, e a bola de lama que acerta faz ouvir `lama`. Nos outros três cenários os laços são os de sempre. **Não pode:** `grama` na bicicleta; `terra` fora dela.
+- **CA-195** Dado cada um dos quatro lugares, então nos 60 m à frente há de 2 a 7 poças, todas dentro da pista, nenhuma a menos de 2,5 m de uma fileira de obstáculos, as mesmas em dois aparelhos na mesma distância, e cada uma aparece na tela (o chão ali fica com outra cor). **Não pode:** poça fora da pista ou embaixo de obstáculo; poça nos outros cenários.
+- **CA-196** Dada uma poça no caminho, quando a roda passa por cima no chão, então saem respingos e toca `lama`; quando ela passa pulando, nada. Em nenhum dos casos a descida (lugar, velocidade, pontos, batidas) muda. **Não pode:** a poça mexer na regra.
+- **CA-197** Dada a menina andando de lado a lado, então há uma marca no chão atrás da roda de trás, por onde ela passou, com 6 m ou mais; no pulo a marca para e recomeça no pouso. Nos outros cenários nada muda. **Não pode:** marca no ar; marca no sítio ou no skate.
+- **CA-198** Dada a mata, então o que cai tem a cor de folha da lista; na chapada, a do cenário; no meio da troca, uma cor entre as duas. **Não pode:** trocar de cor de repente.
+- **CA-199** Dada a descida inteira, então continuam valendo os 40 desenhos por quadro (os testes do CA-177 medem com as poças e a marca), e no último nível de nitidez elas não são desenhadas. **Não pode:** passar de 40 com um jogador.
+- **CA-180** (já escrito acima) é conferido à mão nesta fatia: Chromium 79, com e sem WebGL 2, a descida pelos quatro lugares com as poças e a marca.
+
+**O card da estante** (repositório `kids`): a frase da semana do card "Slide" passa a contar a bicicleta. Ficha e teste lá (`docs/specs/descida-3d-card.md`).
+
+Fora desta fatia, escrito para não ficar prometido: **o capim das peças balançando** (RN-122 dizia "capim dourado balançando"; as peças ficam paradas, e o movimento vem da poeira, das folhas, das poças e do cata-vento), poça que reflete o céu, lama que suja a tela, música própria.
+
 **Para que serve:** descer de bicicleta por quatro lugares do Brasil numa descida só. Pedido do dono (30/Dez/2026): "mistura de ciclovia na beira da
 praia, estrada de terra na roça, chapada de terra vermelha, trilha na mata (com curvas e obstáculos)". Rumo do desenho, o mesmo do skate: "Eu quero que
 continue parecendo um desenho, não um filme. Mas ele tem que ser com o mínimo de detalhe decente."
