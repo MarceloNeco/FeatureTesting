@@ -26,9 +26,9 @@ export const TEMAS = {
     ciscos: ['#c9ccd4', '#9aa0ad', '#eef0f5'], respingo: ['#3fa9ff', '#d8f1ff'], cai: { cor: '#ffd23a', n: 50 },
     cacos: { cubo: ['#c98f2c', '#e9b84a', '#e2432f'], cone: ['#ff6a1c', '#ffffff', '#d94f10'], tronco: ['#e2432f', '#ffffff', '#c9c9c9'], galho: ['#ff4f86', '#3fb8e8', '#ffd23a'] }
   },
-  // bicicleta: da chapada até a praia (FICHA-CAMADA-11.md). bici: sentada na bicicleta. desenho: a coisa que se joga não é figurinha, é um desenho da página (classe .lama); coisa é só a marca do lugar dele no texto. escondido: só é oferecida com ?bicicleta no endereço, até ficar pronta (ver oferecidos, no fim do arquivo)
+  // bicicleta: da chapada até a praia (FICHA-CAMADA-11.md). bici: sentada na bicicleta. desenho: a coisa que se joga não é figurinha, é um desenho da página (classe .lama); coisa é só a marca do lugar dele no texto. chao e macio: os sons do pneu na terra e da lama. poca e marca: as cores da poça e da marca do pneu (FICHA-CAMADA-11.md, fatia 4)
   bicicleta: {
-    nome: 'a trilha', coisa: '\u25cf', desenho: 'lama', coisas: 'bola de lama', chao: 'grama', macio: 'agua', textura: 'chao.webp', bici: true, pintada: true, escondido: true,
+    nome: 'a trilha', coisa: '\u25cf', desenho: 'lama', coisas: 'bola de lama', chao: 'terra', macio: 'lama', textura: 'chao.webp', bici: true, pintada: true, poca: '#55290f', marca: '#3a170a',
     bruma: '#f0cfa2', neblina: 60, fundo: '#4f9be2', luz: ['#fff1dc', '#b8683c', 1.3], sol: ['#ffe2b0', 3.2],
     ceu: [[0.99, 0.88, 0.70], [0.55, 0.80, 0.96], [0.24, 0.58, 0.92], [0.12, 0.42, 0.84], [1, 0.94, 0.78]],
     pista: [[0.92, 0.78, 0.66], [1, 1, 1], [1.1, 1.04, 0.98]], pe: '#3a160a', sombra: 0.5, beira: [1.25, 1.0, 0.75],
@@ -42,24 +42,25 @@ export const TEMAS = {
        ate: até onde se desenha (m). depois: as peças que só entram um trecho depois da fronteira (assim os dois desenhos da mesma peça nunca estão juntos na tela, CA-177).
        bichos: de quantos em quantos pedaços de 5,5 m vai a peça "vaca" (a vaca da roça, o guarda-sol da praia), um de cada lado por vez; sem isto, de vez em quando.
        casas: como a peça grande da beira se espalha (o milharal, a barraca): ver CASAS em cena.js. faixa: 1 = a faixa branca da ciclovia pintada nas duas beiras da pista.
+       som: o som do pneu no chão do lugar (sem isto, o do cenário). poca e marca: as cores da poça e da marca do pneu. cai: a cor do que cai do céu (sem isto, a do cenário).
        marcos: o que o lugar põe uma vez só. em: metros depois da entrada; lado e fora: de que lado e a quantos metros da pista (sem lado = no meio, de fora a fora); alto e frente: onde fica o centro da peça; gira: voltas (radianos por segundo). */
     lugares: [
       { nome: 'chapada', dura: 15, chao: 'chao.webp', perto: 'mata.webp', curva: 1, neblina: [60, 122] },
-      { nome: 'floresta', dura: 15, sufixo: 'floresta', chao: 'chao-floresta.webp', perto: 'perto-floresta.webp', curva: 1.5, semSombra: true, longe: 0,
+      { nome: 'floresta', dura: 15, sufixo: 'floresta', cai: '#7fae3a', poca: '#2a1c0c', marca: '#1c1206', chao: 'chao-floresta.webp', perto: 'perto-floresta.webp', curva: 1.5, semSombra: true, longe: 0,
         bruma: '#4f7d58', neblina: [30, 110], luz: ['#dcf2c8', '#4a6a30', 1.12], sol: ['#f4f2c4', 2.3], pista: [[0.66, 0.92, 0.62], [1.06, 1.06, 0.96], [1.2, 1.14, 1]], pe: '#12200a',
         ciscos: ['#5a3c22', '#7a8f3a', '#c9a24a'], respingo: ['#3f2a16', '#6f8f3a'], cacos: { cone: ['#6b4a2c', '#4f7a2e', '#9a7a4a'] },
         mata: { arvores: 4, cheia: 0.8, cortina: 6.5, vao: 0.04, ate: 96 }, depois: ['jacaranda', 'pedra', 'vaca'] },
-      { nome: 'roca', dura: 15, sufixo: 'roca', chao: 'chao-roca.webp', perto: 'perto-roca.webp', curva: 1.2, longe: 0,
+      { nome: 'roca', dura: 15, sufixo: 'roca', poca: '#6b4722', marca: '#4a2c12', chao: 'chao-roca.webp', perto: 'perto-roca.webp', curva: 1.2, longe: 0,
         bruma: '#b4d596', neblina: [60, 124], luz: ['#eef6ff', '#8a9a52', 1.25], sol: ['#fff0c4', 3], pista: [[0.3, 0.9, 0.24], [1, 1, 1], [1.12, 1.1, 1.06]], pe: '#22300c',
         ciscos: ['#d8b072', '#8fbf3c', '#e6c65a'], respingo: ['#8a6434', '#c9a06a'], bichos: 3, casas: { falta: 0.1, pula: 4, fora: 6.5, largo: 3, tam: [0.95, 0.25], alto: [0.95, 0.2], desce: 0.15 },
         marcos: [{ peca: 'porteira', em: 3 }, { peca: 'catavento', em: 55, lado: 1, fora: 8 }, { peca: 'roda', em: 55, lado: 1, fora: 8, alto: 8, frente: 0.35, gira: 1.8 }], depois: ['jacaranda', 'pedra'] },
-      { nome: 'praia', sufixo: 'praia', chao: 'chao-praia.webp', perto: 'perto-praia.webp', curva: 1.2, semSombra: true, longe: 0, faixa: 1,
+      { nome: 'praia', sufixo: 'praia', som: 'asfalto', poca: '#5e1410', marca: '#3c0805', chao: 'chao-praia.webp', perto: 'perto-praia.webp', curva: 1.2, semSombra: true, longe: 0, faixa: 1,
         bruma: '#ecd6a6', neblina: [60, 122], luz: ['#eef8ff', '#d8b074', 1.3], sol: ['#fff0cc', 3], pista: [[1.06, 0.9, 0.5], [0.72, 0.1, 0.055], [0.8, 0.13, 0.075]], pe: '#4a2410',
         ciscos: ['#f4d993', '#e8c478', '#fff1c4'], respingo: ['#14b8c4', '#e8fbff'], bichos: 2, casas: { falta: 0.72, fora: 9.5, largo: 4, tam: [1, 0.1], alto: [1, 0.1], desce: 0.05 },
         cacos: { cubo: ['#f4d993', '#c89a5a', '#ff2440'], cone: ['#14b8c4', '#ffd23f', '#fff8ea'], tronco: ['#8c6236', '#c9a068', '#5ea32a'], galho: ['#ff4f86', '#ffd23f', '#14b8c4'] }, depois: ['jacaranda', 'pedra'] }
     ]
   }
 };
-/** Os cenários que esta página oferece para escolher. O que está em construção (escondido) só é oferecido com o nome dele no endereço (?bicicleta).
+/** Os cenários que esta página oferece para escolher. O que estiver em construção (escondido: true) só é oferecido com o nome dele no endereço (a bicicleta foi assim até a estreia, na 0.13.0).
     Todo aparelho sabe desenhar todos: a TV e quem entra no jogo de dois acompanham quem escolheu, com ou sem o endereço de teste. */
 export const oferecidos = () => Object.keys(TEMAS).filter((k) => !TEMAS[k].escondido || (typeof location !== 'undefined' && new RegExp('[?&]' + k + '\\b').test(location.search)));

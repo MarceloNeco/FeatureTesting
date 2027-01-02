@@ -4,7 +4,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { TEMAS } from '../temas.js'; import { abrir, cores, longe, ERROS, W, H } from './lugares-ajuda.js';
 const LISTA = TEMAS.bicicleta.lugares, NIVEL = 3;
 /** Põe a menina no lugar número k (pelo tempo, sem fronteira na tela), na distância x. */
-const noLugar = (p, k, x) => p.evaluate(([k, x]) => { T.poe(0, x); return T.poe(15 * k + 1, x); }, [k, x]);
+const noLugar = (p, k, x) => p.evaluate(([k, x]) => { Descida.curvar(0); T.poe(0, x); return T.poe(15 * k + 1, x); }, [k, x]);   // sem a curva do desenho: o lugar na tela é o da conta
 const ponto = (xT, yT, r = 0.006) => [(xT + 1) / 2 - r, (1 - yT) / 2 - r * W / H, (xT + 1) / 2 + r, (1 - yT) / 2 + r * W / H];
 
 test('CA-195: em cada lugar há poças na pista à frente, dentro dela, longe dos obstáculos, e elas aparecem na tela', async () => {
@@ -36,7 +36,7 @@ test('CA-196: a roda que passa na poça espirra e faz som; pulando por cima, nad
   await p.waitForFunction(() => OUVI.includes('lama'), null, { timeout: 15000 }).catch(() => assert.fail('a roda passou na poça com o jogo andando e não tocou lama')); await p.context().close();
 });
 test('CA-197: a roda de trás deixa a marca por onde passou, que some aos poucos e para no pulo', async () => {
-  const p = await abrir({ nivel: NIVEL }), r = await p.evaluate(() => { const d = T.para(), por = []; d.vel = 13; d.dist = 300; const anda = (n, noAr) => { for (let i = 0; i < n; i++) { d.dist += 0.25; d.x = 1.5 * Math.sin(d.dist / 5); d.noAr = noAr; d.y = noAr ? 0.6 : 0; por.push([d.dist, d.x]); Descida.pinta(0.018); } };
+  const p = await abrir({ nivel: NIVEL }), r = await p.evaluate(() => { Descida.curvar(0); const d = T.para(), por = []; d.vel = 13; d.dist = 300; const anda = (n, noAr) => { for (let i = 0; i < n; i++) { d.dist += 0.25; d.x = 1.5 * Math.sin(d.dist / 5); d.noAr = noAr; d.y = noAr ? 0.6 : 0; por.push([d.dist, d.x]); Descida.pinta(0.018); } };
     anda(60, false); const antes = Descida.enfeites().marca, a = d.dist; anda(12, true); const b = d.dist; anda(14, false); return { antes, por, depois: Descida.enfeites().marca, ar: [a, b], fim: d.dist }; });
   const xEm = (s) => { const i = r.por.findIndex((q) => q[0] >= s); if (i <= 0) return null; const [s0, x0] = r.por[i - 1], [s1, x1] = r.por[i]; return x0 + (x1 - x0) * (s - s0) / (s1 - s0); }, forte = (m) => m.filter((q) => q[2] > 0.03).sort((a, b) => a[1] - b[1]);
   assert.ok(Array.isArray(r.antes), 'a bicicleta tem marca de pneu'); const m = forte(r.antes); assert.ok(m.length >= 12, 'a marca tem ' + m.length + ' pontos'); assert.ok(m[m.length - 1][1] - m[0][1] >= 6, 'a marca tem ' + (m[m.length - 1][1] - m[0][1]).toFixed(1) + ' m');
@@ -44,7 +44,7 @@ test('CA-197: a roda de trás deixa a marca por onde passou, que some aos poucos
   for (const q of m) { let perto = 9; for (let f = 0; f <= 1.2; f += 0.05) { const x = xEm(q[1] + f); if (x !== null) perto = Math.min(perto, Math.abs(x - q[0])); } assert.ok(perto <= 0.08, `a marca a ${q[1].toFixed(1)} m está a ${perto.toFixed(2)} m de onde ela passou`); assert.ok(q[1] <= 315 + 0.2, 'a marca fica atrás dela'); }
   const d = forte(r.depois), noAr = d.filter((q) => q[1] > r.ar[0] + 0.5 && q[1] < r.ar[1] - 1.5), pouso = d.filter((q) => q[1] > r.ar[1] + 0.3); assert.deepEqual(noAr.map((q) => q[1].toFixed(1)), [], 'marca desenhada onde ela estava no ar'); assert.ok(pouso.length >= 4, 'a marca recomeça no pouso: ' + pouso.length);
   // na tela: um ponto forte da marca, com e sem ela
-  const alvo = d.filter((q) => q[2] > 0.3 && Math.abs(q[3]) < 0.8 && Math.abs(q[4]) < 0.8 && q[1] < r.fim - 1.6).pop(); assert.ok(alvo, 'um ponto da marca dentro da tela'); await p.evaluate(() => T.quadros(3)); const com = await cores(p, [ponto(alvo[3], alvo[4], 0.004)]);
+  const alvo = d.filter((q) => q[2] > 0.3 && Math.abs(q[3]) < 0.9 && Math.abs(q[4]) < 0.96 && q[1] < r.fim - 1.6).pop(); assert.ok(alvo, 'um ponto da marca dentro da tela'); await p.evaluate(() => T.quadros(3)); const com = await cores(p, [ponto(alvo[3], alvo[4], 0.004)]);
   await p.evaluate(async () => { Descida.J.d.semPocas = true; Descida.pinta(0); await T.quadros(3); }); const sem = await cores(p, [ponto(alvo[3], alvo[4], 0.004)]); assert.ok(longe(com[0], sem[0]) >= 8, `a marca não aparece na tela (${sem[0].map(Math.round)} e ${com[0].map(Math.round)})`); await p.context().close();
 });
 test('CA-198: o que cai do céu tem a cor do lugar e troca aos poucos', async () => {

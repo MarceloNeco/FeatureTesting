@@ -1,10 +1,12 @@
 """Faz os efeitos sonoros da Descida 3D em sons/. Só numpy e ffmpeg; nada gravado nem baixado.
-Rodar da pasta descida-3d: python3 estudio/sons.py"""
-import json, subprocess, wave, os
+Rodar da pasta descida-3d: python3 estudio/sons.py
+Com nomes de arquivo (python3 estudio/sons.py terra lama) grava só esses e o sons.json: os outros são calculados, para o sorteio andar igual, e ficam como estão."""
+import json, subprocess, sys, wave, os
 import numpy as np
 SR, TAU = 22050, 2 * np.pi
 R = np.random.default_rng(12)
 AQUI = os.path.join(os.path.dirname(__file__), '..', 'sons')
+SO = []                                                                     # os arquivos pedidos na linha de comando; vazio = todos
 tempo = lambda s: np.arange(int(s * SR)) / SR
 
 def ruido(n, forma):
@@ -42,6 +44,7 @@ def sala(y, quanto=0.18, dura=0.35):
     n = len(y); h = R.standard_normal(int(dura * SR)) * np.exp(-tempo(dura) / (dura / 5)); h[:200] = 0; h /= np.sqrt(np.sum(h ** 2)); m = n + len(h); w = np.fft.irfft(np.fft.rfft(y, m) * np.fft.rfft(h, m), m)[:n]; return y + quanto * w
 def nota(n): return 440 * 2 ** ((n - 69) / 12)
 def grava(nome, y, pico=0.8, laco=False, mp3=False):
+    if SO and nome not in SO: return nome + ('.mp3' if mp3 else '.wav')
     y = np.asarray(y, float); y = y - y.mean()
     if not laco: k = int(0.003 * SR); q = int(0.02 * SR); y[:k] *= np.linspace(0, 1, k); y[-q:] *= np.linspace(1, 0, q) ** 2
     y = y / np.max(np.abs(y)) * pico; c = os.path.join(AQUI, nome + '.wav')
@@ -83,6 +86,16 @@ def agua():
     y = junta(0.8, (0, pancada(0.2, 320, 110, 0.03), 0.8), (0, raspa(0.5, 500, 7000, 0.004, 0.09), 0.6), (0.03, raspa(0.6, 1500, 9000, 0.02, 0.14), 0.3))
     for _ in range(12): em = R.uniform(0.04, 0.45); q = tempo(0.09); y = y + junta(0.8, (em, np.sin(TAU * np.cumsum(R.uniform(500, 900) + 1400 * q / 0.09) / SR) * np.exp(-q / 0.025), R.uniform(0.08, 0.2)))   # pingos
     return sala(y, 0.12)
+def terra():
+    n = int(2.0 * SR); t = np.arange(n) / n; anda = 1 + 0.15 * np.sin(TAU * 2 * t + 2) + 0.08 * np.sin(TAU * 5 * t)   # pneu de bicicleta na estrada de terra: ronco grave e áspero, areia moída e pedrinhas que estalam
+    aspero = 0.8 + 0.3 * np.maximum(ruido(n, faixa(18, 70)), 0) ** 1.2; areia = np.maximum(ruido(n, faixa(40, 260)) - 0.5, 0) ** 1.4; pedra = np.zeros(n)
+    for _ in range(48): i = R.integers(n); k = R.integers(130, 600); pedra[(i + np.arange(k)) % n] += np.exp(-np.arange(k) / (k / 5)) * R.uniform(0.5, 1)
+    y = 0.9 * ruido(n, faixa(70, 320, 0.5)) * aspero * anda + 0.8 * ruido(n, faixa(380, 2100, 0.5)) * (0.25 + areia) * anda + 1.4 * ruido(n, faixa(1300, 4500, 0.2)) * pedra
+    return 5.4 * np.tanh(y / 5.4)                                           # teto macio: nenhum estalo sozinho manda no volume
+def lama():
+    y = junta(0.55, (0, pancada(0.3, 180, 70, 0.06) * np.minimum(tempo(0.3) / 0.008, 1), 0.8), (0.04, raspa(0.4, 220, 1800, 0.025, 0.07), 0.75), (0.07, varre(0.32, 1300, 420, 0.4) * morro(tempo(0.32), 0.03, 0.07), 0.5))   # baque mole e, logo depois, o barro espirrando
+    for _ in range(7): em = R.uniform(0.08, 0.3); q = tempo(0.08); y = y + junta(0.55, (em, np.sin(TAU * np.cumsum(R.uniform(170, 380) + 260 * q / 0.08) / SR) * np.exp(-q / 0.022) * np.minimum(q / 0.004, 1), R.uniform(0.1, 0.24)))   # bolhas grossas
+    return y
 def quebra(): return junta(0.42, (0, pancada(0.25, 210, 85, 0.05), 0.9), (0, raspa(0.3, 350, 3200, 0.003, 0.05), 0.5), (0.03, raspa(0.35, 1400, 7000, 0.01, 0.06), 0.2))
 def estrela(n): return sala(junta(0.7, (0, corda(nota(n), 0.7, 0.9, 0.992), 1), (0.045, corda(nota(n + 7), 0.6, 0.9, 0.99), 0.55), (0, np.sin(TAU * nota(n + 12) * tempo(0.4)) * np.exp(-tempo(0.4) / 0.09), 0.16)), 0.22)
 def toco(f): t = tempo(0.16); return (np.sin(TAU * f * t) + 0.5 * np.sin(TAU * f * 2.71 * t) * np.exp(-t / 0.01)) * np.exp(-t / 0.028) * np.minimum(t / 0.001, 1)
@@ -105,7 +118,7 @@ def revoada():
     return y / np.max(np.abs(y)) * 0.55 + 0.4 * pio(1.3, [(0.05, 0.07, 3600, 4300, 1), (0.16, 0.06, 4200, 3500, 0.8), (0.3, 0.07, 3700, 4500, 0.7), (0.5, 0.06, 4300, 3600, 0.5)])
 
 if __name__ == '__main__':
-    S = {}
+    S = {}; SO += sys.argv[1:]
     def som(id, *arquivos, volume=1, laco=False): S[id] = {'arquivos': list(arquivos), 'volume': volume, **({'laco': True} if laco else {})}
     som('grama', grava('grama', grama(), 0.6, laco=True), volume=0.6, laco=True); som('vento', grava('vento', vento(), 0.6, laco=True), volume=0.4, laco=True)
     som('pulo', grava('pulo', pulo()), volume=0.6); som('rampa', grava('rampa', rampa()), volume=0.75); som('pouso', grava('pouso', pouso()), volume=0.85); som('palha', grava('palha', palha()), volume=0.95); som('madeira', grava('madeira', madeira()), volume=0.95)
@@ -117,4 +130,7 @@ if __name__ == '__main__':
     som('joga', grava('joga', joga(), mp3=True), volume=0.7); som('quebra', grava('quebra', quebra(), mp3=True), volume=1)
     som('revoada', grava('revoada', revoada(), mp3=True), volume=0.5)
     som('asfalto', grava('asfalto', asfalto(), 0.6, laco=True), volume=0.5, laco=True); som('agua', grava('agua', agua(), mp3=True), volume=0.9)
+    som('terra', grava('terra', terra(), 0.6, laco=True), volume=0.5, laco=True); som('lama', grava('lama', lama(), 0.7, mp3=True), volume=0.9)
+    falta = set(SO) - {a[:-4] for s in S.values() for a in s['arquivos']}
+    if falta: sys.exit('Não existe: ' + ', '.join(sorted(falta)))
     json.dump({'sons': S}, open(os.path.join(AQUI, 'sons.json'), 'w'), indent=1)

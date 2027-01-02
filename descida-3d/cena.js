@@ -10,6 +10,7 @@ import { TEMAS } from './temas.js';
 import { poseDeEsqui, marcas, teleferico, foraDoCabo } from './esqui.js';
 import { outraRoupa } from './roupa.js';
 import { poseDeBicicleta, medirBicicleta } from './bicicleta.js';
+import { chaoMolhado } from './trilha.js';
 import { poseDeSkate } from './skate.js';
 import { fazerRua } from './rua.js';
 const VISAO = 110, LADEIRA = 13 * Math.PI / 180, NITIDEZ = [2, 1.5, 1, 0.75, 0.5], TAU = Math.PI * 2;
@@ -171,7 +172,7 @@ export async function criarMundo(tela, qual = 'sitio') {
   const pes = varios(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), 160, { sombra: false, recebe: false, material: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(mancha), color: tema.pe, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }) });
   const setas = varios(new THREE.ConeGeometry(0.2, 0.36, 4).rotateX(Math.PI), 1, { sombra: false, recebe: false, material: new THREE.MeshBasicMaterial({ color: '#ff4fa3', fog: false }) });   // mostra onde o outro está
   const TODOS = [setas, cupins, fenos, troncos, galhos, rampas, estrelas, cercas, mangas, jacas, moitas, pedras, vacas, pes];
-  const vida = fazerVida({ THREE, scene, ladeira, altura, sorteio, cai: tema.cai, sitio: !tema.esqui, comPipas: !tema.esqui && !tema.bici, pouso: tema.rua ? 0.17 : tema.bici ? 0.5 : 0.98 }), rastro = tema.esqui && marcas({ THREE, ladeira }), lift = tema.esqui && teleferico({ THREE, ladeira, varios, poe, G, altura }), rua = tema.rua && fazerRua({ THREE, ladeira, varios, poe, G, altura, sorteio }); if (lift) TODOS.push(...lift.lista); if (rua) TODOS.push(...rua.lista);
+  const vida = fazerVida({ THREE, scene, ladeira, altura, sorteio, cai: tema.cai, sitio: !tema.esqui, comPipas: !tema.esqui && !tema.bici, pouso: tema.rua ? 0.17 : tema.bici ? 0.5 : 0.98 }), rastro = tema.esqui && marcas({ THREE, ladeira }), molhado = tema.bici ? chaoMolhado({ THREE, ladeira, sorteio }) : null, lift = tema.esqui && teleferico({ THREE, ladeira, varios, poe, G, altura }), rua = tema.rua && fazerRua({ THREE, ladeira, varios, poe, G, altura, sorteio }); if (lift) TODOS.push(...lift.lista); if (rua) TODOS.push(...rua.lista);
   const paredoes = tema.bici && G.casa ? varios(G.casa, 16, { sombra: false }) : null; if (paredoes) TODOS.push(paredoes);   // a chapada: paredões de arenito dos dois lados, com vãos para o vale aparecer (FICHA-CAMADA-11.md, RN-124)
 
   // ---------- os lugares da descida (só o cenário que tem; FICHA-CAMADA-11.md, RN-125 a RN-127) ----------
@@ -181,6 +182,7 @@ export async function criarMundo(tela, qual = 'sitio') {
   const LUG = !tema.lugares ? null : tema.lugares.map((l, k) => {
     const o = Object.assign({ depois: [], longe: 1 }, tema, l, { cacos: Object.assign({}, tema.cacos, l.cacos) }), [chaoDele, pertoDele] = baixado[baixado.length - 1][k], cor = (c) => new THREE.Color(c); if (!l.neblina) o.neblina = [tema.neblina, VISAO + 12];
     o.chaoT = chaoDele || grama; o.chaoT.wrapS = o.chaoT.wrapT = THREE.RepeatWrapping; o.chaoT.anisotropy = grama.anisotropy; o.pertoT = pertoDele || mata; o.pertoT.wrapS = THREE.RepeatWrapping; o.pertoT.repeat.x = -1; o.pertoT.offset.x = 1; renderer.initTexture(o.chaoT); renderer.initTexture(o.pertoT);   // as imagens já vão para a placa de vídeo: a troca não engasga
+    o.molha = [cor(o.poca), cor(o.marca)]; o.caiC = cor(l.cai || tema.cai.cor);   // as cores da poça, da marca do pneu e do que cai do céu
     o.cores = new THREE.Matrix3().fromArray([].concat(...o.pista)); o.ar = { bruma: cor(o.bruma), ceu: cor(o.luz[0]), solo: cor(o.luz[1]), sol: cor(o.sol[0]), pe: cor(o.pe) };
     for (const peca in PECAS) { const base = PECAS[peca], g = l.sufixo && G[peca + '@' + l.sufixo]; if (!base) continue; if (!k) { base.userData.peca = peca; base.userData.desenho = ''; base.userData.dono = new Uint8Array(base.instanceMatrix.count); DA_BEIRA.push(base); } if (!g) continue;
       const m = varios(g, Math.max(base.instanceMatrix.count, l.mata || l.bichos ? CHEIA[peca] || 0 : 0), { sombra: base.castShadow && !l.semSombra, recebe: base.receiveShadow }); Object.assign(m.userData, { peca, desenho: l.sufixo, dono: new Uint8Array(m.instanceMatrix.count) }); (base.userData.outras = base.userData.outras || [])[k] = m; TODOS.push(m); DA_BEIRA.push(m); }
@@ -206,7 +208,7 @@ export async function criarMundo(tela, qual = 'sitio') {
     if (par !== passadas * 2 + tem) { par = passadas * 2 + tem; chao.material.map = A.chaoT; uChao2.value = B.chaoT; uCorA.value.copy(A.cores); uCorB.value.copy(B.cores); uFaixa.value.set(A.faixa || 0, B.faixa || 0); perto.material.map = A.pertoT; uOutro.value = B.pertoT; }
     uTroca.value.x = tem ? -falta - d.dist % P : -1e3; uMistura.value = m; fator = entre(A.curva, B.curva);
     scene.fog.color.copy(A.ar.bruma).lerp(B.ar.bruma, m); scene.fog.near = entre(A.neblina[0], B.neblina[0]); scene.fog.far = entre(A.neblina[1], B.neblina[1]) * (c.leve ? 0.6 : 1);
-    doCeu.color.copy(A.ar.ceu).lerp(B.ar.ceu, m); doCeu.groundColor.copy(A.ar.solo).lerp(B.ar.solo, m); doCeu.intensity = entre(A.luz[2], B.luz[2]); sol.color.copy(A.ar.sol).lerp(B.ar.sol, m); sol.intensity = entre(A.sol[1], B.sol[1]); pes.material.color.copy(A.ar.pe).lerp(B.ar.pe, m);
+    doCeu.color.copy(A.ar.ceu).lerp(B.ar.ceu, m); doCeu.groundColor.copy(A.ar.solo).lerp(B.ar.solo, m); doCeu.intensity = entre(A.luz[2], B.luz[2]); sol.color.copy(A.ar.sol).lerp(B.ar.sol, m); sol.intensity = entre(A.sol[1], B.sol[1]); pes.material.color.copy(A.ar.pe).lerp(B.ar.pe, m); vida.cai(tinta.copy(A.caiC).lerp(B.caiC, m));
     longe.material.opacity = entre(A.longe, B.longe); longe.visible = longe.material.opacity > 0.004;
   }
 
@@ -383,7 +385,7 @@ export async function criarMundo(tela, qual = 'sitio') {
       if (f.tipo === 'rampa') { poe(doLugar(rampas, f.z), f.passagem, 0, z); }
       f.itens.forEach((o, k) => { if (o.quebrado) return; atras = Math.max(atras, z); if (o.tipo === 'cone') { poe(doLugar(cupins, f.z), o.x, 0, z, sorteio(i, k) * TAU); poe(pes, o.x, 0.05, z, 0, 1.7); } else { poe(doLugar(fenos, f.z), o.x, 0, z, sorteio(i, k) < 0.5 ? 0 : Math.PI); poe(pes, o.x, 0.05, z, 0, 2.3, 1, 2.1); } });
     }
-    aqui = 0; if (lift) lift.atualizar(d, aj.largura, tempo); if (rastro) rastro(d); if (rua) rua.atualizar(d, aj.largura, tempo, ralo);
+    aqui = 0; if (lift) lift.atualizar(d, aj.largura, tempo); if (rastro) rastro(d); if (molhado) molhado.atualizar(d, aj, { some: ralo || !!d.semPocas, corDe: (s) => LUG[lugarDe(s)].molha, aoEspirrar: (x, z) => { for (let i = 0; i < 16; i++) sopra(x, 0.08, z, 0, ondeEla.respingo[i % 4 ? 0 : 1]); } }); if (rua) rua.atualizar(d, aj.largura, tempo, ralo);
     desenharOutro(d, aj, dt); arremessos(d, dt); for (const m of TODOS) m.instanceMatrix.needsUpdate = true;
     if (filme) filme.velocidade(Math.min(1, d.vel / 22) * (d.noAr ? 1.25 : 1));
     // a menina
@@ -403,13 +405,15 @@ export async function criarMundo(tela, qual = 'sitio') {
   const p = new THREE.Vector3(), inv = new THREE.Matrix4();
   /** Para os testes: os lugares. agora: onde ela está; fronteiras: as marcadas no chão (em = metros desde o começo); mistura: 0 = o ar é todo do primeiro lugar, 1 = todo do segundo...;
       curva: quanto a curva do desenho é maior que a da pista; faixa: os metros em que os dois chãos se misturam; ar: a névoa e as luzes de agora. No cenário sem lugares, null. */
+  const naTela = (x, y, z) => { p.set(x, y, z).applyMatrix4(ladeira.matrixWorld).project(camera); return [p.x, p.y]; };
   const lugar = () => (!LUG ? null : { agora: ondeEla.nome, lista: LUG.map((l) => l.nome), fronteiras: em.map((x, k) => ({ de: LUG[k].nome, para: LUG[k + 1].nome, em: x })).filter((f) => f.em > JA / 2), mistura: passadas + mistura, curva: fator, faixa: FAIXA,
     ar: { bruma: scene.fog.color.toArray(), neblina: [scene.fog.near, scene.fog.far], luz: [...doCeu.color.toArray(), ...doCeu.groundColor.toArray(), doCeu.intensity], sol: [...sol.color.toArray(), sol.intensity] } });
   /** Para os testes: cada coisa da beira e cada obstáculo na tela: [peça, lugar em que foi posta, metros desde o começo, lado (x), desenho ('' = o do cenário), x e y na tela (-1 a 1, sem contar a curva)]. */
   const beira = () => { if (!LUG) return null; const l = []; for (const m of DA_BEIRA) for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); const e = M.elements; p.set(e[12], e[13], e[14]).applyMatrix4(ladeira.matrixWorld).project(camera); l.push([m.userData.peca, LUG[m.userData.dono[i]].nome, ultima - e[14], e[12], m.userData.desenho, p.x, p.y]); } return l; };
   return {
+    chao: () => (LUG && ondeEla.som) || tema.chao, espirros: () => (molhado ? molhado.espirros() : 0),   // o som do pneu no chão de onde ela está; quantas vezes a roda passou numa poça
     atualizar, camadas, curva: () => uCurva.value / CURVA, curvar: (f) => { forcada = f; }, semCurva, revoada: (k, em) => vida.revoada(k, em, largura), nitidez, get nivel() { return nivel; }, aCadaQuadro: c.aCadaQuadro, desenhos: () => renderer.info.render.calls, triangulos: () => renderer.info.render.triangles,
-    lugar, enfeites: () => ({ roda: (() => { const a = MARCOS.find((a) => a.gira); if (!a || !a.m.count) return null; a.m.getMatrixAt(0, M); return Math.atan2(M.elements[1], M.elements[0]); })(), pipas: vida.pipas(), rua: rua ? rua.conta() : null, poeira: soprou, paredoes: paredoes ? [-1, 1].map((l) => { let n = 0; for (const m of [paredoes].concat(paredoes.userData.outras || []).filter(Boolean)) for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); if (M.elements[12] * l > 0) n++; } return n; }) : null, lugar: lugar(), beira: beira(), sombra: sol.castShadow, grama: capim.instanceCount, filme: !!filme && filme.ligado, relevo: !!menina.material.normalMap, arvores: [...mangas.count ? [mangas] : [], ...jacas.count ? [jacas] : []].flatMap((m) => Array.from({ length: m.count }, (_, i) => { m.getMatrixAt(i, M); return [M.elements[12], M.elements[14]]; })) }),
+    lugar, enfeites: () => ({ pocas: molhado ? molhado.pocas().map((q) => q.concat(naTela(q[0], 0.016, ultima - q[1]))) : [], marca: molhado ? molhado.marca().map((q) => q.concat(naTela(q[0], 0.013, ultima - q[1]))) : null, espirros: molhado ? molhado.espirros() : 0, cai: vida.caiCor(), roda: (() => { const a = MARCOS.find((a) => a.gira); if (!a || !a.m.count) return null; a.m.getMatrixAt(0, M); return Math.atan2(M.elements[1], M.elements[0]); })(), pipas: vida.pipas(), rua: rua ? rua.conta() : null, poeira: soprou, paredoes: paredoes ? [-1, 1].map((l) => { let n = 0; for (const m of [paredoes].concat(paredoes.userData.outras || []).filter(Boolean)) for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); if (M.elements[12] * l > 0) n++; } return n; }) : null, lugar: lugar(), beira: beira(), sombra: sol.castShadow, grama: capim.instanceCount, filme: !!filme && filme.ligado, relevo: !!menina.material.normalMap, arvores: [...mangas.count ? [mangas] : [], ...jacas.count ? [jacas] : []].flatMap((m) => Array.from({ length: m.count }, (_, i) => { m.getMatrixAt(i, M); return [M.elements[12], M.elements[14]]; })) }),
     naTela() {
       const x = (v) => p.set(v, 0.8, 0).applyMatrix4(ladeira.matrixWorld).project(camera).x, topo = O.cabeca.localToWorld(p.set(0, tema.esqui ? 0.405 : 0.445, 0)).clone(); ladeira.worldToLocal(topo);
       const r = { boneco: x(boneco.position.x), meio: x(0), esquerda: 9, direita: -9, baixo: 9, cima: -9, atras, vao: VAO, ceu: p.set(Math.sin(0) * 100, camera.position.y + 100 * Math.tan(8 * GRAU), camera.position.z - 100).project(camera).y, cabeca: topo.y - boneco.position.y };

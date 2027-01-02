@@ -23,7 +23,7 @@ async function abre(C, quem, busca, viewport = { width: 360, height: 740 }) { co
 
 test('revisão: a TV aberta sem o endereço de teste acompanha o celular que escolheu a bicicleta, e continua ouvindo', async () => {
   const C = correio(), t = await abre(C, 'tv', '?tv=sim&nivel=4', { width: 960, height: 540 }); await t.waitForFunction(() => /^[A-Z]{4}$/.test(document.getElementById('salaCodigo').textContent)); const codigo = await t.textContent('#salaCodigo');
-  assert.deepEqual(await t.$$eval('#cenariosTV button', (l) => l.map((b) => b.dataset.cenario)), ['sitio', 'neve', 'skate'], 'a TV sem o endereço não oferece a bicicleta');
+  assert.deepEqual(await t.$$eval('#cenariosTV button', (l) => l.map((b) => b.dataset.cenario)), ['sitio', 'neve', 'skate', 'bicicleta'], 'desde a estreia (RN-130) a TV oferece a bicicleta sem o endereço de teste');
   const c = await abre(C, 'cel', '?bicicleta&nivel=4'); await c.click('#btTV'); await c.fill('#tvLetras', codigo.toLowerCase()); await c.click('#btLigarTV');
   await c.waitForFunction(() => Descida.L.leitorAtual() && document.getElementById('posicao').classList.contains('on')); await c.waitForTimeout(300); await c.evaluate(PESSOA); await c.waitForSelector('#controle.on');
   await t.waitForFunction(() => /levante um braço|Te vi/i.test(document.getElementById('salaTexto').textContent)); await c.click('#controle [data-cenario=bicicleta]');
@@ -42,9 +42,9 @@ test('revisão: no jogo de dois, quem entra joga no cenário de quem convidou, t
     await a.context().close(); await c.context().close();
   }
 });
-test('revisão: sem o endereço de teste, quem convida para a dupla e a TV sozinha não têm a bicicleta para escolher', async () => {
+test('revisão, mudada na estreia (RN-130): sem o endereço de teste, quem guardou a bicicleta abre nela e tem a bicicleta para escolher', async () => {
   const p = await abre(null, 'só', '?nivel=4'); await p.evaluate(() => localStorage.setItem('descida3d-cenario', '"bicicleta"')); await p.reload();
-  assert.equal(await p.evaluate(() => document.body.dataset.cenario), 'sitio'); assert.equal(await p.$('[data-cenario=bicicleta]'), null); await p.context().close();
+  assert.equal(await p.evaluate(() => document.body.dataset.cenario), 'bicicleta'); assert.equal((await p.$$('button[data-cenario=bicicleta]')).length, 2); await p.context().close();
 });
 test('revisão: quando uma música termina sozinha, ou a pessoa pede outra, a própria de outro cenário não entra', async () => {
   const p = await abre(null, 'música', '?bicicleta&nivel=4'); await p.addInitScript(() => { const A = window.Audio; window.TOCADORES = []; window.Audio = function (...a) { const x = new A(...a); window.TOCADORES.push(x); return x; }; window.Audio.prototype = A.prototype; }); await p.reload();
