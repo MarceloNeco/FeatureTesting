@@ -60,6 +60,13 @@ test('CA-4: se a ligação direta não abre, quem manda oferece tentar com a per
   assert.equal(await de.evaluate(() => window.__pediu), 1); assert.equal((await tv.evaluate(() => window.CamTVVideo)).rodadas.every((x) => !x.abriu), true);
 }));
 
+test('CA-7: sem o código no endereço, quem manda digita as 4 letras e o botão Entrar liga com a TV', { timeout: 30000 }, () => aberto(async (nova) => {
+  const de = await nova('/camtv-tv/mandar.html?rapido=1'); assert.match(await de.innerText('#estado'), /Esperando o código/);
+  await de.fill('#codigoDigitado', 'ab'); await de.click('#btEntrar'); assert.match(await de.innerText('#estado'), /4 letras/);
+  await de.fill('#codigoDigitado', 'test'); await de.click('#btEntrar'); assert.match(await de.innerText('#estado'), /Ligando com a TV TEST/);
+  const tv = await nova('/camtv-tv/video.html'); await tv.waitForFunction(() => window.CamTVVideo.rodadas.length >= 1, null, { timeout: 20000 });
+}, { width: 390, height: 844 }));
+
 test('CA-5: o lado da TV não usa o que o navegador de 2019 não entende', async () => {
   for (const f of ['index.html', 'engasga.html', 'engasga.js', 'video.html', 'video.js']) { const t = await readFile(new URL('camtv-tv/' + f, RAIZ), 'utf8');
     assert.ok(!/\?\.[A-Za-z_$(\[]/.test(t), f + ': usa ?.'); assert.ok(!/\?\?/.test(t), f + ': usa ??'); assert.ok(!/:has\(|aspect-ratio|\bgap\s*:/.test(t), f + ': CSS novo demais'); }

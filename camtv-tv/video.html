@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>CamTV · vídeo ao vivo na TV</title>
+<style>
+  html, body { margin: 0; min-height: 100%; background: #0d1020; color: #f2f3f8; font-family: Arial, Helvetica, sans-serif; }
+  h1 { font-size: 3vw; margin: 0 0 1.2vw 0; } p { font-size: 1.8vw; margin: 0.6vw 0; color: #c7cbe6; }
+  .caixa { padding: 3vw 4vw; }
+  table { border-collapse: collapse; margin-top: 1vw; } th, td { font-size: 1.5vw; padding: 0.4vw 0.9vw; border-bottom: 1px solid #2a3060; text-align: right; } th { color: #8f94b8; font-weight: normal; }
+  td:first-child, th:first-child { text-align: left; }
+  .ok { color: #7be495; } .ruim { color: #ff8b8b; } .esp { color: #ffd166; }
+  #lado { position: absolute; right: 3vw; top: 3vw; width: 30vw; text-align: center; }
+  #qr { background: #fff; padding: 0.8vw; border-radius: 0.8vw; width: 15vw; height: 15vw; }
+  #codigo { font-size: 6vw; letter-spacing: 0.6vw; font-weight: bold; }
+  #end { font-size: 1.4vw; word-break: break-all; color: #c7cbe6; }
+  #video { width: 30vw; height: 16.9vw; background: #000; margin-top: 1vw; }
+  #esq { width: 58vw; }
+</style>
+</head>
+<body>
+<div class="caixa"><div id="esq">
+  <h1>2 · Vídeo ao vivo</h1>
+  <p>No celular ou no computador, na mesma rede da TV: aponte a câmera para o quadrado, ou abra o endereço ao lado e digite o código. O resto roda sozinho, em uns 40 segundos.</p>
+  <p id="estado" class="esp">Esperando o outro aparelho…</p>
+  <table id="tabela"></table>
+  <p id="fim"></p>
+</div></div>
+<div id="lado">
+  <canvas id="qr" width="330" height="330"></canvas>
+  <div id="end"></div>
+  <div id="codigo">····</div>
+  <video id="video" muted autoplay playsinline></video>
+</div>
+<script src="../camtv-fase0/libs/qrcode.js"></script>
+<script src="../camtv-fase0/canal.js"></script>
+<script src="video.js"></script>
+</body>
+</html>
