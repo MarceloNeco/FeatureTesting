@@ -6,7 +6,10 @@
   'use strict';
   var C = window.CamTVCanal, $ = function (id) { return document.getElementById(id); };
   var AJUDA = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
-  var codigo = /^#[A-Z]{4}$/.test(location.hash) ? location.hash.slice(1) : C.codigoNovo(), base = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+  var guardado = null; try { guardado = sessionStorage.getItem('camtv-tv-codigo'); } catch (e) { /* sem memória: sorteia */ }
+  // o mesmo código enquanto a TV não fechar o navegador: quem já entrou pelo celular não fica em outra sala se a página abrir de novo
+  var codigo = /^#[A-Z]{4}$/.test(location.hash) ? location.hash.slice(1) : /^[A-Z]{4}$/.test(guardado || '') ? guardado : C.codigoNovo(), base = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+  try { sessionStorage.setItem('camtv-tv-codigo', codigo); } catch (e) { /* segue sem guardar */ }
   var R = { rodadas: [], acabou: false }, canal = null, pc = null, t = null, video = $('video'), tabela = $('tabela');
   window.CamTVVideo = R;
   $('codigo').textContent = codigo; $('end').textContent = (base + 'mandar.html').replace(/^https?:\/\//, '');

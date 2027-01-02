@@ -36,6 +36,7 @@ têm só números. O recorde do dia fica só neste aparelho e não tem nome.
 - Uma medição num celular Android (28/Dez/2026): inclinação boa; pulo e agachamento ainda sem confirmação.
 - Só português (página de teste).
 - Uma pessoa por vez. Quem passa atrás pode confundir.
+- Versão 0.2.2 (02/Jan/2027): na TV o jogo desenha em imagem menor (até 1280 x 720), porque a TV LG medida faz 40 quadros por segundo em 1920 x 1080 e 60 em 1280 x 720. No celular nada muda. Conferido em navegador de teste fingindo ser a TV; ainda não visto na TV.
 - Versão 0.2.1 (01/Jan/2027): o braço para cima conta uma vez por subida, mesmo quando o leitor perde o punho por um instante, e não dispara com a pessoa inclinando de braços abertos. Conferido com corpo inventado; ainda não medido num celular.
 - Versão 0.2.0 (28/Dez/2026): gesto novo "braço para cima" (no jogo, quebra a pedra à frente; na medição, 5 vezes); altura do quadril medida em pixels (a régua mudando criava subida ou descida falsa); alvos com 5 s; pulo, agachamento e braço terminam assim que a contagem fecha.
 - Versão 0.1.4 (28/Dez/2026): limite do agachamento de 0,35 para 0,28 (quarta medição: 1 de 3, com descida máxima de 0,39).
