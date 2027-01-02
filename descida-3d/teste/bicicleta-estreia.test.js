@@ -26,6 +26,14 @@ test('CA-191: os quatro botões cabem em duas linhas de dois, inteiros, do celul
     assert.deepEqual(await p.evaluate(() => { const g = (id) => getComputedStyle(document.getElementById(id)); return [g('cenariosTV').flexWrap, g('cenariosTV').display]; }), await p.evaluate(() => { const g = (id) => getComputedStyle(document.getElementById(id)); return [g('cenarios').flexWrap, g('cenarios').display]; }), 'os dois grupos têm o mesmo arranjo'); await p.context().close();
   }
 });
+test('CA-202: na tela do controle da TV os quatro botões também cabem, em duas linhas de dois', async () => {
+  for (const v of [{ width: 320, height: 568 }, { width: 740, height: 360 }]) {
+    const p = await abrir({ viewport: v }), nome = 'controle em ' + v.width + ' x ' + v.height; await p.evaluate(() => { for (const t of document.querySelectorAll('.tela')) t.classList.toggle('on', t.id === 'controle'); });
+    const q = await p.evaluate(() => [...document.querySelectorAll('#cenariosTV button')].map((b) => { b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(b); return { x: r.left, y: r.top + document.getElementById('controle').scrollTop, w: r.width, h: r.height, linhas: new Set([...t.getClientRects()].map((x) => Math.round(x.top / 6))).size, cortado: b.scrollWidth > b.clientWidth + 1 }; }));
+    assert.equal(q.length, 4, nome); for (const b of q) { assert.ok(b.w > 60 && b.x >= 0 && b.x + b.w <= v.width, `${nome}: botão fora da tela (${b.x.toFixed(0)} a ${(b.x + b.w).toFixed(0)})`); assert.ok(b.h >= 40, `${nome}: botão com ${b.h.toFixed(0)} pontos de altura`); assert.equal(b.linhas, 1, nome + ': o nome quebrou em duas linhas'); assert.ok(!b.cortado, nome + ': nome cortado'); }
+    assert.ok(Math.abs(q[0].y - q[1].y) < 2 && Math.abs(q[2].y - q[3].y) < 2 && q[2].y >= q[0].y + q[0].h && q[1].x >= q[0].x + q[0].w && q[3].x >= q[2].x + q[2].w, nome + ': duas linhas de dois: ' + JSON.stringify(q.map((b) => [Math.round(b.x), Math.round(b.y)]))); await p.context().close();
+  }
+});
 test('CA-193: os sons novos existem, o laço emenda, a pasta cabe e os sons de sempre são os mesmos', () => {
   const l = JSON.parse(readFileSync(new URL('sons.json', SONS))).sons; assert.ok(l.terra && l.terra.laco === true && l.lama && !l.lama.laco, 'terra é laço e lama não');
   for (const id of ['terra', 'lama']) for (const a of l[id].arquivos) assert.ok(statSync(new URL(a, SONS)).size > 4000, a);

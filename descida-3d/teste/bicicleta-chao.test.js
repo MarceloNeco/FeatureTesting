@@ -57,4 +57,24 @@ test('CA-199: poças e marca são um desenho só, e no aparelho mais lento não 
   const p = await abrir({ nivel: NIVEL }), conta = (sem) => p.evaluate(async (sem) => { Descida.J.d.semPocas = sem; T.poe(3, 300); await T.quadros(3); return Descida.desenhos(); }, sem), com = await conta(false), sem = await conta(true); assert.equal(com - sem, 1, `com poças e marca ${com} desenhos, sem elas ${sem}`);
   const e = await p.evaluate(async () => { Descida.J.d.semPocas = false; Descida.nitidez(4); const e = T.poe(3, 300); await T.quadros(3); return [e.pocas.length, (e.marca || []).filter((q) => q[2] > 0).length, Descida.desenhos()]; }); assert.deepEqual(e.slice(0, 2), [0, 0], 'no último nível não há poça nem marca'); assert.equal(e[2] <= sem, true, 'no último nível não há desenho a mais: ' + e[2]); await p.context().close();
 });
+test('CA-200: nos ajustes de fábrica e nos extremos, nenhuma poça fica colada em outra, numa fileira ou numa rampa, e todas cabem na pista', async () => {
+  const R = await import('../regras.js'), { pocaDe } = await import('../trilha.js'); let vistas = 0, rampas = 0;
+  for (const aj of [R.PADRAO, { ...R.PADRAO, espaco: 14 }, { ...R.PADRAO, espaco: 40 }, { ...R.PADRAO, largura: 6 }, { ...R.PADRAO, largura: 16 }]) for (const semente of [1, 7, 321, 4242]) {
+    const d = R.criarDescida(aj, semente, true), l = []; for (let j = 0; j < 100; j++) { const p = pocaDe(j, d, aj); if (p) l.push(p); } assert.ok(l.length >= 40, 'poucas poças: ' + l.length); vistas += l.length;
+    const filas = []; for (let i = 0; ; i++) { const f = R.fileira(d, aj, i); if (f.z > 1200) break; filas.push(f); }
+    for (let k = 1; k < l.length; k++) assert.ok(l[k].s - l[k - 1].s >= 4, `poças a ${(l[k].s - l[k - 1].s).toFixed(1)} m uma da outra (aos ${l[k].s.toFixed(0)} m, espaço ${aj.espaco}, largura ${aj.largura}, semente ${semente})`);
+    for (const p of l) { const alcance = p.r * 1.25; assert.ok(Math.abs(p.x) + p.r <= aj.largura / 2, 'poça fora da pista'); assert.ok(p.r >= 0.25 && p.r <= 0.8);
+      for (const f of filas) { const de = f.z - (f.tipo === 'rampa' ? 3 : 0); if (f.tipo === 'rampa') rampas++; assert.ok(p.s + alcance <= de - 2.5 || p.s - alcance >= f.z + 2.5, `poça aos ${p.s.toFixed(1)} m (alcance ${alcance.toFixed(2)}) encosta na fileira de ${f.tipo} que vai de ${de.toFixed(1)} a ${f.z.toFixed(1)} m (espaço ${aj.espaco}, semente ${semente})`); } }
+  }
+  assert.ok(vistas > 1000 && rampas > 100, 'a medida viu poças e rampas: ' + vistas + ' e ' + rampas);
+});
+test('CA-201: a marca tem o mesmo comprimento no aparelho lento e no rápido', async () => {
+  const p = await abrir({ nivel: NIVEL });
+  for (const [quadros, passo] of [[10, 1.4], [60, 0.233]]) {
+    const r = await p.evaluate(([passo]) => { Descida.curvar(0); const d = T.para(); d.vel = 14; d.dist = 300; Descida.pinta(0); for (let s = 0; s < 60; s += passo) { d.dist += passo; d.x = 1.2 * Math.sin(d.dist / 6); Descida.pinta(passo / 14); } return { marca: Descida.enfeites().marca, fim: d.dist }; }, [passo]);
+    const m = r.marca.filter((q) => q[2] > 0.03).sort((a, b) => a[1] - b[1]), comprida = m[m.length - 1][1] - m[0][1], la = m.filter((q) => q[1] <= r.fim - 6).pop(); assert.ok(comprida >= 6 && comprida <= 10, `a ${quadros} quadros por segundo a marca tem ${comprida.toFixed(1)} m`);
+    assert.ok(la && la[2] < 0.5, `a ${quadros} quadros por segundo, a 6 m atrás dela a marca ainda tem ${la ? la[2].toFixed(2) : 'nada'} da força`);
+  }
+  await p.context().close();
+});
 test('nenhum erro de página nas poças e na marca', () => assert.deepEqual(ERROS, []));
