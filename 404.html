@@ -6,6 +6,9 @@
    Endereço antigo de dentro de um jogo (ex.: /FeatureTesting/peluqueria/marcar.html) vai para o mesmo lugar no kids. */
 (function () {
   var m = location.pathname.match(/^\/FeatureTesting\/(baguncolandia|peluqueria|vruuum|purpurina|rabiscolandia|tv-lg[a-z-]*)(\/.*)?$/);
+  // O Slide mudou em 02/Jan/2027, e de nome também: descida-3d/ virou slide/
+  var z = location.pathname.match(/^\/FeatureTesting\/descida-3d(\/.*)?$/);
+  if (z) location.replace('/kids/slide' + (z[1] || '/') + location.search + location.hash);
   if (m) location.replace('/kids/' + m[1] + (m[2] || '/') + location.search + location.hash);
 })();
 </script></head>
