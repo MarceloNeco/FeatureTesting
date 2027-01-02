@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>CamTV · testes na TV</title>
+<style>
+  html, body { margin: 0; min-height: 100%; background: #0d1020; color: #f2f3f8; font-family: Arial, Helvetica, sans-serif; }
+  h1 { font-size: 3vw; margin: 0 0 1.2vw 0; } p { font-size: 1.8vw; margin: 0.6vw 0; color: #c7cbe6; }
+  .caixa { padding: 3vw 4vw; }
+  table { border-collapse: collapse; margin-top: 1vw; } th, td { font-size: 1.9vw; padding: 0.5vw 1.4vw; border-bottom: 1px solid #2a3060; text-align: right; } th { color: #8f94b8; font-weight: normal; }
+  td:first-child, th:first-child { text-align: left; }
+  .ok { color: #7be495; } .ruim { color: #ff8b8b; } .esp { color: #ffd166; }
+  a { color: #9db4ff; }
+  .bt { display: block; font-size: 3.2vw; margin: 1.6vw 0; padding: 2vw 2.4vw; background: #1a1f3a; color: #f2f3f8; border: 0.4vw solid #1a1f3a; border-radius: 1vw; text-decoration: none; }
+  .bt:focus { border-color: #ffd166; background: #262d57; outline: none; }
+  .bt { margin-bottom: 0.4vw; } .dica { margin: 0 0 1.6vw 2.8vw; }
+</style>
+</head>
+<body>
+<div class="caixa">
+  <h1>Testes na TV · CamTV</h1>
+  <p>Use as setas do controle e aperte OK. Cada teste mostra os números na tela: tire uma foto e mande na conversa.</p>
+  <a class="bt" id="btEngasga" href="engasga.html">1 · Onde o jogo engasga</a>
+  <p class="dica">Roda sozinho, menos de 1 minuto. Só a TV.</p>
+  <a class="bt" id="btVideo" href="video.html">2 · Vídeo ao vivo</a>
+  <p class="dica">Precisa do celular ou do computador na mesma rede. Uns 2 minutos.</p>
+  <p id="versao"></p>
+</div>
+<script>
+(function () {
+  var bts = [document.getElementById('btEngasga'), document.getElementById('btVideo')];
+  bts[0].focus();
+  document.addEventListener('keydown', function (e) {
+    var k = e.keyCode, i = bts.indexOf(document.activeElement);
+    if (k === 40 || k === 39) { bts[i < 0 ? 0 : (i + 1) % 2].focus(); e.preventDefault(); }
+    if (k === 38 || k === 37) { bts[i < 0 ? 0 : (i + 1) % 2].focus(); e.preventDefault(); }
+  });
+  var m = /Chrom(?:e|ium)\/(\d+)/.exec(navigator.userAgent);
+  document.getElementById('versao').textContent = 'Kit 0.1.0 · navegador ' + (m ? 'Chromium ' + m[1] : 'desconhecido') + ' · tela ' + screen.width + ' x ' + screen.height;
+})();
+</script>
+</body>
+</html>

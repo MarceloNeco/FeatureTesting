@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>CamTV · mandar vídeo de teste para a TV</title>
+<style>
+  body { margin: 0; padding: 16px; background: #0d1020; color: #f2f3f8; font: 18px/1.45 system-ui, Arial, sans-serif; }
+  h1 { font-size: 22px; margin: 0 0 8px; } p { margin: 8px 0; color: #c7cbe6; }
+  #estado { color: #ffd166; font-weight: bold; }
+  input, button { font: inherit; padding: 12px 14px; border-radius: 10px; border: 0; }
+  input { width: 6em; text-transform: uppercase; letter-spacing: 4px; text-align: center; }
+  button { background: #4f6bff; color: #fff; margin: 6px 0; }
+  canvas { width: 100%; max-width: 640px; background: #000; border-radius: 10px; display: block; margin-top: 10px; }
+</style>
+</head>
+<body>
+<h1>Mandar vídeo de teste para a TV</h1>
+<p>Este aparelho desenha um vídeo de teste (barras e um relógio) e manda para a TV. Deixe esta tela aberta e acesa até terminar.</p>
+<div id="entrada" hidden>
+  <p>Digite o código de 4 letras que aparece na TV:</p>
+  <input id="codigoDigitado" maxlength="4" autocomplete="off" autocapitalize="characters" aria-label="Código da TV">
+  <button id="btEntrar" type="button">Entrar</button>
+</div>
+<p id="estado">Abrindo…</p>
+<div id="ajuda" hidden>
+  <p>A ligação direta com a TV não abriu. Um motivo comum: o navegador esconde o endereço deste aparelho na rede de casa, e só mostra quando a página tem permissão de câmera.</p>
+  <p>A imagem da câmera não é enviada nem gravada: a câmera é desligada na mesma hora.</p>
+</div>
+<button id="btPermissao" type="button" hidden>Tentar de novo com a permissão da câmera</button>
+<canvas id="desenho" width="1280" height="720"></canvas>
+<script src="../camtv-fase0/canal.js"></script>
+<script src="mandar.js"></script>
+</body>
+</html>

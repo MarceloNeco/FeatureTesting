@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>CamTV · onde o jogo engasga</title>
+<style>
+  html, body { margin: 0; min-height: 100%; background: #0d1020; color: #f2f3f8; font-family: Arial, Helvetica, sans-serif; }
+  h1 { font-size: 3vw; margin: 0 0 1.2vw 0; } p { font-size: 1.8vw; margin: 0.6vw 0; color: #c7cbe6; }
+  .caixa { padding: 3vw 4vw; }
+  table { border-collapse: collapse; margin-top: 1vw; } th, td { font-size: 1.9vw; padding: 0.5vw 1.4vw; border-bottom: 1px solid #2a3060; text-align: right; } th { color: #8f94b8; font-weight: normal; }
+  td:first-child, th:first-child { text-align: left; }
+  .ok { color: #7be495; } .ruim { color: #ff8b8b; } .esp { color: #ffd166; }
+  a { color: #9db4ff; }
+  html, body { height: 100%; overflow: hidden; }
+  #cena { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #painel { position: absolute; left: 0; top: 0; right: 0; background: rgba(13, 16, 32, 0.88); }
+  #painel.fim { bottom: 0; background: #0d1020; }
+</style>
+</head>
+<body>
+<canvas id="cena" width="1920" height="1080"></canvas>
+<div id="painel"><div class="caixa">
+  <h1>1 · Onde o jogo engasga</h1>
+  <p id="agora">Começando…</p>
+  <table id="tabela"></table>
+  <p id="leitura"></p>
+  <p id="fim"></p>
+</div></div>
+<script src="engasga.js"></script>
+</body>
+</html>
