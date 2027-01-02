@@ -146,3 +146,6 @@ test('CA-134: o botão do celular começa; o celular mostra a câmera; a TV diz 
   const C = correio(), t = await tv(C), c = await celular(C, await codigoDe(t)); await pose(c, { fora: true }); await t.waitForFunction(() => /não te vejo/i.test(document.getElementById('salaTexto').textContent));
   assert.equal(await c.evaluate(() => getComputedStyle(document.getElementById('video')).opacity), '1'); assert.ok(await c.isVisible('#guia')); assert.equal(await t.evaluate(() => Descida.J.rodando), false); await c.click('#btComecarTV'); await t.waitForFunction(() => Descida.J.rodando); await fecha(t, c);
 });
+test('CA-192: na TV, a bicicleta é escolhida no celular sem nada no endereço, e a TV acompanha', async () => {
+  const C = correio(), t = await tv(C), c = await celular(C, await codigoDe(t)); await c.click('#controle [data-cenario=bicicleta]'); await t.waitForFunction(() => document.body.dataset.cenario === 'bicicleta'); await t.context().close(); await c.context().close();
+});

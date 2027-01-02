@@ -173,6 +173,19 @@
     "agua.mp3"
    ],
    "volume": 0.9
+  },
+  "terra": {
+   "arquivos": [
+    "terra.wav"
+   ],
+   "volume": 0.5,
+   "laco": true
+  },
+  "lama": {
+   "arquivos": [
+    "lama.mp3"
+   ],
+   "volume": 0.9
   }
  }
 }

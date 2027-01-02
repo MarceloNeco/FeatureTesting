@@ -82,3 +82,7 @@ test('CA-129: quem entra espera quem convidou voltar para o jogo; na sala, sumir
   const C = correio(20), a = await abre(C, 'a'); await a.click('#btDupla'); await a.click('#btConvidar'); const cod = await codigoDe(a); C.mudo = 'a'; const c = await abre(C, 'c', '?nivel=5&dupla=' + cod); await c.click('#btEntrarDupla'); await c.waitForFunction(() => /ainda não achei/i.test(document.getElementById('duplaErro').textContent), null, { timeout: 9000 }); C.mudo = null; await Promise.all([a, c].map((p) => p.waitForSelector('#duplaPronto.on')));
   C.mudo = 'a'; await a.waitForTimeout(7000); C.mudo = null; assert.ok(await c.isVisible('#duplaPronto')); await pronto([a, c]); await largou([a, c]); await fecha(a, c);
 });
+test('CA-192: no jogo de dois, quem entra acompanha a bicicleta de quem convidou, sem nada no endereço', async () => {
+  const C = correio(), [a, c] = await Promise.all([abre(C, 'a'), abre(C, 'c')]); await a.click('#cenarios [data-cenario=bicicleta]'); await a.click('#btDupla'); await a.click('#btConvidar'); const cod = await codigoDe(a);
+  await c.click('#btDupla'); await c.fill('#duplaLetras', cod.toLowerCase()); await c.click('#btEntrarDupla'); await Promise.all([a, c].map((p) => p.waitForSelector('#duplaPronto.on'))); await c.waitForFunction(() => document.body.dataset.cenario === 'bicicleta'); await fecha(a, c);
+});

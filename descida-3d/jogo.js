@@ -42,7 +42,7 @@ $('btAjustes').onclick = () => { J.ajustando = true; mostrarAjustes(); $('ajuste
 $('btFecharAjustes').onclick = () => { J.ajustando = false; $('ajustes').classList.remove('on'); };
 
 // ---------- o cenário ----------
-if (oferecidos().includes('bicicleta')) for (const id of ['cenarios', 'cenariosTV']) { const b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.dataset.cenario = 'bicicleta'; b.textContent = '🚲 Bicicleta na trilha'; if (id === 'cenarios') b.setAttribute('aria-pressed', 'false'); $(id).appendChild(b); }   // só com ?bicicleta no endereço, até o cenário ficar pronto (temas.js)
+for (const b of document.querySelectorAll('#cenarios button, #cenariosTV button')) if (!oferecidos().includes(b.dataset.cenario)) b.remove();   // o cenário em construção só aparece com o nome dele no endereço (temas.js)
 let cenario = 'sitio', tema = TEMAS.sitio;
 function escolher(qual) {
   if (!Object.keys(TEMAS).includes(qual)) qual = 'sitio'; cenario = qual; tema = TEMAS[qual]; document.body.dataset.cenario = qual; $('coisa').textContent = (/^bola/.test(tema.coisas) ? 'uma ' : 'um ') + tema.coisas;
@@ -51,7 +51,7 @@ function escolher(qual) {
 }
 
 // ---------- a descida ----------
-const J = { rodando: false, modo: 'dedo', d: null, dir: 0, dedo: 0, teclas: { ArrowLeft: false, ArrowRight: false, ArrowDown: false }, ponteiro: null, puloAte: 0, agachaAte: 0, joga: false, ajustando: false, medindo: false, contagem: 0, tempo: 0, semValido: 0, quadrosJogo: 0, colar: 0, ultimaEstrela: -9, canto: 3, semente: 1, ant: 0, olhou: 0, vez: 0 };
+const J = { rodando: false, modo: 'dedo', d: null, dir: 0, dedo: 0, teclas: { ArrowLeft: false, ArrowRight: false, ArrowDown: false }, ponteiro: null, puloAte: 0, agachaAte: 0, joga: false, ajustando: false, medindo: false, contagem: 0, tempo: 0, semValido: 0, quadrosJogo: 0, colar: 0, ultimaEstrela: -9, espirros: 0, canto: 3, semente: 1, ant: 0, olhou: 0, vez: 0 };
 const M = medidor(), CONTAGEM = 3, TECNICO = new URLSearchParams(location.search).has('medir');   // números na tela só com ?medir no endereço
 // esta página é a TV? (RN-115) Pelo nome do navegador; ou por escolha da pessoa (?tv=sim). O ?tv da estante é só um palpite: não vale em computador, celular nem tablet.
 const TV_MESMO = /Web0S|webOS|SMART-?TV|SmartTV|Tizen.*TV|Android ?TV|Google ?TV|BRAVIA|NetCast|HbbTV|VIDAA|Viera|Roku|CrKey|AppleTV|\bAFT[A-Z0-9]+/i.test(navigator.userAgent);
@@ -136,8 +136,9 @@ function quadroDoJogo() {
     if (ev.includes('fim')) { if (dois) terminarDeDois(); else terminar(); return; }
     if (ev.includes('bateu')) { efeitos.tocar(noQueBateu()); J.ultimaEstrela = -9; document.body.classList.add('bateu'); setTimeout(() => document.body.classList.remove('bateu'), 250); }
   }
-  efeitos.chao(parado || J.medindo || J.contagem > 0 ? null : J.d.noAr ? 'vento' : tema.chao);
+  efeitos.chao(parado || J.medindo || J.contagem > 0 ? null : J.d.noAr ? 'vento' : mundo.chao());
   if (mundo.atualizar(J.d, ajuste, J.dir, dt)) efeitos.tocar('revoada');
+  { const n = mundo.espirros(); if (n > J.espirros && !parado) efeitos.tocar(tema.macio, 0.4); J.espirros = n; }   // a roda passou numa poça (só na bicicleta)
   if (!parado && (J.canto -= dt) < 0) { J.canto = 4 + Math.random() * 6; efeitos.tocar('passaro', 0.5 + Math.random() * 0.5); }
   if (J.d.partida) placar();
   if (!J.medindo) aviso(dois ? avisoDeDois(semPessoa) : semCelular ? 'O celular parou de responder. Veja se ele está com a tela acesa e com internet' : semPessoa ? 'Volte para a frente da câmera' : J.d.partida && J.d.municao === TIROS && J.d.t < 4 ? (J.modo === 'dedo' ? (TECLADO ? `APERTE X PARA ATIRAR ${tema.coisa}!` : `TOQUE NO ${tema.coisa} PARA ATIRAR!`) : `✋ LEVANTE O BRAÇO: ${tema.coisa}`) : '');

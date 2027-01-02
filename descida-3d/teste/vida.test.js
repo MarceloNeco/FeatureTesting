@@ -7,7 +7,7 @@ test('CA-60: toda música está no catálogo do kids, com o mesmo nome, autor e 
 });
 test('CA-126: cada cenário tem a sua música, que abre a partida', () => { for (const q of ['sitio', 'neve']) assert.equal(MUSICAS.filter((m) => m.nossa === q).length, 1, q); });
 test('CA-59 e CA-64: os sons são leves, não estouram, não são mudos e os laços emendam', () => {
-  const lista = JSON.parse(readFileSync(aqui('sons/sons.json'))).sons, peso = readdirSync(aqui('sons')).reduce((a, f) => a + statSync(aqui('sons/' + f)).size, 0); assert.ok(peso < 700 * 1024, Math.round(peso / 1024) + ' KB');
+  const lista = JSON.parse(readFileSync(aqui('sons/sons.json'))).sons, peso = readdirSync(aqui('sons')).reduce((a, f) => a + statSync(aqui('sons/' + f)).size, 0); assert.ok(peso < 900 * 1024, Math.round(peso / 1024) + ' KB');   // 900 desde a bicicleta (FICHA-CAMADA-11.md, RN-131); eram 700
   for (const id in lista) for (const a of lista[id].arquivos) { const b = readFileSync(aqui('sons/' + a)); if (!a.endsWith('.wav')) { assert.ok(b.length > 2000, a); continue; }
     const x = Array.from({ length: (b.length - 44) >> 1 }, (_, i) => b.readInt16LE(44 + i * 2) / 32768), pico = Math.max(...x.map(Math.abs)); assert.ok(pico > 0.1 && pico < 0.98, a + ' pico ' + pico);
     if (lista[id].laco) { let maior = 0; for (let i = 1; i < x.length; i++) maior = Math.max(maior, Math.abs(x[i] - x[i - 1])); assert.ok(Math.abs(x[0] - x[x.length - 1]) <= maior, a + ' estala na emenda'); } else assert.ok(Math.abs(x[0]) < 0.02 && Math.abs(x[x.length - 1]) < 0.02, a + ' começa ou acaba cortado'); }

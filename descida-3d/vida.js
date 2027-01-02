@@ -63,6 +63,8 @@ export function fazerVida({ THREE, scene, ladeira, altura, sorteio, cai, sitio, 
   let ultimo = -1, leve = false;
   return {
     pipas: () => (pipas.parent && pipas.visible ? pipas.count : 0),
+    /** A cor do que cai do céu: o lugar da descida pode dizer a dele (as folhas da mata). */
+    cai(c) { matPetala.color.copy(c); }, caiCor: () => '#' + matPetala.color.getHexString(),
     revoada, nivel(l) { leve = l; borboletas.m.visible = !l && sitio; petalas.visible = !l; },
     /** Devolve verdadeiro no quadro em que um bando levanta voo. */
     atualizar({ d, larg, tempo, camera, giro }) {
