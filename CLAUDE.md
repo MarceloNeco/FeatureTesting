@@ -96,6 +96,8 @@ Desde 02/Nov/2026 a Bagunçolândia, a Peluqueria, o Vruuum!, a Purpurina, a Rab
 de TV LG moram no repositório **kids** (solverone.com.br/kids/), com o histórico. Aqui ficaram só páginas que levam ao
 endereço novo. **Não crie nem altere jogo aqui** — abra a conversa no repositório kids.
 
+Desde 02/Jan/2027 o **Slide** (antes Descida 3D, `descida-3d/`) também mora no `kids` (`slide/`): aqui `descida-3d/` só leva ao endereço novo.
+
 ## Aviso do dono (13/Nov/2026) — Definition of done da plataforma (vale até sair a diretriz nova; quando sair, siga-a)
 
 A DoD da SolverONE passa a ter 12 pontos: manual e orientações, AssistONE, Novidades da versão, termos, comunicações e
