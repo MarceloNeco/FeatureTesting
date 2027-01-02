@@ -18,3 +18,13 @@ test('CA-8: o endereço antigo leva ao novo, com o que vinha depois do ? e do #'
     const semPrograma = await (await b.newContext({ javaScriptEnabled: false })).newPage(); await semPrograma.goto(base + '/FeatureTesting/descida-3d/?tv'); await semPrograma.click('a'); await semPrograma.waitForURL(base + '/kids/slide/**'); assert.match(await semPrograma.title(), /casa nova/);
   } finally { await b.close(); s.close(); }
 });
+
+test('CA-13: endereço antigo de dentro da pasta também leva ao novo, pela página 404 do laboratório', async () => {
+  const s = http.createServer((q, r) => { const p = q.url.split('?')[0], novo = p.startsWith('/kids/'); r.writeHead(novo ? 200 : 404, { 'content-type': 'text/html' }); r.end(novo ? '<title>casa nova</title>' : readFileSync(AQUI + '../404.html')); });
+  await new Promise((ok) => s.listen(0, ok)); const b = await chromium.launch(), base = `http://localhost:${s.address().port}`;
+  try {
+    for (const [de, para] of [['/FeatureTesting/descida-3d/jogo.js', '/kids/slide/jogo.js'], ['/FeatureTesting/descida-3d?tv', '/kids/slide/?tv'], ['/FeatureTesting/vruuum/x?a=1', '/kids/vruuum/x?a=1']]) {
+      const p = await b.newPage(); await p.goto(base + de); await p.waitForFunction(() => document.title === 'casa nova', null, { timeout: 5000 }).catch(() => assert.fail(de + ' parou em ' + p.url())); assert.equal(p.url(), base + para, de); await p.close();
+    }
+  } finally { await b.close(); s.close(); }
+});
