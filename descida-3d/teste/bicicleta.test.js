@@ -7,11 +7,7 @@ const comeca = async (p) => { await p.click('#btDedo'); await p.waitForFunction(
 const bici = async (o) => { const p = await abrir(o); await p.click('#cenarios [data-cenario=bicicleta]'); return p; };
 const figurinha = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u;   // qualquer figurinha: a TV antiga não tem a de lama
 
-test('RN-116: até a estreia, a bicicleta só existe com ?bicicleta no endereço', async () => {
-  const p = await abrir({ com: false, antes: (q) => q.addInitScript(() => localStorage.setItem('descida3d-cenario', '"bicicleta"')) });
-  for (const onde of ['#cenarios', '#cenariosTV']) assert.deepEqual(await p.$$eval(onde + ' button', (l) => l.map((b) => b.dataset.cenario)), ['sitio', 'neve', 'skate']);
-  assert.equal(await p.evaluate(() => document.body.dataset.cenario), 'sitio', 'quem guardou a bicicleta e abre sem o endereço de teste cai no sítio'); await p.context().close();
-});
+// RN-116, até a fatia 3: a bicicleta só existia com ?bicicleta no endereço. Desde a estreia (fatia 4, RN-130) é a quarta escolha de todos: o teste está em bicicleta-estreia.test.js.
 test('RN-116: com o endereço de teste, a quarta escolha existe nas duas telas e troca a capa, a coisa e o recorde', async () => {
   const p = await abrir(); for (const onde of ['#cenarios', '#cenariosTV']) { assert.deepEqual(await p.$$eval(onde + ' button', (l) => l.map((b) => b.dataset.cenario)), ['sitio', 'neve', 'skate', 'bicicleta']); assert.match(await p.textContent(onde + ' [data-cenario=bicicleta]'), /🚲\s*Bicicleta na trilha/); }
   const olha = () => p.evaluate(() => [document.querySelector('#cenarios [aria-pressed=true]').dataset.cenario, getComputedStyle(document.getElementById('inicio')).backgroundImage.match(/(\w+)\/capa/)[1], document.getElementById('coisa').textContent, document.getElementById('recordes').textContent]);
